@@ -270,7 +270,7 @@ public actor ConnectionCoordinator {
       // No await from this check to `connected`: a `disconnect()` or `forget()` either comes before it, and the link
       // goes, or after it, and finds the device connected.
       if devices[id]?.isCancelling == true {
-        await source.disconnect(id)
+        // The failure path drops the link.
         throw CancellationError()
       }
       if options.remember {
@@ -294,8 +294,9 @@ public actor ConnectionCoordinator {
       await catchMissedDrop(id)
       return services
     } catch {
-      // The attempt may have connected just as the time ran out: nothing may hold the device after a timeout.
-      if (error as? BleError) == expired {
+      // The attempt may have connected just as the time ran out or `disconnect()` cancelled it: nothing may hold
+      // the device after either.
+      if (error as? BleError) == expired || devices[id]?.isCancelling == true {
         await source.disconnect(id)
       }
       // Read after that wait, so a `disconnect()` during it counts.

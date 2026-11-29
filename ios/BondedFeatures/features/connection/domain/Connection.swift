@@ -112,9 +112,10 @@ public struct RetryPolicy: Sendable, Equatable {
     self.directAttempts = directAttempts
   }
 
-  /// The pause before attempt `attempt` (2 for the first retry): 250 ms, doubling, at most 2 s.
+  /// The pause before attempt `attempt` (2 for the first retry): 250 ms, doubling, at most 2 s, however many
+  /// attempts there were.
   public func backoff(beforeAttempt attempt: Int) -> Duration {
-    .milliseconds(min(2000, 250 << max(0, attempt - 2)))
+    .milliseconds(250 << min(3, max(0, attempt - 2)))
   }
 
   public func mode(forAttempt attempt: Int) -> ConnectMode {

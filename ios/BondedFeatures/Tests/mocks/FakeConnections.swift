@@ -70,6 +70,20 @@ actor FakeConnectionSource: ConnectionSource {
     disconnectPause = pause
   }
 
+  /// How many of the next connections are already gone when the coordinator checks, as after a drop that arrived
+  /// while the attempt was finishing.
+  var lostOnArrival = 0
+
+  func loseOnArrival(_ count: Int) {
+    lostOnArrival = count
+  }
+
+  func isConnected(_ id: DeviceId) async -> Bool {
+    guard lostOnArrival > 0 else { return true }
+    lostOnArrival -= 1
+    return false
+  }
+
   func disconnections() async -> AsyncStream<PlatformDisconnect> {
     let (stream, continuation) = AsyncStream<PlatformDisconnect>.makeStream()
     observers.append(continuation)

@@ -83,6 +83,14 @@ class FakeConnectionSource(
     if (disconnectPauseMs > 0) kotlinx.coroutines.delay(disconnectPauseMs)
   }
 
+  /**
+   * How many of the next connections are already gone when the coordinator checks, as after a drop that arrived while
+   * the attempt was finishing.
+   */
+  val lostOnArrival = AtomicInteger(0)
+
+  override fun isConnected(id: DeviceId): Boolean = lostOnArrival.getAndUpdate { maxOf(0, it - 1) } == 0
+
   override fun disconnections(): Flow<PlatformDisconnect> = drops
 
   override fun isTransient(error: BleError, options: AndroidConnectionOptions): Boolean =

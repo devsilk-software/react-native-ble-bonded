@@ -49,6 +49,8 @@ class ConnectionCoordinator(
   private val scope: CoroutineScope,
   private val store: RememberedDeviceStore,
   private val retry: RetryPolicy = RetryPolicy(),
+  /** Nanoseconds that keep counting while the phone sleeps, to tell how long a connection lasted. */
+  private val elapsedNanos: () -> Long = System::nanoTime,
   private val now: () -> Long = System::currentTimeMillis,
 ) {
   private val lock = Mutex()
@@ -80,7 +82,7 @@ class ConnectionCoordinator(
     /** How the device connected, kept to connect the same way again after a drop. */
     var options: ConnectOptions? = null
 
-    /** `System.nanoTime()` when the device connected. */
+    /** [elapsedNanos] when the device connected. */
     var connectedAt: Long? = null
 
     /** Connections in a row that each dropped right after connecting. */
@@ -143,10 +145,12 @@ class ConnectionCoordinator(
     }
     source.readiness().error?.let { throw it }
     var isNew = false
+    var isReconnection = false
     val attempt =
       lock.withLock {
         val entry = devices.getOrPut(id) { Entry() }
         if (entry.state == ConnectionState.CONNECTED) return
+        isReconnection = entry.state == ConnectionState.RECONNECTING
         entry.attempt ?: scope.async(start = CoroutineStart.LAZY) { run(id, options) }.also {
           isNew = true
           entry.attempt = it
@@ -159,7 +163,17 @@ class ConnectionCoordinator(
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTING, id))
       attempt.start()
     }
-    attempt.await()
+    val timeoutMs = options.timeoutMs
+    if (!isReconnection || timeoutMs == null) {
+      attempt.await()
+      return
+    }
+    // A reconnection has no timeout of its own, so the caller's applies to its wait; the reconnection goes on.
+    try {
+      withTimeout(timeoutMs) { attempt.await() }
+    } catch (expired: TimeoutCancellationException) {
+      throw BleError(BleError.Code.TIMEOUT, "The device is still reconnecting after $timeoutMs ms; Bonded keeps trying", deviceId = id, operation = "connect")
+    }
   }
 
   /**
@@ -232,6 +246,11 @@ class ConnectionCoordinator(
     val started = System.currentTimeMillis()
     val isReconnecting = drop != null
     val android = androidDefaults.with(options.android)
+    if (drop != null) {
+      // Published from here, in order, so diagnostics never show `reconnecting` after what ended it.
+      publish(drop, id)
+      bus.publish(DomainEvent(DomainEvent.Kind.RECONNECTING, id))
+    }
     val pauseMs = if (isReconnecting) retry.pauseMs(lock.withLock { devices[id]?.quickDrops ?: 0 }) else null
     val work =
       scope.async {
@@ -262,17 +281,19 @@ class ConnectionCoordinator(
         entry.attempt = null
         entry.work = null
         entry.options = options
-        entry.connectedAt = System.nanoTime()
+        entry.connectedAt = elapsedNanos()
         emit(id, entry)
       }
       if (options.remember) persist()
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, id, detail = "in ${System.currentTimeMillis() - started} ms"))
+      catchMissedDrop(id)
       return services
     } catch (failure: Throwable) {
       work.cancel()
       if (failure is CancellationException && failure !is TimeoutCancellationException) currentCoroutineContext().ensureActive()
-      // Whatever the platform had connected by now goes, so nothing holds the device after `disconnect()`.
-      if (lock.withLock { devices.getValue(id).isCancelling }) source.disconnect(id)
+      // Whatever the platform had connected by now goes, so nothing holds the device after `disconnect()`, or after
+      // a timeout that ran out just as the attempt connected.
+      if (failure is TimeoutCancellationException || lock.withLock { devices.getValue(id).isCancelling }) source.disconnect(id)
       val disconnect: Disconnect
       val error: BleError
       val hasGivenUp: Boolean
@@ -369,7 +390,7 @@ class ConnectionCoordinator(
         val options = entry.options?.takeIf { it.autoReconnect && retry.canReconnect(drop.error) }
         // The reconnection is in place before the lock is released, so a `disconnect()` right after the drop finds it.
         val reconnection = options?.let { scope.async(start = CoroutineStart.LAZY) { run(id, it, drop) } }
-        val isQuick = entry.connectedAt?.let { System.nanoTime() - it < RetryPolicy.QUICK_DROP_MS * 1_000_000 } ?: false
+        val isQuick = entry.connectedAt?.let { elapsedNanos() - it < RetryPolicy.QUICK_DROP_MS * 1_000_000 } ?: false
         entry.quickDrops = if (isQuick) entry.quickDrops + 1 else 0
         entry.state = if (reconnection == null) ConnectionState.DISCONNECTED else ConnectionState.RECONNECTING
         entry.lastDisconnect = drop
@@ -378,13 +399,23 @@ class ConnectionCoordinator(
         emit(id, entry)
         reconnection
       }
+    if (reconnection == null) publish(drop, id) else reconnection.start()
+  }
+
+  private suspend fun publish(drop: Disconnect, id: DeviceId) {
     bus.publish(
       DomainEvent(DomainEvent.Kind.DISCONNECTED, id, detail = drop.reason.publicName, errorCode = drop.error?.code, platformCode = drop.error?.platformCode),
     )
-    if (reconnection != null) {
-      bus.publish(DomainEvent(DomainEvent.Kind.RECONNECTING, id))
-      reconnection.start()
-    }
+  }
+
+  /**
+   * A drop that arrived while the attempt was finishing was ignored, as drops during attempts are. If the link is gone
+   * although the device counts as connected, that happened: it's handled as the drop it was.
+   */
+  private suspend fun catchMissedDrop(id: DeviceId) {
+    if (source.isConnected(id) || lock.withLock { devices[id]?.state != ConnectionState.CONNECTED }) return
+    val error = BleError(BleError.Code.DISCONNECTED, "The connection dropped as it was established", deviceId = id)
+    handle(PlatformDisconnect(id, Disconnect(DisconnectReason.FAILED, error)))
   }
 
   // State, with the lock held

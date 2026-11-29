@@ -69,10 +69,12 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - keeps reconnecting through failures
 - waits for Bluetooth to come back while reconnecting
 - shares the reconnection with a connect call
+- connects again when the link dropped just as it connected
+- gives a connect call its own timeout while reconnecting, and keeps reconnecting
 - publishes the drop and the reconnection
 - pauses longer each time a device drops right after connecting
 - reports a removed bond as pairing required — iOS only
-- names the statuses that mean the bond is gone — Android only
+- tells a removed bond from other failures — Android only
 - publishes connection attempts, retries, connections and disconnections
 - maps platform disconnect errors to reasons
 - remembers a device after it connects

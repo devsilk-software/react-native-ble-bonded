@@ -122,8 +122,8 @@ data class RetryPolicy(
   /** Direct attempts before switching to a waiting one. */
   val directAttempts: Int = 3,
 ) {
-  /** The pause before attempt [attempt] (2 for the first retry): 250 ms, doubling, at most 2 s. */
-  fun backoffMs(attempt: Int): Long = minOf(2_000L, 250L shl maxOf(0, attempt - 2))
+  /** The pause before attempt [attempt] (2 for the first retry): 250 ms, doubling, at most 2 s, however many attempts there were. */
+  fun backoffMs(attempt: Int): Long = 250L shl (attempt - 2).coerceIn(0, 3)
 
   fun mode(attempt: Int): ConnectMode = if (attempt <= directAttempts) ConnectMode.DIRECT else ConnectMode.WAITING
 

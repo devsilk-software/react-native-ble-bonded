@@ -7,7 +7,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.DisconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.RetryPolicy
-import com.margelo.nitro.blebonded.features.connection.domain.isBondRemovedStatus
+import com.margelo.nitro.blebonded.features.connection.domain.isBondRemoved
 import com.margelo.nitro.blebonded.mocks.ConnectionRecorder
 import com.margelo.nitro.blebonded.mocks.FakeConnectionSource
 import com.margelo.nitro.blebonded.mocks.FakeRememberedDeviceStore
@@ -17,6 +17,7 @@ import com.margelo.nitro.blebonded.shared.application.EventBus
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
 import com.margelo.nitro.blebonded.shared.domain.DomainEvent
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
@@ -143,6 +144,28 @@ class ReconnectionTest : BehaviorSpec({
       source.attemptCount shouldBe 2
     }
 
+    then("connects again when the link dropped just as it connected") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      source.lostOnArrival.set(1)
+      val coordinator = coordinator(source)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.connect(device)
+      eventually { recorder.states.last() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      recorder.states.takeLast(3) shouldBe listOf(ConnectionState.CONNECTED, ConnectionState.RECONNECTING, ConnectionState.CONNECTED)
+    }
+
+    then("gives a connect call its own timeout while reconnecting, and keeps reconnecting") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val (coordinator, recorder) = dropped(source)
+      shouldThrow<BleError> { coordinator.connect(device, ConnectOptions(timeoutMs = 50)) }.code shouldBe BleError.Code.TIMEOUT
+      recorder.states.last() shouldBe ConnectionState.RECONNECTING
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      recorder.states.last() shouldBe ConnectionState.CONNECTED
+    }
+
     then("publishes the drop and the reconnection") {
       val bus = EventBus()
       val published = background().async(start = CoroutineStart.UNDISPATCHED) { bus.events().map { it.kind }.take(5).toList() }
@@ -167,11 +190,17 @@ class ReconnectionTest : BehaviorSpec({
       retry.pauseMs(1) shouldBe 250
       retry.pauseMs(2) shouldBe 500
       retry.pauseMs(10) shouldBe 2_000
+      retry.pauseMs(1_000) shouldBe 2_000
+      retry.backoffMs(100_000) shouldBe 2_000
     }
 
-    then("names the statuses that mean the bond is gone") {
-      listOf(5, 6, 61, 137).all(::isBondRemovedStatus) shouldBe true
-      listOf(8, 19, 22, 133).none(::isBondRemovedStatus) shouldBe true
+    then("tells a removed bond from other failures") {
+      // Android dropped the bond, or the link ended with "PIN or key missing".
+      isBondRemoved(status = 22, wasBonded = true, isBonded = false) shouldBe true
+      isBondRemoved(status = 6, wasBonded = true, isBonded = true) shouldBe true
+      // A failed integrity check on a healthy bond is radio trouble, and a device that never bonded has no bond to lose.
+      isBondRemoved(status = 61, wasBonded = true, isBonded = true) shouldBe false
+      isBondRemoved(status = 6, wasBonded = false, isBonded = false) shouldBe false
     }
   }
 })

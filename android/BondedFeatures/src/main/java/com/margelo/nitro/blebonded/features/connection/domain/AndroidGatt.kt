@@ -39,11 +39,14 @@ const val DEFAULT_MTU = 23
 fun isTransientStatus(status: Int): Boolean = status in setOf(133, 62, 147, 257, 8)
 
 /**
- * Statuses that mean the device and the phone no longer share a bond, so connecting again can't work until they
- * pair again: 5 (authentication failure), 6 (PIN or key missing), 61 (message integrity check failed) and 137
- * (`GATT_AUTH_FAIL`).
+ * Whether a connection that failed or dropped with [status] shows the device and the phone no longer share a bond, so
+ * connecting again can't work until they pair again. Only for a device that was bonded when it connected: Android
+ * has dropped the bond since, or the link ended with 6 (PIN or key missing). Other statuses, such as a failed
+ * integrity check, also come from radio trouble on a healthy bond, so they don't count.
  */
-fun isBondRemovedStatus(status: Int): Boolean = status in setOf(5, 6, 61, 137)
+fun isBondRemoved(status: Int, wasBonded: Boolean, isBonded: Boolean): Boolean = wasBonded && (!isBonded || status == PIN_OR_KEY_MISSING)
+
+private const val PIN_OR_KEY_MISSING = 6
 
 /** Why a connected device disconnected, from Android's GATT status. */
 fun disconnectReason(status: Int, isBluetoothOff: Boolean): DisconnectReason =

@@ -392,7 +392,7 @@ export const ble = {
     return rememberedConnections().map((connection) => new Device(connection.id))
   },
 
-  /** The devices that are connected, connecting or disconnecting. */
+  /** The devices that are connected, connecting, reconnecting or disconnecting: every device that isn't disconnected. */
   async getConnectedDevices(): Promise<Device[]> {
     await connectionStore.start()
     return connectionStore

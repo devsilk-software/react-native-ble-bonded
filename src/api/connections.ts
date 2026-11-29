@@ -66,7 +66,8 @@ export interface ConnectOptions extends PrepareOptions {
   /**
    * Connect again by itself when the connection drops without the app asking: out of range, the device ending the
    * connection, Bluetooth going off. The state is `reconnecting` meanwhile; `disconnect()` and `forget()` stop it.
-   * Default `true`, or what `ble.configure({ autoReconnect })` set.
+   * Default `true`, or what `ble.configure({ autoReconnect })` set. It's taken from the `connect()` that made the
+   * connection; a later `connect()` on a device that's connected or reconnecting changes nothing.
    */
   autoReconnect?: boolean
   /**
@@ -344,7 +345,8 @@ export class Device {
    *
    * Once connected, the device stays connected: when the connection drops without the app asking, Bonded connects
    * again by itself (`autoReconnect`), and switches the subscriptions back on. A first attempt that fails isn't
-   * retried. While `reconnecting`, `connect()` waits for the reconnection.
+   * retried. While `reconnecting`, `connect()` waits for the reconnection, up to its own `timeout`; when that runs
+   * out it rejects with `timeout` and Bonded keeps reconnecting.
    */
   async connect(options: ConnectOptions = {}): Promise<void> {
     const timeout = options.timeout ?? defaultConnectTimeout

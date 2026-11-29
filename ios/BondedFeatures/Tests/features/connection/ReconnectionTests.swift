@@ -142,6 +142,36 @@ struct ReconnectionTests {
     #expect(await source.attemptCount == 2)
   }
 
+  @Test("connects again when the link dropped just as it connected")
+  func connectsAgainWhenTheLinkDroppedJustAsItConnected() async throws {
+    let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
+    await source.loseOnArrival(1)
+    let coordinator = coordinator(source)
+    let recorder = ConnectionRecorder(await coordinator.changes())
+
+    try await coordinator.connect(device)
+    await eventually { await recorder.states.last == .reconnecting }
+    await source.add(.succeed([heartRateService]))
+    await eventually { await recorder.states.last == .connected }
+
+    #expect(await recorder.states == [.connecting, .connected, .reconnecting, .connected])
+  }
+
+  @Test("gives a connect call its own timeout while reconnecting, and keeps reconnecting")
+  func givesAConnectCallItsOwnTimeoutWhileReconnecting() async throws {
+    let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
+    let (coordinator, recorder) = try await dropped(source)
+
+    await #expect { try await coordinator.connect(device, options: ConnectOptions(timeout: .milliseconds(50))) } throws: {
+      ($0 as? BleError)?.code == .timeout
+    }
+    #expect(await recorder.states.last == .reconnecting)
+
+    await source.add(.succeed([heartRateService]))
+    await eventually { await recorder.states.last == .connected }
+    #expect(await recorder.states.last == .connected)
+  }
+
   @Test("publishes the drop and the reconnection")
   func publishesTheDropAndTheReconnection() async throws {
     let bus = EventBus()
@@ -169,5 +199,7 @@ struct ReconnectionTests {
     #expect(retry.pause(afterQuickDrops: 1) == .milliseconds(250))
     #expect(retry.pause(afterQuickDrops: 2) == .milliseconds(500))
     #expect(retry.pause(afterQuickDrops: 10) == .seconds(2))
+    #expect(retry.pause(afterQuickDrops: 1000) == .seconds(2))
+    #expect(retry.backoff(beforeAttempt: 100_000) == .seconds(2))
   }
 }

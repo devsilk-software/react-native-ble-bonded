@@ -42,6 +42,11 @@ public struct CoreBluetoothConnectionSource: ConnectionSource {
     await central.disconnect(identifier)
   }
 
+  public func isConnected(_ id: DeviceId) async -> Bool {
+    guard let identifier = UUID(uuidString: id.rawValue) else { return false }
+    return await central.isConnected(identifier)
+  }
+
   public func disconnections() async -> AsyncStream<PlatformDisconnect> {
     let platform = await central.disconnections()
     let (stream, continuation) = AsyncStream<PlatformDisconnect>.makeStream()

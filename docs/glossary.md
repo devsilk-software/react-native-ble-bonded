@@ -258,8 +258,9 @@ device; `{ name, services }`, the first device a scan finds that matches.
 
 ### Connected devices
 
-The devices that are connected, connecting or disconnecting: `ble.getConnectedDevices()` and
-`useConnectedDevices()`.
+The devices that are connected, connecting, reconnecting or disconnecting, which is every device that isn't
+`disconnected`: `ble.getConnectedDevices()` and `useConnectedDevices()`. A device out of range stays listed while
+Bonded reconnects.
 
 ### Connection state
 

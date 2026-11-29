@@ -156,6 +156,20 @@ class ReconnectionTest : BehaviorSpec({
       recorder.states.takeLast(3) shouldBe listOf(ConnectionState.CONNECTED, ConnectionState.RECONNECTING, ConnectionState.CONNECTED)
     }
 
+    then("keeps the reason of a drop that arrived just as the device connected") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      source.lateSuccessMs = 50
+      source.lostOnArrival.set(1)
+      val coordinator = coordinator(source)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      val connecting = background().async { coordinator.connect(device) }
+      eventually { source.attemptCount == 1 }
+      source.drop(device, lost)
+      withTimeout(2_000) { connecting.await() }
+      eventually { recorder.states.last() == ConnectionState.RECONNECTING }
+      recorder.changes.last().lastDisconnect shouldBe lost
+    }
+
     then("gives a connect call its own timeout while reconnecting, and keeps reconnecting") {
       val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
       val (coordinator, recorder) = dropped(source)
@@ -196,11 +210,13 @@ class ReconnectionTest : BehaviorSpec({
 
     then("tells a removed bond from other failures") {
       // Android dropped the bond, or the link ended with "PIN or key missing".
-      isBondRemoved(status = 22, wasBonded = true, isBonded = false) shouldBe true
-      isBondRemoved(status = 6, wasBonded = true, isBonded = true) shouldBe true
+      isBondRemoved(wasBonded = true, isBonded = false, linkEndedWith = 22) shouldBe true
+      isBondRemoved(wasBonded = true, isBonded = true, linkEndedWith = 6) shouldBe true
       // A failed integrity check on a healthy bond is radio trouble, and a device that never bonded has no bond to lose.
-      isBondRemoved(status = 61, wasBonded = true, isBonded = true) shouldBe false
-      isBondRemoved(status = 6, wasBonded = false, isBonded = false) shouldBe false
+      isBondRemoved(wasBonded = true, isBonded = true, linkEndedWith = 61) shouldBe false
+      isBondRemoved(wasBonded = false, isBonded = false, linkEndedWith = 6) shouldBe false
+      // From service discovery 6 means "request not supported", so it isn't passed as how the link ended.
+      isBondRemoved(wasBonded = true, isBonded = true) shouldBe false
     }
   }
 })

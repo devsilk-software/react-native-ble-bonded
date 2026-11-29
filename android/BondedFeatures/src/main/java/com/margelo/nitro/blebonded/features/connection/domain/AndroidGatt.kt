@@ -39,12 +39,14 @@ const val DEFAULT_MTU = 23
 fun isTransientStatus(status: Int): Boolean = status in setOf(133, 62, 147, 257, 8)
 
 /**
- * Whether a connection that failed or dropped with [status] shows the device and the phone no longer share a bond, so
- * connecting again can't work until they pair again. Only for a device that was bonded when it connected: Android
- * has dropped the bond since, or the link ended with 6 (PIN or key missing). Other statuses, such as a failed
+ * Whether a connection that failed or dropped shows the device and the phone no longer share a bond, so connecting
+ * again can't work until they pair again. Only for a device that was bonded: Android has dropped the bond since, or
+ * the link ended with 6 (PIN or key missing). [linkEndedWith] is the status a connected link ended with, null for a
+ * failure of another kind: from service discovery, 6 means something else. Other statuses, such as a failed
  * integrity check, also come from radio trouble on a healthy bond, so they don't count.
  */
-fun isBondRemoved(status: Int, wasBonded: Boolean, isBonded: Boolean): Boolean = wasBonded && (!isBonded || status == PIN_OR_KEY_MISSING)
+fun isBondRemoved(wasBonded: Boolean, isBonded: Boolean, linkEndedWith: Int? = null): Boolean =
+  wasBonded && (!isBonded || linkEndedWith == PIN_OR_KEY_MISSING)
 
 private const val PIN_OR_KEY_MISSING = 6
 

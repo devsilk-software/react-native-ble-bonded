@@ -87,6 +87,9 @@ class ConnectionCoordinator(
 
     /** Connections in a row that each dropped right after connecting. */
     var quickDrops = 0
+
+    /** A drop that arrived during the attempt under way, which ignores drops; kept in case the attempt still ends connected. */
+    var missedDrop: Disconnect? = null
   }
 
   fun configureAndroid(overrides: AndroidConnectionOverrides) {
@@ -284,8 +287,9 @@ class ConnectionCoordinator(
         entry.connectedAt = elapsedNanos()
         emit(id, entry)
       }
-      if (options.remember) persist()
+      // Published before the save, so a drop during the save can't put its events ahead of this one.
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, id, detail = "in ${System.currentTimeMillis() - started} ms"))
+      if (options.remember) persist()
       catchMissedDrop(id)
       return services
     } catch (failure: Throwable) {
@@ -350,6 +354,7 @@ class ConnectionCoordinator(
     var attempt = 1
     while (true) {
       try {
+        lock.withLock { devices[id]?.missedDrop = null }
         return source.attempt(id, retry.mode(attempt), options)
       } catch (error: BleError) {
         if (isWaiting && (error.code == BleError.Code.BLUETOOTH_OFF || (isReconnecting && error.code == BleError.Code.UNAUTHORIZED))) {
@@ -385,8 +390,11 @@ class ConnectionCoordinator(
     val reconnection =
       lock.withLock {
         // During an attempt the attempt itself fails; during `disconnect()` the reason is `requested`.
-        val entry = devices[id]
-        if (entry == null || entry.state != ConnectionState.CONNECTED) return
+        val entry = devices[id] ?: return
+        if (entry.state != ConnectionState.CONNECTED) {
+          if (entry.attempt != null) entry.missedDrop = drop
+          return
+        }
         val options = entry.options?.takeIf { it.autoReconnect && retry.canReconnect(drop.error) }
         // The reconnection is in place before the lock is released, so a `disconnect()` right after the drop finds it.
         val reconnection = options?.let { scope.async(start = CoroutineStart.LAZY) { run(id, it, drop) } }
@@ -410,12 +418,19 @@ class ConnectionCoordinator(
 
   /**
    * A drop that arrived while the attempt was finishing was ignored, as drops during attempts are. If the link is gone
-   * although the device counts as connected, that happened: it's handled as the drop it was.
+   * although the device counts as connected, that happened: it's handled as the drop it was, with its own reason when
+   * the drop was seen.
    */
   private suspend fun catchMissedDrop(id: DeviceId) {
-    if (source.isConnected(id) || lock.withLock { devices[id]?.state != ConnectionState.CONNECTED }) return
+    if (source.isConnected(id)) return
     val error = BleError(BleError.Code.DISCONNECTED, "The connection dropped as it was established", deviceId = id)
-    handle(PlatformDisconnect(id, Disconnect(DisconnectReason.FAILED, error)))
+    val drop =
+      lock.withLock {
+        val entry = devices[id]
+        if (entry?.state != ConnectionState.CONNECTED) return
+        (entry.missedDrop ?: Disconnect(DisconnectReason.FAILED, error)).also { entry.missedDrop = null }
+      }
+    handle(PlatformDisconnect(id, drop))
   }
 
   // State, with the lock held

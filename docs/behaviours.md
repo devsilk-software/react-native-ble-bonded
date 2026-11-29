@@ -70,6 +70,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - waits for Bluetooth to come back while reconnecting
 - shares the reconnection with a connect call
 - connects again when the link dropped just as it connected
+- keeps the reason of a drop that arrived just as the device connected
 - gives a connect call its own timeout while reconnecting, and keeps reconnecting
 - publishes the drop and the reconnection
 - pauses longer each time a device drops right after connecting

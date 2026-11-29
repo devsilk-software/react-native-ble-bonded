@@ -157,6 +157,22 @@ struct ReconnectionTests {
     #expect(await recorder.states == [.connecting, .connected, .reconnecting, .connected])
   }
 
+  @Test("keeps the reason of a drop that arrived just as the device connected")
+  func keepsTheReasonOfADropThatArrivedJustAsTheDeviceConnected() async throws {
+    let source = FakeConnectionSource(outcomes: [.succeedLate([heartRateService], .milliseconds(50))])
+    await source.loseOnArrival(1)
+    let coordinator = coordinator(source)
+    let recorder = ConnectionRecorder(await coordinator.changes())
+
+    let connecting = Task { try await coordinator.connect(device) }
+    await eventually { await source.attemptCount == 1 }
+    await source.drop(device, lost)
+    try await connecting.value
+    await eventually { await recorder.states.last == .reconnecting }
+
+    #expect(await recorder.changes.last?.lastDisconnect == lost)
+  }
+
   @Test("gives a connect call its own timeout while reconnecting, and keeps reconnecting")
   func givesAConnectCallItsOwnTimeoutWhileReconnecting() async throws {
     let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])

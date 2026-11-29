@@ -23,7 +23,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -33,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A [ConnectionSource] the test scripts: each attempt takes the next outcome, and an attempt without one waits for
- * the device until it's cancelled.
+ * the device until the test adds an outcome or the attempt is cancelled.
  */
 class FakeConnectionSource(
   @Volatile var currentReadiness: ConnectionReadiness = ConnectionReadiness.READY,
@@ -54,16 +53,23 @@ class FakeConnectionSource(
   override suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions): List<GattService> {
     modes.add(mode)
     this.options.add(options)
-    outcomes.poll()?.let {
-      if (lateSuccessMs > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(lateSuccessMs) }
-      return it.getOrThrow()
+    while (true) {
+      outcomes.poll()?.let {
+        if (lateSuccessMs > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(lateSuccessMs) }
+        return it.getOrThrow()
+      }
+      try {
+        kotlinx.coroutines.delay(5)
+      } catch (cancelled: CancellationException) {
+        cancelledAttempts.incrementAndGet()
+        throw cancelled
+      }
     }
-    try {
-      awaitCancellation()
-    } catch (cancelled: CancellationException) {
-      cancelledAttempts.incrementAndGet()
-      throw cancelled
-    }
+  }
+
+  /** What the next attempt, or one already waiting for the device, ends with. */
+  fun add(outcome: Result<List<GattService>>) {
+    outcomes.add(outcome)
   }
 
   /** How long a disconnect takes, for tests of what happens meanwhile. */

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { Button, Chip, Divider, List, Text } from 'react-native-paper'
-import { ble, type BondState, type Service } from 'react-native-ble-bonded'
+import { ble, type BondState, type Device, type Service } from 'react-native-ble-bonded'
 import { useDevice, useNotifications, useRssi } from 'react-native-ble-bonded/hooks'
 import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
 import { Section } from '../components/Section'
+import { Toggle } from '../components/Toggle'
 import { testNotify, testRead, testSecure, testService, testWrite } from '../testPeripheral'
 
 const ascii = (text: string) => Uint8Array.from(text, (character) => character.charCodeAt(0))
@@ -19,6 +20,8 @@ export function DeviceScreen({ id }: { id: string }) {
   // Where the last action's outcome shows: next to the buttons that caused it.
   const [outcome, setOutcome] = useState<{ section: Area; outcome: Outcome }>()
   const [busy, setBusy] = useState<string>()
+  // Reconnecting after a drop is Bonded's default; the switch is here to try a connection without it.
+  const [isReconnectOn, setIsReconnectOn] = useState(true)
 
   const run = (name: string, section: Area, action: () => Promise<string | undefined>) => async () => {
     setBusy(name)
@@ -58,15 +61,36 @@ export function DeviceScreen({ id }: { id: string }) {
               : ''}
           </Text>
         )}
+        {device.connectionState === 'reconnecting' && (
+          <Text variant='bodySmall' style={styles.last} testID='reconnecting'>
+            Reconnecting: Bonded connects again by itself when the device is back.
+          </Text>
+        )}
+        {/* It takes effect when connecting, so it's offered only then. */}
+        {device.connectionState === 'disconnected' && (
+          <View style={styles.setting}>
+            <Text variant='bodyMedium'>Reconnect after a drop</Text>
+            <Toggle value={isReconnectOn} onValueChange={setIsReconnectOn} testID='auto-reconnect' />
+          </View>
+        )}
         {/* Only the actions that can work now: no Connect while connected, no Disconnect while disconnected. */}
         <ButtonRow>
           {device.connectionState === 'disconnected' && (
             <Button
               mode='contained'
-              onPress={run('connect', 'connection', async () => (await device.connect(), 'Connected'))}
+              onPress={run('connect', 'connection', async () => (await device.connect({ autoReconnect: isReconnectOn }), 'Connected'))}
               testID='connect'
             >
               Connect
+            </Button>
+          )}
+          {device.connectionState === 'reconnecting' && (
+            <Button
+              mode='outlined'
+              onPress={run('disconnect', 'connection', async () => (await device.disconnect(), 'Stopped reconnecting'))}
+              testID='disconnect'
+            >
+              Stop reconnecting
             </Button>
           )}
           {device.connectionState === 'connecting' && (
@@ -387,8 +411,7 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
       </Text>
       {device.connectionState !== 'connected' && (
         <Text variant='bodySmall' style={styles.hint} testID='notifications-paused'>
-          {device.connectionState === 'disconnected' ? 'Disconnected' : 'Not connected yet'}: notifications resume when the device
-          reconnects.
+          {pausedWhy[device.connectionState] ?? 'Not connected yet'}: notifications resume when the device is connected again.
         </Text>
       )}
       {error != null && <OutcomeCard outcome={outcomeOf(error)} />}
@@ -396,7 +419,10 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
   )
 }
 
+const pausedWhy: Partial<Record<Device['connectionState'], string>> = { disconnected: 'Disconnected', reconnecting: 'Reconnecting' }
+
 const styles = StyleSheet.create({
+  setting: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   id: { opacity: 0.7, marginTop: 2 },
   chips: { flexDirection: 'row', gap: 8, marginTop: 8 },
   last: { marginTop: 8 },

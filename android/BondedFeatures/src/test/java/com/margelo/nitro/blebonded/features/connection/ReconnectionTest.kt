@@ -1,0 +1,177 @@
+package com.margelo.nitro.blebonded.features.connection
+
+import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
+import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
+import com.margelo.nitro.blebonded.features.connection.domain.DisconnectReason
+import com.margelo.nitro.blebonded.features.connection.domain.RetryPolicy
+import com.margelo.nitro.blebonded.features.connection.domain.isBondRemovedStatus
+import com.margelo.nitro.blebonded.mocks.ConnectionRecorder
+import com.margelo.nitro.blebonded.mocks.FakeConnectionSource
+import com.margelo.nitro.blebonded.mocks.FakeRememberedDeviceStore
+import com.margelo.nitro.blebonded.mocks.eventually
+import com.margelo.nitro.blebonded.mocks.heartRateService
+import com.margelo.nitro.blebonded.shared.application.EventBus
+import com.margelo.nitro.blebonded.shared.domain.BleError
+import com.margelo.nitro.blebonded.shared.domain.DeviceId
+import com.margelo.nitro.blebonded.shared.domain.DomainEvent
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.withTimeout
+
+private val device = DeviceId("A")
+private val lost = Disconnect(DisconnectReason.OUT_OF_RANGE, BleError(BleError.Code.DISCONNECTED, "Out of range", 8))
+private val services = listOf(heartRateService)
+
+private fun background() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+private fun coordinator(source: FakeConnectionSource, bus: EventBus = EventBus()) =
+  ConnectionCoordinator(source, bus, background(), FakeRememberedDeviceStore(), RetryPolicy(directAttempts = 2)) { 5_000 }
+
+/** A connected device that then dropped, with the coordinator reconnecting. */
+private suspend fun dropped(source: FakeConnectionSource, options: ConnectOptions = ConnectOptions()): Pair<ConnectionCoordinator, ConnectionRecorder> {
+  val coordinator = coordinator(source)
+  val recorder = ConnectionRecorder(coordinator.changes())
+  coordinator.connect(device, options)
+  source.drop(device, lost)
+  eventually { recorder.states.last() == ConnectionState.RECONNECTING }
+  return coordinator to recorder
+}
+
+class ReconnectionTest : BehaviorSpec({
+  given("a connected device that drops") {
+    then("connects again by itself after a drop") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val (coordinator, recorder) = dropped(source)
+      recorder.changes.last().lastDisconnect shouldBe lost
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      recorder.states.takeLast(3) shouldBe listOf(ConnectionState.CONNECTED, ConnectionState.RECONNECTING, ConnectionState.CONNECTED)
+      coordinator.services(device) shouldBe services
+    }
+
+    then("doesn't connect again when the app turned reconnecting off") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val coordinator = coordinator(source)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.connect(device, ConnectOptions(autoReconnect = false))
+      source.drop(device, lost)
+      eventually { recorder.states.last() == ConnectionState.DISCONNECTED }
+      source.attemptCount shouldBe 1
+    }
+
+    then("stops reconnecting when disconnect is called") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val (coordinator, recorder) = dropped(source)
+      coordinator.disconnect(device)
+      recorder.changes.last().state shouldBe ConnectionState.DISCONNECTED
+      recorder.changes.last().lastDisconnect shouldBe Disconnect(DisconnectReason.REQUESTED)
+      source.add(Result.success(services))
+      delay(50)
+      recorder.states.last() shouldBe ConnectionState.DISCONNECTED
+    }
+
+    then("stops reconnecting after its timeout and keeps why the connection dropped") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val (_, recorder) = dropped(source, ConnectOptions(reconnectTimeoutMs = 50))
+      eventually { recorder.states.last() == ConnectionState.DISCONNECTED }
+      recorder.changes.last().lastDisconnect shouldBe lost
+    }
+
+    then("stops reconnecting when the device removed its bond") {
+      val unbonded = BleError(BleError.Code.PAIRING_REQUIRED, "The device and the phone no longer share a bond", 6)
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services), Result.failure(unbonded)))
+      val coordinator = coordinator(source)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.connect(device)
+      source.drop(device, lost)
+      eventually { recorder.states.last() == ConnectionState.DISCONNECTED }
+      recorder.changes.last().lastDisconnect shouldBe Disconnect(DisconnectReason.FAILED, unbonded)
+
+      // A drop that already says the bond is gone doesn't start reconnecting at all.
+      source.add(Result.success(services))
+      coordinator.connect(device)
+      source.drop(device, Disconnect(DisconnectReason.FAILED, unbonded))
+      eventually { recorder.states.last() == ConnectionState.DISCONNECTED }
+      source.attemptCount shouldBe 3
+    }
+
+    then("keeps reconnecting through failures") {
+      val refused = BleError(BleError.Code.CONNECTION_FAILED, "Couldn't connect", 2)
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services), Result.failure(refused), Result.success(services)))
+      val coordinator = coordinator(source)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.connect(device)
+      source.drop(device, lost)
+      eventually { source.attemptCount == 3 }
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      recorder.states.takeLast(3) shouldBe listOf(ConnectionState.CONNECTED, ConnectionState.RECONNECTING, ConnectionState.CONNECTED)
+    }
+
+    then("waits for Bluetooth to come back while reconnecting") {
+      val off = BleError(BleError.Code.BLUETOOTH_OFF, "Bluetooth is off", operation = "connect")
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services), Result.failure(off)))
+      val coordinator = coordinator(source)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.connect(device)
+      source.currentReadiness = ConnectionReadiness.BLUETOOTH_OFF
+      source.drop(device, Disconnect(DisconnectReason.BLUETOOTH_OFF, off))
+      eventually { source.attemptCount == 2 }
+      recorder.states.last() shouldBe ConnectionState.RECONNECTING
+      source.currentReadiness = ConnectionReadiness.READY
+      source.add(Result.success(services))
+      withTimeout(5_000) { while (recorder.states.last() != ConnectionState.CONNECTED) delay(10) }
+    }
+
+    then("shares the reconnection with a connect call") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val (coordinator, _) = dropped(source)
+      val joined = background().async { coordinator.connect(device) }
+      source.add(Result.success(services))
+      withTimeout(2_000) { joined.await() }
+      source.attemptCount shouldBe 2
+    }
+
+    then("publishes the drop and the reconnection") {
+      val bus = EventBus()
+      val published = background().async(start = CoroutineStart.UNDISPATCHED) { bus.events().map { it.kind }.take(5).toList() }
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val coordinator = coordinator(source, bus)
+      coordinator.connect(device)
+      source.drop(device, lost)
+      source.add(Result.success(services))
+      withTimeout(2_000) { published.await() } shouldBe
+        listOf(
+          DomainEvent.Kind.CONNECTING,
+          DomainEvent.Kind.CONNECTED,
+          DomainEvent.Kind.DISCONNECTED,
+          DomainEvent.Kind.RECONNECTING,
+          DomainEvent.Kind.CONNECTED,
+        )
+    }
+
+    then("pauses longer each time a device drops right after connecting") {
+      val retry = RetryPolicy()
+      retry.pauseMs(0) shouldBe null
+      retry.pauseMs(1) shouldBe 250
+      retry.pauseMs(2) shouldBe 500
+      retry.pauseMs(10) shouldBe 2_000
+    }
+
+    then("names the statuses that mean the bond is gone") {
+      listOf(5, 6, 61, 137).all(::isBondRemovedStatus) shouldBe true
+      listOf(8, 19, 22, 133).none(::isBondRemovedStatus) shouldBe true
+    }
+  }
+})

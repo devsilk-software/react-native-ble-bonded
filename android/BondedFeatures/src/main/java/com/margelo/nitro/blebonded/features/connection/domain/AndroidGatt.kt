@@ -38,6 +38,13 @@ const val DEFAULT_MTU = 23
  */
 fun isTransientStatus(status: Int): Boolean = status in setOf(133, 62, 147, 257, 8)
 
+/**
+ * Statuses that mean the device and the phone no longer share a bond, so connecting again can't work until they
+ * pair again: 5 (authentication failure), 6 (PIN or key missing), 61 (message integrity check failed) and 137
+ * (`GATT_AUTH_FAIL`).
+ */
+fun isBondRemovedStatus(status: Int): Boolean = status in setOf(5, 6, 61, 137)
+
 /** Why a connected device disconnected, from Android's GATT status. */
 fun disconnectReason(status: Int, isBluetoothOff: Boolean): DisconnectReason =
   when {

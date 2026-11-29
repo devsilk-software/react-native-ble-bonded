@@ -99,6 +99,7 @@ New to Bluetooth? [`docs/glossary.md`](docs/glossary.md) explains the terms the 
 - Bluetooth state and permissions, with hooks
 - Scanning with filters, deduplicated and sorted for lists (`useScan`)
 - Connecting, disconnecting, connection state (`useDevice`), with Android's connection workarounds built in
+- Reconnecting by itself after a drop, with the subscriptions switched back on
 - Remembered devices: reconnect with `ble.connect()`; on iOS, found again by name and services when iOS changes the
   device's ID
 - Reading and writing, with and without response; long writes up to 512 bytes; chunked writes
@@ -110,7 +111,7 @@ New to Bluetooth? [`docs/glossary.md`](docs/glossary.md) explains the terms the 
 
 Not in this preview:
 
-- Reconnecting by itself after a drop, connections in the background, and the system relaunching your app
+- Connections in the background, and the system relaunching your app
 - Expo: Expo can't build Nitro v1 modules yet
 
 ## Developing

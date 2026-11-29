@@ -5,6 +5,8 @@ public enum ConnectionState: String, Sendable, Equatable {
   case connecting
   case connected
   case disconnecting
+  /// The connection dropped without the app asking, and Bonded is connecting again by itself.
+  case reconnecting
 }
 
 /// Why a device disconnected.
@@ -57,11 +59,23 @@ public struct ConnectOptions: Sendable, Equatable {
   public let remember: Bool
   /// How the device was found, kept with it to find it again when its ID changes.
   public let identity: DeviceIdentity?
+  /// Connect again by itself when the connection drops without the app asking.
+  public let autoReconnect: Bool
+  /// Stop reconnecting this long after a drop; `nil` to keep trying.
+  public let reconnectTimeout: Duration?
 
-  public init(timeout: Duration? = .seconds(30), remember: Bool = true, identity: DeviceIdentity? = nil) {
+  public init(
+    timeout: Duration? = .seconds(30),
+    remember: Bool = true,
+    identity: DeviceIdentity? = nil,
+    autoReconnect: Bool = true,
+    reconnectTimeout: Duration? = nil
+  ) {
     self.timeout = timeout
     self.remember = remember
     self.identity = identity
+    self.autoReconnect = autoReconnect
+    self.reconnectTimeout = reconnectTimeout
   }
 }
 
@@ -105,5 +119,23 @@ public struct RetryPolicy: Sendable, Equatable {
 
   public func mode(forAttempt attempt: Int) -> ConnectMode {
     attempt <= directAttempts ? .direct : .waiting
+  }
+
+  /// Whether reconnecting is worth it after `error`. It isn't when trying again can't help: the device removed its
+  /// bond with the phone, the platform no longer knows the device, or the phone has no Bluetooth.
+  public func canReconnect(after error: BleError?) -> Bool {
+    switch error?.code {
+    case .pairingRequired, .deviceNotFound, .unsupported: false
+    default: true
+    }
+  }
+
+  /// A connection that drops again this soon after connecting counts as a quick drop.
+  public static let quickDrop: Duration = .seconds(5)
+
+  /// The pause before reconnecting after `quickDrops` connections in a row that each dropped right after
+  /// connecting, so a device that keeps refusing the phone isn't hammered: none, then 250 ms, doubling, at most 2 s.
+  public func pause(afterQuickDrops quickDrops: Int) -> Duration? {
+    quickDrops > 0 ? backoff(beforeAttempt: quickDrops + 1) : nil
   }
 }

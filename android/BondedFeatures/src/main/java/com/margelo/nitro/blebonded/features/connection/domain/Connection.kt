@@ -3,8 +3,11 @@ package com.margelo.nitro.blebonded.features.connection.domain
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
 
-/** Where a device's connection stands. [CONNECTED] means ready: its services are discovered. */
-enum class ConnectionState { DISCONNECTED, CONNECTING, CONNECTED, DISCONNECTING }
+/**
+ * Where a device's connection stands. [CONNECTED] means ready: its services are discovered. [RECONNECTING] means the
+ * connection dropped without the app asking, and Bonded is connecting again by itself.
+ */
+enum class ConnectionState { DISCONNECTED, CONNECTING, CONNECTED, DISCONNECTING, RECONNECTING }
 
 /** Why a device disconnected. */
 enum class DisconnectReason(val publicName: String) {
@@ -45,6 +48,10 @@ data class ConnectOptions(
   val remember: Boolean = true,
   /** How the device was found, kept with it to find it again when its ID changes. */
   val identity: DeviceIdentity? = null,
+  /** Connect again by itself when the connection drops without the app asking. */
+  val autoReconnect: Boolean = true,
+  /** Stop reconnecting this many milliseconds after a drop; null to keep trying. */
+  val reconnectTimeoutMs: Long? = null,
 )
 
 /** When Android refreshes its cache of a device's services. */
@@ -119,4 +126,25 @@ data class RetryPolicy(
   fun backoffMs(attempt: Int): Long = minOf(2_000L, 250L shl maxOf(0, attempt - 2))
 
   fun mode(attempt: Int): ConnectMode = if (attempt <= directAttempts) ConnectMode.DIRECT else ConnectMode.WAITING
+
+  /**
+   * Whether reconnecting is worth it after [error]. It isn't when trying again can't help: the device removed its
+   * bond with the phone, the platform no longer knows the device, or the phone has no Bluetooth.
+   */
+  fun canReconnect(error: BleError?): Boolean =
+    when (error?.code) {
+      BleError.Code.PAIRING_REQUIRED, BleError.Code.DEVICE_NOT_FOUND, BleError.Code.UNSUPPORTED -> false
+      else -> true
+    }
+
+  /**
+   * The pause before reconnecting after [quickDrops] connections in a row that each dropped right after connecting,
+   * so a device that keeps refusing the phone isn't hammered: none, then 250 ms, doubling, at most 2 s.
+   */
+  fun pauseMs(quickDrops: Int): Long? = if (quickDrops > 0) backoffMs(quickDrops + 1) else null
+
+  companion object {
+    /** A connection that drops again within this many milliseconds of connecting counts as a quick drop. */
+    const val QUICK_DROP_MS = 5_000L
+  }
 }

@@ -12,7 +12,9 @@ import { Scanner } from '../specs/Scanner.nitro'
 import { Connection } from '../specs/Connection.nitro'
 import {
   connectionStore,
+  checkedReconnectTimeout,
   defaultConnectTimeout,
+  reconnectDefaults,
   Device,
   toNativeAndroid,
   type DeviceConnection,
@@ -77,6 +79,13 @@ export interface BleConfig {
   diagnostics?: DiagnosticsConfig
   /** Android's connection workarounds for every connection, all on by default. iOS ignores them. */
   android?: AndroidConnectionOptions
+  /** Whether connections made from now on reconnect by themselves after a drop. Default `true`. */
+  autoReconnect?: boolean
+  /**
+   * For connections made from now on, how many milliseconds after a drop reconnecting stops; `0`, the default, keeps
+   * trying.
+   */
+  reconnectTimeout?: number
 }
 
 /** A listener registration. Call `remove()` to stop receiving updates. */
@@ -294,7 +303,10 @@ export const ble = {
   /** Changes Bonded's settings. Turning diagnostics off also deletes the recorded events. */
   async configure(config: BleConfig): Promise<void> {
     const android = toNativeAndroid(config.android)
+    const reconnectTimeout = config.reconnectTimeout == null ? undefined : checkedReconnectTimeout(config.reconnectTimeout)
     if (android != null) Connection.configureAndroid(android)
+    if (config.autoReconnect != null) reconnectDefaults.autoReconnect = config.autoReconnect
+    if (reconnectTimeout != null) reconnectDefaults.reconnectTimeout = reconnectTimeout
     const diagnostics = config.diagnostics
     if (diagnostics == null) return
     const capacity = diagnostics.capacity

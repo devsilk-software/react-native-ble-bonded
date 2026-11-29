@@ -17,6 +17,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.features.connection.domain.SetupStep
 import com.margelo.nitro.blebonded.features.connection.domain.disconnectReason
+import com.margelo.nitro.blebonded.features.connection.domain.isBondRemovedStatus
 import com.margelo.nitro.blebonded.features.connection.domain.isTransientStatus
 import com.margelo.nitro.blebonded.features.connection.domain.setupSteps
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.BluetoothRadio
@@ -72,6 +73,7 @@ class AndroidConnectionSource(
     } catch (failure: GattStatusException) {
       connections.remove(id.rawValue, connection)
       connection.close()
+      if (isBondRemovedStatus(failure.status)) throw bondRemoved(id, failure.status)
       throw BleError(BleError.Code.CONNECTION_FAILED, "Couldn't connect (GATT status ${failure.status})", failure.status, id, "connect")
     } catch (failure: SecurityException) {
       connections.remove(id.rawValue, connection)
@@ -100,6 +102,15 @@ class AndroidConnectionSource(
         }
       }
     }
+
+  private fun bondRemoved(id: DeviceId, status: Int) =
+    BleError(
+      BleError.Code.PAIRING_REQUIRED,
+      "The device and the phone no longer share a bond (GATT status $status). Remove the bond, then pair again.",
+      status,
+      id,
+      "connect",
+    )
 
   private fun bluetoothOff(id: DeviceId) = BleError(BleError.Code.BLUETOOTH_OFF, "Bluetooth is off", deviceId = id, operation = "connect")
 
@@ -173,7 +184,7 @@ class AndroidConnectionSource(
       connections.remove(id.rawValue, connection)
       connection.close()
     }
-    val error = BleError(BleError.Code.DISCONNECTED, "Disconnected (GATT status $status)", status, id)
+    val error = if (isBondRemovedStatus(status) && !isBluetoothOff) bondRemoved(id, status) else BleError(BleError.Code.DISCONNECTED, "Disconnected (GATT status $status)", status, id)
     drops.tryEmit(PlatformDisconnect(id, Disconnect(disconnectReason(status, isBluetoothOff), error)))
   }
 

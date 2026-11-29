@@ -263,10 +263,11 @@ The devices that are connected, connecting or disconnecting: `ble.getConnectedDe
 
 ### Connection state
 
-Where a device's connection stands (`ConnectionState`): `disconnected`, `connecting`, `connected` or
-`disconnecting`. `connected` means services are discovered and the device is ready. Read it from
-`device.connectionState`, or follow it with `device.onConnectionStateChange()`, `ble.onConnectionStateChange()` or
-`useDevice()`.
+Where a device's connection stands (`ConnectionState`): `disconnected`, `connecting`, `connected`,
+`disconnecting` or `reconnecting`. `connected` means services are discovered and the device is ready.
+`connecting` is an attempt the app started, which ends within its timeout; [`reconnecting`](#reconnecting) is
+Bonded connecting again after a drop. Read it from `device.connectionState`, or follow it with
+`device.onConnectionStateChange()`, `ble.onConnectionStateChange()` or `useDevice()`.
 
 ### Device handle
 
@@ -363,6 +364,15 @@ and `useBluetoothPermission()`; ask with `ble.requestPermissions()`; open settin
 
 The platform's own number for a failure (`CBError`, `CBATTError`, an Android GATT status or scan error), kept on a
 `BleError` and a diagnostic event for debugging. Branch on `code`, not on it.
+
+### Reconnecting
+
+What Bonded does when a connection drops without the app asking: it connects again by itself, for as long as it
+takes, and switches the subscriptions back on. The state is `reconnecting` meanwhile, and `lastDisconnect` says why
+the connection dropped. It waits through Bluetooth being off, and stops on `disconnect()` or `forget()`, after
+`reconnectTimeout` when the app set one, or when the device has removed its bond (`pairingRequired`). On by
+default; `autoReconnect: false` turns it off, per connection or in `ble.configure()`. A first connection attempt
+that fails isn't retried (decision R1).
 
 ### Remembered device
 

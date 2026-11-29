@@ -61,6 +61,18 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - keeps waiting for the device while Bluetooth is off
 - refuses to read services while not connected
 - lists descriptors only when asked
+- connects again by itself after a drop
+- doesn't connect again when the app turned reconnecting off
+- stops reconnecting when disconnect is called
+- stops reconnecting after its timeout and keeps why the connection dropped
+- stops reconnecting when the device removed its bond
+- keeps reconnecting through failures
+- waits for Bluetooth to come back while reconnecting
+- shares the reconnection with a connect call
+- publishes the drop and the reconnection
+- pauses longer each time a device drops right after connecting
+- reports a removed bond as pairing required — iOS only
+- names the statuses that mean the bond is gone — Android only
 - publishes connection attempts, retries, connections and disconnections
 - maps platform disconnect errors to reasons
 - remembers a device after it connects

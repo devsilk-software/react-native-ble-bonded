@@ -1,7 +1,7 @@
 @testable import BondedFeatures
 
 /// A `ConnectionSource` the test scripts: each attempt takes the next outcome, and an attempt without one waits
-/// for the device until it's cancelled.
+/// for the device until the test adds an outcome or the attempt is cancelled.
 actor FakeConnectionSource: ConnectionSource {
   enum Outcome {
     case succeed([GattService])
@@ -31,27 +31,31 @@ actor FakeConnectionSource: ConnectionSource {
 
   func attempt(_ id: DeviceId, mode: ConnectMode) async throws -> [GattService] {
     modes.append(mode)
-    if !outcomes.isEmpty {
-      switch outcomes.removeFirst() {
-      case let .succeed(services): return services
-      case let .fail(error): throw error
-      case let .succeedLate(services, pause):
-        await withCheckedContinuation { continuation in
-          Task.detached {
-            try? await Task.sleep(for: pause)
-            continuation.resume()
-          }
-        }
-        return services
-      }
-    }
     do {
-      try await Task.sleep(for: .seconds(3600))
+      while outcomes.isEmpty {
+        try await Task.sleep(for: .milliseconds(5))
+      }
     } catch {
       cancelledAttempts += 1
       throw error
     }
-    return []
+    switch outcomes.removeFirst() {
+    case let .succeed(services): return services
+    case let .fail(error): throw error
+    case let .succeedLate(services, pause):
+      await withCheckedContinuation { continuation in
+        Task.detached {
+          try? await Task.sleep(for: pause)
+          continuation.resume()
+        }
+      }
+      return services
+    }
+  }
+
+  /// What the next attempt, or one already waiting for the device, ends with.
+  func add(_ outcome: Outcome) {
+    outcomes.append(outcome)
   }
 
   func disconnect(_ id: DeviceId) async {

@@ -27,6 +27,8 @@ class HybridConnection : HybridConnectionSpec() {
           android = options.android?.toOverrides() ?: Overrides(),
           remember = options.remember,
           identity = options.identity?.let { Identity(it.name, it.services.toList(), it.companyId?.toInt()) },
+          autoReconnect = options.autoReconnect,
+          reconnectTimeoutMs = if (options.reconnectTimeoutMs > 0) options.reconnectTimeoutMs.toLong() else null,
         )
       return Promise.async {
         try {

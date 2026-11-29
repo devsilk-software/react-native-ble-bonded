@@ -25,6 +25,12 @@ data class NativeConnectOptions(
   val remember: Boolean,
   @DoNotStrip
   @Keep
+  val autoReconnect: Boolean,
+  @DoNotStrip
+  @Keep
+  val reconnectTimeoutMs: Double,
+  @DoNotStrip
+  @Keep
   val identity: NativeDeviceIdentity?,
   @DoNotStrip
   @Keep
@@ -35,6 +41,8 @@ data class NativeConnectOptions(
     if (other !is NativeConnectOptions) return false
     return this.timeoutMs.toBits() == other.timeoutMs.toBits()
       && this.remember == other.remember
+      && this.autoReconnect == other.autoReconnect
+      && this.reconnectTimeoutMs.toBits() == other.reconnectTimeoutMs.toBits()
       && (this.identity == null && other.identity == null || this.identity != null && other.identity != null && this.identity == other.identity)
       && (this.android == null && other.android == null || this.android != null && other.android != null && this.android == other.android)
   }
@@ -42,6 +50,8 @@ data class NativeConnectOptions(
   override fun hashCode(): Int {
     var result = this.timeoutMs.hashCode()
     result = 31 * result + this.remember.hashCode()
+    result = 31 * result + this.autoReconnect.hashCode()
+    result = 31 * result + this.reconnectTimeoutMs.hashCode()
     result = 31 * result + (if (this.identity != null) this.identity.hashCode() else 0)
     result = 31 * result + (if (this.android != null) this.android.hashCode() else 0)
     return result
@@ -55,8 +65,8 @@ data class NativeConnectOptions(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(timeoutMs: Double, remember: Boolean, identity: NativeDeviceIdentity?, android: NativeAndroidConnectionOptions?): NativeConnectOptions {
-      return NativeConnectOptions(timeoutMs, remember, identity, android)
+    private fun fromCpp(timeoutMs: Double, remember: Boolean, autoReconnect: Boolean, reconnectTimeoutMs: Double, identity: NativeDeviceIdentity?, android: NativeAndroidConnectionOptions?): NativeConnectOptions {
+      return NativeConnectOptions(timeoutMs, remember, autoReconnect, reconnectTimeoutMs, identity, android)
     }
   }
 }

@@ -207,6 +207,11 @@ public actor BluetoothCentral {
     return stream
   }
 
+  /// Whether the peripheral is connected right now.
+  public func isConnected(_ identifier: UUID) -> Bool {
+    peripherals[identifier]?.state == .connected
+  }
+
   /// The peripheral's name as Core Bluetooth last saw it.
   public func peripheralName(_ identifier: UUID) -> String? {
     peripherals[identifier]?.name ?? manager?.retrievePeripherals(withIdentifiers: [identifier]).first?.name

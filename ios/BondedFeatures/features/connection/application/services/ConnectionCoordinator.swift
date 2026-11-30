@@ -2,7 +2,8 @@ import Foundation
 
 /// Owns every device's connection: connects and discovers in one step, gives up after the timeout, retries
 /// failures that may pass on their own, shares one attempt between callers, cancels an attempt on `disconnect`,
-/// and reports each change, current state first (decision A6), and publishes it for diagnostics.
+/// connects again by itself after a drop the app didn't ask for (decision R1), and reports each change, current
+/// state first (decision A6), and publishes it for diagnostics.
 public actor ConnectionCoordinator {
   private let source: any ConnectionSource
   private let bus: EventBus
@@ -16,6 +17,14 @@ public actor ConnectionCoordinator {
   private var saving: Task<Void, Never>?
   private var observers: [UUID: AsyncStream<ConnectionChange>.Continuation] = [:]
   private var isWatching = false
+  /// `connect()` calls waiting for a reconnection, each with its own timeout.
+  private var joiners: [UUID: Joiner] = [:]
+
+  private struct Joiner {
+    let id: DeviceId
+    let caller: CheckedContinuation<Void, any Error>
+    let timer: Task<Void, Never>
+  }
 
   private struct Entry {
     var name: String?
@@ -26,6 +35,14 @@ public actor ConnectionCoordinator {
     var isCancelling = false
     /// A `disconnect()` still under way; a new connection waits for it.
     var disconnecting: Task<Void, Never>?
+    /// How the device connected, kept to connect the same way again after a drop.
+    var options: ConnectOptions?
+    var connectedAt: ContinuousClock.Instant?
+    /// Connections in a row that each dropped right after connecting.
+    var quickDrops = 0
+    /// A drop that arrived during the attempt under way, which ignores drops; kept in case the attempt still ends
+    /// connected.
+    var missedDrop: Disconnect?
   }
 
   public init(
@@ -94,7 +111,7 @@ public actor ConnectionCoordinator {
   }
 
   /// Connects and discovers the device's services; returns once it's ready. Returns at once when it's already
-  /// connected, and shares the running attempt when one is under way. Throws a `BleError`.
+  /// connected, and shares the running attempt when one is under way, a reconnection included. Throws a `BleError`.
   public func connect(_ id: DeviceId, options: ConnectOptions = ConnectOptions()) async throws {
     await loadRemembered()
     await watchDisconnections()
@@ -106,14 +123,12 @@ public actor ConnectionCoordinator {
     }
     if devices[id]?.state == .connected { return }
     if let attempt = devices[id]?.attempt {
-      _ = try await attempt.value
-      return
+      return try await join(attempt, of: id, timeout: options.timeout)
     }
     let name = await source.name(of: id)
     if devices[id]?.state == .connected { return }
     if let attempt = devices[id]?.attempt {
-      _ = try await attempt.value
-      return
+      return try await join(attempt, of: id, timeout: options.timeout)
     }
     let task = Task { try await self.run(id, options) }
     update(id) {
@@ -125,8 +140,44 @@ public actor ConnectionCoordinator {
     _ = try await task.value
   }
 
-  /// Disconnects the device and returns once it has. A connection attempt under way is cancelled, and whoever
-  /// awaits it gets `cancelled`.
+  /// Waits for an attempt another caller started. A reconnection has no timeout of its own, so the caller's applies
+  /// to its wait: it throws `timeout` and the reconnection goes on.
+  private func join(_ attempt: Task<[GattService], any Error>, of id: DeviceId, timeout: Duration?) async throws {
+    guard devices[id]?.state == .reconnecting, let timeout else {
+      _ = try await attempt.value
+      return
+    }
+    let key = UUID()
+    let expired = BleError(
+      code: .timeout,
+      message: "The device is still reconnecting after \(timeout); Bonded keeps trying",
+      deviceId: id,
+      operation: "connect"
+    )
+    try await withCheckedThrowingContinuation { (caller: CheckedContinuation<Void, any Error>) in
+      let timer = Task {
+        try? await Task.sleep(for: timeout)
+        self.finishJoin(key, .failure(expired))
+      }
+      joiners[key] = Joiner(id: id, caller: caller, timer: timer)
+    }
+  }
+
+  private func finishJoin(_ key: UUID, _ result: Result<Void, any Error>) {
+    guard let joiner = joiners.removeValue(forKey: key) else { return }
+    joiner.timer.cancel()
+    joiner.caller.resume(with: result)
+  }
+
+  /// The device's reconnection ended: every `connect()` waiting for it gets how.
+  private func finishJoins(of id: DeviceId, _ result: Result<Void, any Error>) {
+    for (key, joiner) in joiners where joiner.id == id {
+      finishJoin(key, result)
+    }
+  }
+
+  /// Disconnects the device and returns once it has. A connection attempt under way, a reconnection included, is
+  /// cancelled, and whoever awaits it gets `cancelled`.
   public func disconnect(_ id: DeviceId) async {
     guard let entry = devices[id] else { return }
     if let attempt = entry.attempt {
@@ -191,16 +242,35 @@ public actor ConnectionCoordinator {
 
   // MARK: - Attempts
 
-  private func run(_ id: DeviceId, _ options: ConnectOptions) async throws -> [GattService] {
+  /// One connection, from the first attempt to connected or given up. With `drop`, it's the reconnection after that
+  /// drop: it waits for the device without the connect timeout, and through Bluetooth being off or not permitted.
+  private func run(_ id: DeviceId, _ options: ConnectOptions, reconnectingAfter drop: Disconnect? = nil) async throws -> [GattService] {
     let started = ContinuousClock.now
+    let isReconnecting = drop != nil
+    let limit = isReconnecting ? options.reconnectTimeout : options.timeout
+    let expired = BleError(
+      code: .timeout,
+      message: isReconnecting ? "Stopped reconnecting after \(limit ?? .zero)" : "Couldn't connect within \(limit ?? .zero)",
+      deviceId: id,
+      operation: "connect"
+    )
+    if let drop {
+      // Published from here, in order, so diagnostics never show `reconnecting` after what ended it.
+      await publish(drop, of: id)
+      await bus.publish(DomainEvent(kind: .reconnecting, deviceId: id))
+    }
     do {
-      let isWaiting = options.timeout == nil
-      let services = try await withTimeout(options.timeout, for: id) { try await self.attempts(id, isWaiting: isWaiting) }
+      let isWaiting = isReconnecting || options.timeout == nil
+      let pause = isReconnecting ? retry.pause(afterQuickDrops: devices[id]?.quickDrops ?? 0) : nil
+      let services = try await withTimeout(limit, expired: expired) {
+        if let pause { try await Task.sleep(for: pause) }
+        return try await self.attempts(id, isWaiting: isWaiting, isReconnecting: isReconnecting)
+      }
       let name = await source.name(of: id) ?? devices[id]?.name
       // No await from this check to `connected`: a `disconnect()` or `forget()` either comes before it, and the link
       // goes, or after it, and finds the device connected.
       if devices[id]?.isCancelling == true {
-        await source.disconnect(id)
+        // The failure path drops the link.
         throw CancellationError()
       }
       if options.remember {
@@ -211,48 +281,71 @@ public actor ConnectionCoordinator {
         $0.services = services
         $0.attempt = nil
         $0.name = name ?? $0.name
+        $0.options = options
+        $0.connectedAt = .now
       }
+      finishJoins(of: id, .success(()))
+      // Published before the save, so a drop during the save can't put its events ahead of this one.
+      let elapsed = ContinuousClock.now - started
+      await bus.publish(DomainEvent(kind: .connected, deviceId: id, detail: "in \(elapsed.milliseconds) ms"))
       if options.remember {
         await persist()
       }
-      let elapsed = ContinuousClock.now - started
-      await bus.publish(DomainEvent(kind: .connected, deviceId: id, detail: "in \(elapsed.milliseconds) ms"))
+      await catchMissedDrop(id)
       return services
     } catch {
+      // The attempt may have connected just as the time ran out or `disconnect()` cancelled it: nothing may hold
+      // the device after either.
+      if (error as? BleError) == expired || devices[id]?.isCancelling == true {
+        await source.disconnect(id)
+      }
+      // Read after that wait, so a `disconnect()` during it counts.
       let isCancelled = devices[id]?.isCancelling == true
       let failure = isCancelled
         ? BleError(code: .cancelled, message: "The connection attempt was cancelled", deviceId: id, operation: "connect")
         : Self.bleError(error, id: id)
-      let disconnect = isCancelled ? Disconnect(reason: .requested) : Disconnect(reason: .failed, error: failure)
+      let hasGivenUp = isReconnecting && failure == expired
+      let disconnect: Disconnect =
+        if isCancelled {
+          Disconnect(reason: .requested)
+        } else if let drop, hasGivenUp {
+          // Reconnecting ran out of time: why the connection dropped is still the news.
+          drop
+        } else {
+          Disconnect(reason: .failed, error: failure)
+        }
       update(id) {
         $0.state = .disconnected
         $0.attempt = nil
         $0.isCancelling = false
         $0.lastDisconnect = disconnect
       }
+      finishJoins(of: id, .failure(failure))
       await bus.publish(DomainEvent(
         kind: .disconnected,
         deviceId: id,
-        detail: disconnect.reason.rawValue,
-        errorCode: disconnect.error?.code,
-        platformCode: disconnect.error?.platformCode
+        detail: hasGivenUp ? "stopped reconnecting" : disconnect.reason.rawValue,
+        errorCode: hasGivenUp ? .timeout : disconnect.error?.code,
+        platformCode: hasGivenUp ? nil : disconnect.error?.platformCode
       ))
       throw failure
     }
   }
 
   /// With `isWaiting`, the caller waits for the device without a timeout, so Bluetooth going off doesn't fail
-  /// the attempt: it waits for Bluetooth to come back and tries again.
-  private func attempts(_ id: DeviceId, isWaiting: Bool) async throws -> [GattService] {
+  /// the attempt: it waits for Bluetooth to come back and tries again. With `isReconnecting`, it also waits while
+  /// the permission is revoked, and tries again after every failure that trying again can help.
+  private func attempts(_ id: DeviceId, isWaiting: Bool, isReconnecting: Bool = false) async throws -> [GattService] {
     var attempt = 1
     while true {
       do {
+        devices[id]?.missedDrop = nil
         return try await source.attempt(id, mode: retry.mode(forAttempt: attempt))
-      } catch let error as BleError where isWaiting && error.code == .bluetoothOff {
+      } catch let error as BleError where isWaiting && (error.code == .bluetoothOff || (isReconnecting && error.code == .unauthorized)) {
         while await source.readiness() != .ready {
           try await Task.sleep(for: .seconds(1))
         }
-      } catch let error as BleError where source.isTransient(error) {
+      } catch let error as BleError where source.isTransient(error) || (isReconnecting && retry.canReconnect(after: error)) {
         try Task.checkCancellation()
         attempt += 1
         await bus.publish(DomainEvent(
@@ -269,7 +362,7 @@ public actor ConnectionCoordinator {
 
   private nonisolated func withTimeout<Result: Sendable>(
     _ timeout: Duration?,
-    for id: DeviceId,
+    expired: BleError,
     _ operation: @escaping @Sendable () async throws -> Result
   ) async throws -> Result {
     guard let timeout else { return try await operation() }
@@ -277,7 +370,7 @@ public actor ConnectionCoordinator {
       group.addTask { try await operation() }
       group.addTask {
         try await Task.sleep(for: timeout)
-        throw BleError(code: .timeout, message: "Couldn't connect within \(timeout)", deviceId: id, operation: "connect")
+        throw expired
       }
       defer { group.cancelAll() }
       guard let result = try await group.next() else { throw CancellationError() }
@@ -308,20 +401,48 @@ public actor ConnectionCoordinator {
 
   private func handle(_ disconnection: PlatformDisconnect) async {
     // During an attempt the attempt itself fails; during `disconnect()` the reason is `requested`.
-    guard devices[disconnection.id]?.state == .connected else { return }
-    update(disconnection.id) {
-      $0.state = .disconnected
-      $0.lastDisconnect = disconnection.disconnect
-      $0.services = []
+    let id = disconnection.id
+    let drop = disconnection.disconnect
+    guard let entry = devices[id] else { return }
+    guard entry.state == .connected else {
+      if entry.attempt != nil { devices[id]?.missedDrop = drop }
+      return
     }
-    let error = disconnection.disconnect.error
+    let options = entry.options.flatMap { $0.autoReconnect && retry.canReconnect(after: drop.error) ? $0 : nil }
+    // The reconnection is in place before anything is awaited, so a `disconnect()` right after the drop finds it.
+    let reconnection = options.map { options in Task { try await self.run(id, options, reconnectingAfter: drop) } }
+    let isQuick = entry.connectedAt.map { ContinuousClock.now - $0 < RetryPolicy.quickDrop } ?? false
+    update(id) {
+      $0.state = reconnection == nil ? .disconnected : .reconnecting
+      $0.lastDisconnect = drop
+      $0.services = []
+      $0.attempt = reconnection
+      $0.quickDrops = isQuick ? $0.quickDrops + 1 : 0
+    }
+    if reconnection == nil {
+      await publish(drop, of: id)
+    }
+  }
+
+  private func publish(_ drop: Disconnect, of id: DeviceId) async {
     await bus.publish(DomainEvent(
       kind: .disconnected,
-      deviceId: disconnection.id,
-      detail: disconnection.disconnect.reason.rawValue,
-      errorCode: error?.code,
-      platformCode: error?.platformCode
+      deviceId: id,
+      detail: drop.reason.rawValue,
+      errorCode: drop.error?.code,
+      platformCode: drop.error?.platformCode
     ))
+  }
+
+  /// A drop that arrived while the attempt was finishing was ignored, as drops during attempts are. If the link is
+  /// gone although the device counts as connected, that happened: it's handled as the drop it was, with its own
+  /// reason when the drop was seen.
+  private func catchMissedDrop(_ id: DeviceId) async {
+    guard await !source.isConnected(id), devices[id]?.state == .connected else { return }
+    let error = BleError(code: .disconnected, message: "The connection dropped as it was established", deviceId: id)
+    let drop = devices[id]?.missedDrop ?? Disconnect(reason: .failed, error: error)
+    devices[id]?.missedDrop = nil
+    await handle(PlatformDisconnect(id: id, disconnect: drop))
   }
 
   // MARK: - State

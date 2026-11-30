@@ -133,7 +133,10 @@ export function useRememberedDevices(): Device[] {
   )
 }
 
-/** The devices that are connected, connecting or disconnecting, re-rendering when any of them changes. */
+/**
+ * The devices that are connected, connecting, reconnecting or disconnecting, re-rendering when any of them changes. A
+ * device out of range stays in the list while Bonded reconnects; check its `connectionState` before using it.
+ */
 export function useConnectedDevices(): Device[] {
   const all = useSyncExternalStore(subscribeToConnections, () => connectionStore.all())
   return useMemo(

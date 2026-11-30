@@ -40,7 +40,8 @@ import kotlinx.coroutines.withTimeout
 /**
  * Owns every device's connection: connects and discovers in one step, gives up after the timeout, retries
  * failures that may pass on their own, shares one attempt between callers, cancels an attempt on `disconnect`,
- * and reports each change, current state first (decision A6), and publishes it for diagnostics.
+ * connects again by itself after a drop the app didn't ask for (decision R1), and reports each change, current state
+ * first (decision A6), and publishes it for diagnostics.
  */
 class ConnectionCoordinator(
   private val source: ConnectionSource,
@@ -48,6 +49,8 @@ class ConnectionCoordinator(
   private val scope: CoroutineScope,
   private val store: RememberedDeviceStore,
   private val retry: RetryPolicy = RetryPolicy(),
+  /** Nanoseconds that keep counting while the phone sleeps, to tell how long a connection lasted. */
+  private val elapsedNanos: () -> Long = System::nanoTime,
   private val now: () -> Long = System::currentTimeMillis,
 ) {
   private val lock = Mutex()
@@ -75,16 +78,24 @@ class ConnectionCoordinator(
 
     /** A `disconnect()` still under way; a new connection waits for it. */
     var disconnecting: Deferred<Unit>? = null
+
+    /** How the device connected, kept to connect the same way again after a drop. */
+    var options: ConnectOptions? = null
+
+    /** [elapsedNanos] when the device connected. */
+    var connectedAt: Long? = null
+
+    /** Connections in a row that each dropped right after connecting. */
+    var quickDrops = 0
+
+    /** A drop that arrived during the attempt under way, which ignores drops; kept in case the attempt still ends connected. */
+    var missedDrop: Disconnect? = null
   }
 
   fun configureAndroid(overrides: AndroidConnectionOverrides) {
     androidDefaults = androidDefaults.with(overrides)
   }
 
-  /**
-   * Connects and discovers the device's services; returns once it's ready. Returns at once when it's already
-   * connected, and shares the running attempt when one is under way. Throws a [BleError].
-   */
   /** Disconnects the device and forgets it. The system's pairing stays. */
   suspend fun forget(id: DeviceId) {
     loadRemembered()
@@ -124,6 +135,10 @@ class ConnectionCoordinator(
     }
   }
 
+  /**
+   * Connects and discovers the device's services; returns once it's ready. Returns at once when it's already
+   * connected, and shares the running attempt when one is under way, a reconnection included. Throws a [BleError].
+   */
   suspend fun connect(id: DeviceId, options: ConnectOptions = ConnectOptions()) {
     loadRemembered()
     watchDisconnections()
@@ -133,10 +148,12 @@ class ConnectionCoordinator(
     }
     source.readiness().error?.let { throw it }
     var isNew = false
+    var isReconnection = false
     val attempt =
       lock.withLock {
         val entry = devices.getOrPut(id) { Entry() }
         if (entry.state == ConnectionState.CONNECTED) return
+        isReconnection = entry.state == ConnectionState.RECONNECTING
         entry.attempt ?: scope.async(start = CoroutineStart.LAZY) { run(id, options) }.also {
           isNew = true
           entry.attempt = it
@@ -149,10 +166,23 @@ class ConnectionCoordinator(
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTING, id))
       attempt.start()
     }
-    attempt.await()
+    val timeoutMs = options.timeoutMs
+    if (!isReconnection || timeoutMs == null) {
+      attempt.await()
+      return
+    }
+    // A reconnection has no timeout of its own, so the caller's applies to its wait; the reconnection goes on.
+    try {
+      withTimeout(timeoutMs) { attempt.await() }
+    } catch (expired: TimeoutCancellationException) {
+      throw BleError(BleError.Code.TIMEOUT, "The device is still reconnecting after $timeoutMs ms; Bonded keeps trying", deviceId = id, operation = "connect")
+    }
   }
 
-  /** Disconnects the device and returns once it has. An attempt under way is cancelled; its callers get `cancelled`. */
+  /**
+   * Disconnects the device and returns once it has. An attempt under way, a reconnection included, is cancelled; its
+   * callers get `cancelled`.
+   */
   suspend fun disconnect(id: DeviceId) {
     val waitFor: Deferred<*> =
       lock.withLock {
@@ -211,18 +241,33 @@ class ConnectionCoordinator(
 
   // Attempts
 
-  private suspend fun run(id: DeviceId, options: ConnectOptions): List<GattService> {
+  /**
+   * One connection, from the first attempt to connected or given up. With [drop], it's the reconnection after that
+   * drop: it waits for the device without the connect timeout, and through Bluetooth being off or not permitted.
+   */
+  private suspend fun run(id: DeviceId, options: ConnectOptions, drop: Disconnect? = null): List<GattService> {
     val started = System.currentTimeMillis()
+    val isReconnecting = drop != null
     val android = androidDefaults.with(options.android)
-    val work = scope.async { attempts(id, android, isWaiting = options.timeoutMs == null) }
+    if (drop != null) {
+      // Published from here, in order, so diagnostics never show `reconnecting` after what ended it.
+      publish(drop, id)
+      bus.publish(DomainEvent(DomainEvent.Kind.RECONNECTING, id))
+    }
+    val pauseMs = if (isReconnecting) retry.pauseMs(lock.withLock { devices[id]?.quickDrops ?: 0 }) else null
+    val work =
+      scope.async {
+        pauseMs?.let { delay(it) }
+        attempts(id, android, isWaiting = isReconnecting || options.timeoutMs == null, isReconnecting = isReconnecting)
+      }
     lock.withLock {
       val entry = devices[id]
       entry?.work = work
       // `disconnect()` may have come before the work existed.
       if (entry?.isCancelling == true) work.cancel()
     }
+    val timeoutMs = if (isReconnecting) options.reconnectTimeoutMs else options.timeoutMs
     try {
-      val timeoutMs = options.timeoutMs
       val services = if (timeoutMs == null) work.await() else withTimeout(timeoutMs) { work.await() }
       // One locked section from this check to `connected`: a `disconnect()` or `forget()` either comes before it,
       // and the failure path drops the link, or after it, and finds the device connected.
@@ -238,30 +283,43 @@ class ConnectionCoordinator(
         entry.services = services
         entry.attempt = null
         entry.work = null
+        entry.options = options
+        entry.connectedAt = elapsedNanos()
         emit(id, entry)
       }
-      if (options.remember) persist()
+      // Published before the save, so a drop during the save can't put its events ahead of this one.
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, id, detail = "in ${System.currentTimeMillis() - started} ms"))
+      if (options.remember) persist()
+      catchMissedDrop(id)
       return services
     } catch (failure: Throwable) {
       work.cancel()
       if (failure is CancellationException && failure !is TimeoutCancellationException) currentCoroutineContext().ensureActive()
-      // Whatever the platform had connected by now goes, so nothing holds the device after `disconnect()`.
-      if (lock.withLock { devices.getValue(id).isCancelling }) source.disconnect(id)
+      // Whatever the platform had connected by now goes, so nothing holds the device after `disconnect()`, or after
+      // a timeout that ran out just as the attempt connected.
+      if (failure is TimeoutCancellationException || lock.withLock { devices.getValue(id).isCancelling }) source.disconnect(id)
       val disconnect: Disconnect
       val error: BleError
+      val hasGivenUp: Boolean
       lock.withLock {
         val entry = devices.getValue(id)
+        val expired = if (isReconnecting) "Stopped reconnecting after $timeoutMs ms" else "Couldn't connect within $timeoutMs ms"
         error =
           when {
             entry.isCancelling -> cancelled(id)
-            failure is TimeoutCancellationException ->
-              BleError(BleError.Code.TIMEOUT, "Couldn't connect within ${options.timeoutMs} ms", deviceId = id, operation = "connect")
+            failure is TimeoutCancellationException -> BleError(BleError.Code.TIMEOUT, expired, deviceId = id, operation = "connect")
             failure is BleError -> failure
             failure is CancellationException -> cancelled(id)
             else -> BleError(BleError.Code.UNKNOWN, failure.toString(), deviceId = id, operation = "connect")
           }
-        disconnect = if (entry.isCancelling) Disconnect(DisconnectReason.REQUESTED) else Disconnect(DisconnectReason.FAILED, error)
+        hasGivenUp = drop != null && !entry.isCancelling && failure is TimeoutCancellationException
+        disconnect =
+          when {
+            entry.isCancelling -> Disconnect(DisconnectReason.REQUESTED)
+            // Reconnecting ran out of time: why the connection dropped is still the news.
+            drop != null && hasGivenUp -> drop
+            else -> Disconnect(DisconnectReason.FAILED, error)
+          }
         entry.state = ConnectionState.DISCONNECTED
         entry.attempt = null
         entry.work = null
@@ -273,9 +331,9 @@ class ConnectionCoordinator(
         DomainEvent(
           DomainEvent.Kind.DISCONNECTED,
           id,
-          detail = disconnect.reason.publicName,
-          errorCode = disconnect.error?.code,
-          platformCode = disconnect.error?.platformCode,
+          detail = if (hasGivenUp) "stopped reconnecting" else disconnect.reason.publicName,
+          errorCode = if (hasGivenUp) BleError.Code.TIMEOUT else disconnect.error?.code,
+          platformCode = if (hasGivenUp) null else disconnect.error?.platformCode,
         ),
       )
       throw error
@@ -284,19 +342,26 @@ class ConnectionCoordinator(
 
   /**
    * With [isWaiting], the caller waits for the device without a timeout, so Bluetooth going off doesn't fail the
-   * attempt: it waits for Bluetooth to come back and tries again.
+   * attempt: it waits for Bluetooth to come back and tries again. With [isReconnecting], it also waits while the
+   * permission is revoked, and tries again after every failure that trying again can help.
    */
-  private suspend fun attempts(id: DeviceId, options: AndroidConnectionOptions, isWaiting: Boolean): List<GattService> {
+  private suspend fun attempts(
+    id: DeviceId,
+    options: AndroidConnectionOptions,
+    isWaiting: Boolean,
+    isReconnecting: Boolean = false,
+  ): List<GattService> {
     var attempt = 1
     while (true) {
       try {
+        lock.withLock { devices[id]?.missedDrop = null }
         return source.attempt(id, retry.mode(attempt), options)
       } catch (error: BleError) {
-        if (isWaiting && error.code == BleError.Code.BLUETOOTH_OFF) {
+        if (isWaiting && (error.code == BleError.Code.BLUETOOTH_OFF || (isReconnecting && error.code == BleError.Code.UNAUTHORIZED))) {
           while (source.readiness() != ConnectionReadiness.READY) delay(1_000)
           continue
         }
-        if (!source.isTransient(error, options)) throw error
+        if (!source.isTransient(error, options) && !(isReconnecting && retry.canReconnect(error))) throw error
         currentCoroutineContext().ensureActive()
         attempt += 1
         bus.publish(
@@ -320,25 +385,52 @@ class ConnectionCoordinator(
   }
 
   private suspend fun handle(disconnection: PlatformDisconnect) {
-    lock.withLock {
-      // During an attempt the attempt itself fails; during `disconnect()` the reason is `requested`.
-      val entry = devices[disconnection.id]
-      if (entry == null || entry.state != ConnectionState.CONNECTED) return
-      entry.state = ConnectionState.DISCONNECTED
-      entry.lastDisconnect = disconnection.disconnect
-      entry.services = emptyList()
-      emit(disconnection.id, entry)
-    }
-    val error = disconnection.disconnect.error
+    val id = disconnection.id
+    val drop = disconnection.disconnect
+    val reconnection =
+      lock.withLock {
+        // During an attempt the attempt itself fails; during `disconnect()` the reason is `requested`.
+        val entry = devices[id] ?: return
+        if (entry.state != ConnectionState.CONNECTED) {
+          if (entry.attempt != null) entry.missedDrop = drop
+          return
+        }
+        val options = entry.options?.takeIf { it.autoReconnect && retry.canReconnect(drop.error) }
+        // The reconnection is in place before the lock is released, so a `disconnect()` right after the drop finds it.
+        val reconnection = options?.let { scope.async(start = CoroutineStart.LAZY) { run(id, it, drop) } }
+        val isQuick = entry.connectedAt?.let { elapsedNanos() - it < RetryPolicy.QUICK_DROP_MS * 1_000_000 } ?: false
+        entry.quickDrops = if (isQuick) entry.quickDrops + 1 else 0
+        entry.state = if (reconnection == null) ConnectionState.DISCONNECTED else ConnectionState.RECONNECTING
+        entry.lastDisconnect = drop
+        entry.services = emptyList()
+        entry.attempt = reconnection
+        emit(id, entry)
+        reconnection
+      }
+    if (reconnection == null) publish(drop, id) else reconnection.start()
+  }
+
+  private suspend fun publish(drop: Disconnect, id: DeviceId) {
     bus.publish(
-      DomainEvent(
-        DomainEvent.Kind.DISCONNECTED,
-        disconnection.id,
-        detail = disconnection.disconnect.reason.publicName,
-        errorCode = error?.code,
-        platformCode = error?.platformCode,
-      ),
+      DomainEvent(DomainEvent.Kind.DISCONNECTED, id, detail = drop.reason.publicName, errorCode = drop.error?.code, platformCode = drop.error?.platformCode),
     )
+  }
+
+  /**
+   * A drop that arrived while the attempt was finishing was ignored, as drops during attempts are. If the link is gone
+   * although the device counts as connected, that happened: it's handled as the drop it was, with its own reason when
+   * the drop was seen.
+   */
+  private suspend fun catchMissedDrop(id: DeviceId) {
+    if (source.isConnected(id)) return
+    val error = BleError(BleError.Code.DISCONNECTED, "The connection dropped as it was established", deviceId = id)
+    val drop =
+      lock.withLock {
+        val entry = devices[id]
+        if (entry?.state != ConnectionState.CONNECTED) return
+        (entry.missedDrop ?: Disconnect(DisconnectReason.FAILED, error)).also { entry.missedDrop = null }
+      }
+    handle(PlatformDisconnect(id, drop))
   }
 
   // State, with the lock held

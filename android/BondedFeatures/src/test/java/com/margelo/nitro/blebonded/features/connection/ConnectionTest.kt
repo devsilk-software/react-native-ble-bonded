@@ -136,7 +136,7 @@ class ConnectionTest : BehaviorSpec({
         val source = FakeConnectionSource(outcomes = listOf(Result.success(listOf(heartRateService))))
         val coordinator = coordinator(source)
         val recorder = ConnectionRecorder(coordinator.changes())
-        coordinator.connect(device)
+        coordinator.connect(device, ConnectOptions(autoReconnect = false))
         val lost = Disconnect(DisconnectReason.OUT_OF_RANGE, BleError(BleError.Code.DISCONNECTED, "Out of range", 8))
         source.drop(device, lost)
         eventually { recorder.states.last() == ConnectionState.DISCONNECTED }

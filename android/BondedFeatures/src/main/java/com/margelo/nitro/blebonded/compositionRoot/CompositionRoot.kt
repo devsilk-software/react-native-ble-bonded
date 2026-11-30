@@ -102,6 +102,7 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
       bus,
       scope,
       SharedPreferencesRememberedDeviceStore(context),
+      elapsedNanos = android.os.SystemClock::elapsedRealtimeNanos,
     )
   val connect = Connect(connections)
   val disconnect = DisconnectDevice(connections)

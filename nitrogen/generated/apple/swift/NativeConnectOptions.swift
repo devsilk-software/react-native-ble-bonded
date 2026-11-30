@@ -12,19 +12,23 @@ internal import CxxStdlib
 public struct NativeConnectOptions: Equatable, Hashable, Sendable {
   public let timeoutMs: Double
   public let remember: Bool
+  public let autoReconnect: Bool
+  public let reconnectTimeoutMs: Double
   public let identity: NativeDeviceIdentity?
   public let android: NativeAndroidConnectionOptions?
 
-  public init(timeoutMs: Double, remember: Bool, identity: NativeDeviceIdentity?, android: NativeAndroidConnectionOptions?) {
+  public init(timeoutMs: Double, remember: Bool, autoReconnect: Bool, reconnectTimeoutMs: Double, identity: NativeDeviceIdentity?, android: NativeAndroidConnectionOptions?) {
     self.timeoutMs = timeoutMs
     self.remember = remember
+    self.autoReconnect = autoReconnect
+    self.reconnectTimeoutMs = reconnectTimeoutMs
     self.identity = identity
     self.android = android
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ timeoutMs: Double, _ remember: Bool, _ identity: NativeDeviceIdentity?, _ android: NativeAndroidConnectionOptions?) -> Self {
-    return Self(timeoutMs: timeoutMs, remember: remember, identity: identity, android: android)
+  public static func init_cxx(_ timeoutMs: Double, _ remember: Bool, _ autoReconnect: Bool, _ reconnectTimeoutMs: Double, _ identity: NativeDeviceIdentity?, _ android: NativeAndroidConnectionOptions?) -> Self {
+    return Self(timeoutMs: timeoutMs, remember: remember, autoReconnect: autoReconnect, reconnectTimeoutMs: reconnectTimeoutMs, identity: identity, android: android)
   }
 
   @_spi(NitroCxx)
@@ -35,6 +39,16 @@ public struct NativeConnectOptions: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getRemember_cxx() -> Bool {
     return self.remember
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getAutoReconnect_cxx() -> Bool {
+    return self.autoReconnect
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getReconnectTimeoutMs_cxx() -> Double {
+    return self.reconnectTimeoutMs
   }
 
   @_spi(NitroCxx)

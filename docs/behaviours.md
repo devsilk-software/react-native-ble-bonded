@@ -45,6 +45,8 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 ## companion
 
 - associates a device through Android's dialog, and at once when it already is — Android only
+- asks Android again to wake the app for a device that's already associated — Android only
+- shows one association dialog at a time — Android only
 - reports that the user didn't allow the association — Android only
 - ends a device's association, and does nothing when there's none — Android only
 - ends the association of a device the app forgets — Android only

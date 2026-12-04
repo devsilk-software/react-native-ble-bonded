@@ -75,6 +75,8 @@ abstract class HybridBondingSpec: HybridObject() {
 
     fun associate(id: String): Promise<Unit>
 
+    fun isAssociated(id: String): Promise<Boolean>
+
     fun disassociate(id: String): Promise<Unit>
   }
 
@@ -125,6 +127,13 @@ abstract class HybridBondingSpec: HybridObject() {
     @Keep
     private fun associate_cxx(id: String): Promise<Unit> {
       return HybridBonding.associate(id)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun isAssociated_cxx(id: String): Promise<Boolean> {
+      return HybridBonding.isAssociated(id)
     }
 
     @JvmStatic

@@ -55,6 +55,12 @@ namespace margelo::nitro::blebonded {
     return __result;
   }
 
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> JHybridBondingSpec::isAssociated(const jni::local_ref<jni::JString>& id) {
+    static const auto __method = JHybridBondingSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>>(jni::alias_ref<jni::JString> /* id */)>("isAssociated_cxx");
+    auto __result = __method(JHybridBondingSpec::JavaPart::javaClassStatic(), id);
+    return __result;
+  }
+
   jni::local_ref<JTypedPromise<void>> JHybridBondingSpec::disassociate(const jni::local_ref<jni::JString>& id) {
     static const auto __method = JHybridBondingSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */)>("disassociate_cxx");
     auto __result = __method(JHybridBondingSpec::JavaPart::javaClassStatic(), id);
@@ -69,6 +75,7 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("addBondStateListener", &JHybridBondingSpec::addBondStateListener);
       clazz.registerStaticHybridMethod("removeBondStateListener", &JHybridBondingSpec::removeBondStateListener);
       clazz.registerStaticHybridMethod("associate", &JHybridBondingSpec::associate);
+      clazz.registerStaticHybridMethod("isAssociated", &JHybridBondingSpec::isAssociated);
       clazz.registerStaticHybridMethod("disassociate", &JHybridBondingSpec::disassociate);
     });
     return hybridClass;

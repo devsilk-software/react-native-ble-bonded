@@ -17,6 +17,7 @@ jest.mock('../../specs/Bonding.nitro', () => ({
     addBondStateListener: jest.fn(),
     removeBondStateListener: jest.fn(),
     associate: jest.fn(),
+    isAssociated: jest.fn(),
     disassociate: jest.fn(),
   },
 }))
@@ -88,8 +89,10 @@ describe('Bonding', () => {
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error("[cancelled] The user didn't allow the app to manage the device."))
     native.disassociate.mockResolvedValue(undefined)
+    native.isAssociated.mockResolvedValue(true)
 
     await ble.device('A').android.associate()
+    expect(await ble.device('A').android.isAssociated()).toBe(true)
     await expect(ble.device('A').android.associate()).rejects.toMatchObject({ code: 'cancelled', deviceId: 'A', operation: 'associate' })
     await ble.device('A').android.disassociate()
     expect(native.associate).toHaveBeenCalledWith('A')

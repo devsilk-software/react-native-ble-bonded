@@ -13,10 +13,20 @@ import com.margelo.nitro.blebonded.compositionRoot.CompositionRoot
  */
 @TargetApi(Build.VERSION_CODES.S)
 class BondedCompanionService : CompanionDeviceService() {
+  // Being bound is the signal: Android 16 reports presence through onDevicePresenceEvent instead of the calls below.
+  override fun onCreate() {
+    super.onCreate()
+    startBonded()
+  }
+
   @Deprecated("Android 13 calls the AssociationInfo version instead")
   override fun onDeviceAppeared(address: String) = startBonded()
 
   override fun onDeviceAppeared(associationInfo: AssociationInfo) = startBonded()
+
+  // Abstract on Android 12; the reconnection notices the device leaving by itself.
+  @Deprecated("Android 13 calls the AssociationInfo version instead")
+  override fun onDeviceDisappeared(address: String) = Unit
 
   private fun startBonded() {
     CompositionRoot.get(applicationContext, ReactPermissionPrompt, ReactBluetoothEnablePrompt, ReactCompanionPrompt)

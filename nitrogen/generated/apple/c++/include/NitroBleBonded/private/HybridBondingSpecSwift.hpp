@@ -64,6 +64,7 @@ namespace margelo::nitro::blebonded {
     static Promise<double> addBondStateListener(const swift::String& id, const Callback<void(::NitroBleBonded::BondState)>& onChange);
     static void removeBondStateListener(double listener);
     static Promise<void> associate(const swift::String& id);
+    static Promise<bool> isAssociated(const swift::String& id);
     static Promise<void> disassociate(const swift::String& id);
 
   protected:

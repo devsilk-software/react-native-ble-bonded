@@ -42,6 +42,9 @@ export declare class Bonding extends HybridObject {
    */
   static associate(id: string): Promise<void>
 
+  /** Whether the app has an association with the device. iOS rejects with `unsupported`. */
+  static isAssociated(id: string): Promise<boolean>
+
   /** Ends the device's association; resolves at once when there's none. iOS rejects with `unsupported`. */
   static disassociate(id: string): Promise<void>
 }

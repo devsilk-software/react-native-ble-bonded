@@ -13,6 +13,9 @@ interface CompanionSource {
    */
   suspend fun associate(id: DeviceId)
 
+  /** Asks Android to wake the app when the associated device comes near (Android 12 and later); harmless twice. */
+  fun observePresence(id: DeviceId)
+
   /** Ends the association and stops watching for the device; does nothing when there's none. */
   suspend fun disassociate(id: DeviceId)
 }

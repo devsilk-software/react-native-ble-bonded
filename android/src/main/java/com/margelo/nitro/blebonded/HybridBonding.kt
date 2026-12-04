@@ -71,6 +71,8 @@ class HybridBonding : HybridBondingSpec() {
         }
       }
 
+    override fun isAssociated(id: String): Promise<Boolean> = Promise.async { root().isAssociated(DeviceId(id)) }
+
     override fun disassociate(id: String): Promise<Unit> =
       Promise.async {
         try {

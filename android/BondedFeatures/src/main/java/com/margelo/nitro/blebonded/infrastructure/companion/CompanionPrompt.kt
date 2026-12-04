@@ -11,5 +11,6 @@ interface CompanionPrompt {
   /** Shows the dialog [dialog] opens and returns how the user answered. */
   suspend fun show(dialog: IntentSender): Answer
 
-  enum class Answer { ALLOWED, DECLINED, NO_ACTIVITY }
+  /** [NO_ANSWER]: the answer never arrived, for example because JavaScript reloaded while the dialog was open. */
+  enum class Answer { ALLOWED, DECLINED, NO_ACTIVITY, NO_ANSWER }
 }

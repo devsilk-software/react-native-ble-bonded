@@ -22,8 +22,15 @@ export function DeviceScreen({ id }: { id: string }) {
   const [busy, setBusy] = useState<string>()
   // Reconnecting after a drop is Bonded's default; the switch is here to try a connection without it.
   const [isReconnectOn, setIsReconnectOn] = useState(true)
-  // Android has no way to ask; it's known once this screen associated or disassociated the device.
   const [isAssociated, setIsAssociated] = useState(false)
+  useEffect(() => {
+    if (Platform.OS !== 'android') return
+    // Read again after forget(), which ends the association too.
+    ble
+      .device(id)
+      .android.isAssociated()
+      .then(setIsAssociated, () => setIsAssociated(false))
+  }, [id, device.isRemembered])
 
   const run = (name: string, section: Area, action: () => Promise<string | undefined>) => async () => {
     setBusy(name)

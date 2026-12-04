@@ -81,6 +81,16 @@ namespace margelo::nitro::blebonded {
     return std::move(__result.value());
   }
 
+  Promise<bool> HybridBondingSpecSwift::isAssociated(const swift::String& id) {
+    auto __result = withCxxResult<Promise<bool>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridBondingSpec_cxx::isAssociated(id, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   Promise<void> HybridBondingSpecSwift::disassociate(const swift::String& id) {
     auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
       return ::NitroBleBonded::HybridBondingSpec_cxx::disassociate(id, __outResult);
@@ -99,6 +109,7 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("addBondStateListener", &HybridBondingSpecSwift::addBondStateListener);
       clazz.registerStaticHybridMethod("removeBondStateListener", &HybridBondingSpecSwift::removeBondStateListener);
       clazz.registerStaticHybridMethod("associate", &HybridBondingSpecSwift::associate);
+      clazz.registerStaticHybridMethod("isAssociated", &HybridBondingSpecSwift::isAssociated);
       clazz.registerStaticHybridMethod("disassociate", &HybridBondingSpecSwift::disassociate);
     });
     return hybridClass;

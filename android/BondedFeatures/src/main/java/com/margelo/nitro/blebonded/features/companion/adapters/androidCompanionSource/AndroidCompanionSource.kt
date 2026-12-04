@@ -1,7 +1,7 @@
 package com.margelo.nitro.blebonded.features.companion.adapters.androidCompanionSource
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.le.ScanFilter
-import android.companion.AssociationInfo
 import android.companion.AssociationRequest
 import android.companion.BluetoothLeDeviceFilter
 import android.companion.CompanionDeviceManager
@@ -18,8 +18,10 @@ import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
 /** Answers [CompanionSource] with Android's [CompanionDeviceManager] and the dialog the Nitro module shows. */
 class AndroidCompanionSource(context: Context, private val prompt: CompanionPrompt) : CompanionSource {
@@ -41,10 +43,12 @@ class AndroidCompanionSource(context: Context, private val prompt: CompanionProm
   override suspend fun associate(id: DeviceId) {
     val manager = manager ?: throw unsupported(id)
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) throw unsupported(id)
-    val filter = BluetoothLeDeviceFilter.Builder().setScanFilter(ScanFilter.Builder().setDeviceAddress(id.rawValue).build()).build()
+    if (!BluetoothAdapter.checkBluetoothAddress(id.address)) {
+      throw BleError(BleError.Code.DEVICE_NOT_FOUND, "\"${id.rawValue}\" isn't a Bluetooth address.", deviceId = id, operation = "associate")
+    }
+    val filter = BluetoothLeDeviceFilter.Builder().setScanFilter(ScanFilter.Builder().setDeviceAddress(id.address).build()).build()
     val request = AssociationRequest.Builder().addDeviceFilter(filter).setSingleDevice(true).build()
     val dialog = CompletableDeferred<IntentSender>()
-    val created = CompletableDeferred<Unit>()
     val callback =
       object : CompanionDeviceManager.Callback() {
         @Deprecated("Android 13 calls onAssociationPending instead")
@@ -56,14 +60,9 @@ class AndroidCompanionSource(context: Context, private val prompt: CompanionProm
           dialog.complete(intentSender)
         }
 
-        override fun onAssociationCreated(associationInfo: AssociationInfo) {
-          created.complete(Unit)
-        }
-
         override fun onFailure(error: CharSequence?) {
           val failure = BleError(BleError.Code.DEVICE_NOT_FOUND, "Android couldn't find the device to associate: $error", deviceId = id, operation = "associate")
           dialog.completeExceptionally(failure)
-          created.completeExceptionally(failure)
         }
       }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -82,41 +81,52 @@ class AndroidCompanionSource(context: Context, private val prompt: CompanionProm
       CompanionPrompt.Answer.ALLOWED -> Unit
       CompanionPrompt.Answer.DECLINED -> throw BleError(BleError.Code.CANCELLED, "The user didn't allow the app to manage the device.", deviceId = id, operation = "associate")
       CompanionPrompt.Answer.NO_ACTIVITY -> throw BleError(BleError.Code.UNKNOWN, "There's no activity to show Android's dialog in; call associate() while the app is on screen.", deviceId = id, operation = "associate")
+      CompanionPrompt.Answer.NO_ANSWER -> throw BleError(BleError.Code.TIMEOUT, "Android's dialog didn't answer.", deviceId = id, operation = "associate")
     }
-    // From Android 13 the association is created after the dialog closes, and reported here.
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) withTimeoutOrNull(CREATE_TIMEOUT_MS) { created.await() }
+    // Android may record the association a moment after the dialog closes.
+    withTimeoutOrNull(CREATE_TIMEOUT_MS) {
+      while (!isAssociated(id)) delay(100)
+    }
     if (!isAssociated(id)) throw BleError(BleError.Code.UNKNOWN, "Android didn't record the association.", deviceId = id, operation = "associate")
-    observePresence(manager, id)
+    observePresence(id)
   }
 
   override suspend fun disassociate(id: DeviceId) {
     val manager = manager ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      // Throws the checked DeviceNotAssociatedException too, when the user already removed the association.
       try {
         @Suppress("DEPRECATION")
-        manager.stopObservingDevicePresence(id.rawValue)
-      } catch (failure: RuntimeException) {
+        manager.stopObservingDevicePresence(id.address)
+      } catch (failure: Exception) {
         Log.w(TAG, "Couldn't stop watching for ${id.rawValue}: ${failure.message}")
       }
     }
+    try {
+      removeAssociation(manager, id)
+    } catch (failure: Exception) {
+      throw BleError(BleError.Code.UNKNOWN, "Android couldn't end the association: ${failure.message}", deviceId = id, operation = "disassociate")
+    }
+  }
+
+  private fun removeAssociation(manager: CompanionDeviceManager, id: DeviceId) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       manager.myAssociations.filter { it.deviceMacAddress?.toString().equals(id.rawValue, ignoreCase = true) }.forEach { manager.disassociate(it.id) }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       @Suppress("DEPRECATION")
-      manager.disassociate(id.rawValue)
+      manager.disassociate(id.address)
     }
   }
 
-  /**
-   * Asks Android to tell the app when the device comes near, which starts the app if it isn't running (Android 12 and
-   * later, with REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE in the app's manifest).
-   */
-  private fun observePresence(manager: CompanionDeviceManager, id: DeviceId) {
+  /** Android then starts the app when the device comes near, if it isn't running. */
+  override fun observePresence(id: DeviceId) {
+    val manager = manager ?: return
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    // Throws the checked DeviceNotAssociatedException too, when the user removed the association meanwhile.
     try {
       @Suppress("DEPRECATION")
-      manager.startObservingDevicePresence(id.rawValue)
-    } catch (failure: RuntimeException) {
+      manager.startObservingDevicePresence(id.address)
+    } catch (failure: Exception) {
       Log.w(TAG, "Not watching for ${id.rawValue} to come near: ${failure.message}")
     }
   }
@@ -130,6 +140,9 @@ class AndroidCompanionSource(context: Context, private val prompt: CompanionProm
     } else {
       emptyList()
     }
+
+  // Android takes addresses in upper case only.
+  private val DeviceId.address get() = rawValue.uppercase(Locale.ROOT)
 
   private fun unsupported(id: DeviceId) =
     BleError(BleError.Code.UNSUPPORTED, "This phone has no Companion Device Manager (Android 8 and later, where the maker includes it).", deviceId = id, operation = "associate")

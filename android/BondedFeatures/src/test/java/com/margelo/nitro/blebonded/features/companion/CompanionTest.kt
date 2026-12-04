@@ -15,6 +15,8 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 
 private val device = DeviceId("AA:BB:CC:DD:EE:FF")
@@ -33,6 +35,24 @@ class CompanionTest : BehaviorSpec({
 
       source.dialogs shouldBe listOf(device)
       source.isAssociated(device) shouldBe true
+    }
+
+    then("asks Android again to wake the app for a device that's already associated") {
+      val source = FakeCompanionSource(setOf(device))
+
+      Associate(source)(device)
+
+      source.dialogs shouldBe emptyList()
+      source.presenceRequests shouldBe listOf(device)
+    }
+
+    then("shows one association dialog at a time") {
+      val source = FakeCompanionSource().apply { answerDelayMs = 100 }
+      val associate = Associate(source)
+
+      listOf(async { associate(device) }, async { associate(device) }).awaitAll()
+
+      source.dialogs shouldBe listOf(device)
     }
 
     then("reports that the user didn't allow the association") {

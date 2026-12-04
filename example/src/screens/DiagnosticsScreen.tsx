@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Share, StyleSheet, View } from 'react-native'
 import { Button, Divider, List, Text } from 'react-native-paper'
 import { Toggle } from '../components/Toggle'
@@ -5,6 +6,7 @@ import { ble, type DiagnosticEvent } from 'react-native-ble-bonded'
 import { useDiagnosticEvents } from 'react-native-ble-bonded/hooks'
 import { ButtonRow } from '../components/Row'
 import { Section } from '../components/Section'
+import { logCounterInBackground, useBackgroundLog } from '../backgroundTask'
 
 /** What the app turned on. Bonded keeps it natively until the app quits, so the switches outlive this screen. */
 export interface DiagnosticsSettings {
@@ -60,10 +62,36 @@ export function DiagnosticsScreen({
           </Text>
         )}
       </Section>
+      <BackgroundTask />
       <Section title='Events'>
         <Events events={events} />
       </Section>
     </View>
+  )
+}
+
+// index.js sets the task at every start, so it's on whenever this screen first shows.
+let isBackgroundTaskOn = true
+
+function BackgroundTask() {
+  const [isOn, setIsOn] = useState(isBackgroundTaskOn)
+  const log = useBackgroundLog()
+  const toggle = (on: boolean) => {
+    ble.setBackgroundTask(on ? logCounterInBackground : null)
+    isBackgroundTaskOn = on
+    setIsOn(on)
+  }
+  return (
+    <Section title='Background task' right={<Toggle value={isOn} onValueChange={toggle} testID='background-task-toggle' />}>
+      <Text variant='bodySmall' style={styles.hint}>
+        {isOn
+          ? 'Logs the counter when the app starts without a screen: on Android when an associated device wakes it, on iOS at a background relaunch.'
+          : 'Off until the app starts again: nothing runs in the background, and values wait until a screen subscribes.'}
+      </Text>
+      <Text variant='bodyMedium' testID='background-log'>
+        {log.length === 0 ? 'Nothing logged yet.' : `${log.length} values logged, the last ${log.slice(-5).join(', ')}`}
+      </Text>
+    </Section>
   )
 }
 

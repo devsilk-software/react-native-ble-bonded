@@ -1,5 +1,6 @@
 import BondedFeatures
 import NitroModules
+import UIKit
 
 /// The `Connection` HybridObject: calls the `connection` feature's use cases and maps between them and the
 /// generated Nitro types. Nothing else lives here (decision A5).
@@ -71,6 +72,14 @@ final class HybridConnection: HybridConnectionSpec {
 
   static func start() throws {
     CompositionRoot.shared.start()
+  }
+
+  static func setHasBackgroundTask(hasTask: Bool) throws {}
+
+  static func isLaunchedInBackground() throws -> any Promise<Bool> {
+    Promise_bool.async {
+      await MainActor.run { UIApplication.shared.applicationState == .background }
+    }
   }
 }
 

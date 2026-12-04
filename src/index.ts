@@ -7,6 +7,7 @@ export {
   Device,
   type AndroidConnectionOptions,
   type AndroidDevice,
+  type BackgroundTask,
   type BondState,
   type Characteristic,
   type CreateBondOptions,

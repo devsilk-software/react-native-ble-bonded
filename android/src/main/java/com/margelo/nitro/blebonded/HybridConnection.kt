@@ -2,6 +2,7 @@ package com.margelo.nitro.blebonded
 
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
+import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.invoke
@@ -66,6 +67,13 @@ class HybridConnection : HybridConnectionSpec() {
     override fun start() {
       root()
     }
+
+    override fun setHasBackgroundTask(hasTask: Boolean) {
+      val context = NitroModules.applicationContext ?: return
+      HeadlessBackgroundTask.setHasTask(context, hasTask)
+    }
+
+    override fun isLaunchedInBackground(): Promise<Boolean> = Promise.resolved(false)
 
     private fun NativeAndroidConnectionOptions.toOverrides() =
       Overrides(

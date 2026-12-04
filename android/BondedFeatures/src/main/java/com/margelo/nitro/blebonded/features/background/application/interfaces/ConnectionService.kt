@@ -12,4 +12,7 @@ interface ConnectionService {
   fun start(): Boolean
 
   fun stop()
+
+  /** Whether the service is in the foreground now; Android may have refused it after [start] or stopped it since. */
+  fun isRunning(): Boolean
 }

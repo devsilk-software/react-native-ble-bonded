@@ -15,8 +15,8 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Keeps the app's process running while a device is connected or reconnecting, through Bonded's foreground service,
  * when the app's manifest declares it (decision 6). Android lets an app start a foreground service only while it's
- * visible, so the service starts as soon as a device connects, and again when the app returns if Android refused it
- * meanwhile; it stops when no device is left. A drop publishes `disconnected` just before `reconnecting`, so it stops
+ * visible, so the service starts as soon as a device connects, and again when the app returns if Android refused or
+ * stopped it meanwhile; it stops when no device is left. A drop publishes `disconnected` just before `reconnecting`, so it stops
  * only after [stopDelayMs] without a device: once stopped, Android wouldn't let it start again from the background.
  */
 class KeepAlive(
@@ -44,9 +44,15 @@ class KeepAlive(
     }
     scope.launch(start = CoroutineStart.UNDISPATCHED) {
       environment.backgroundChanges().collect { isInBackground ->
-        if (!isInBackground) lock.withLock { apply() }
+        if (!isInBackground) lock.withLock { restartIfStopped() }
       }
     }
+  }
+
+  /** With the lock held: Android may have refused or stopped the service since it was started. */
+  private fun restartIfStopped() {
+    if (!connections.isEmpty && isRunning && !service.isRunning()) isRunning = false
+    apply()
   }
 
   /** With the lock held. */

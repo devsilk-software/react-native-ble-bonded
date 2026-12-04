@@ -102,6 +102,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - keeps the app running through a drop that's followed by reconnecting — Android only
 - stops keeping the app running once no device is connected — Android only
 - starts the service again when the app returns after Android refused it — Android only
+- starts the service again when the app returns after Android stopped it — Android only
 - doesn't keep the app running when its manifest doesn't ask for it — Android only
 - names the notification from the app's manifest, or after the app — Android only
 

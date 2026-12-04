@@ -11,16 +11,23 @@ class FakeConnectionService(private val isDeclaredByApp: Boolean = true) : Conne
 
   @Volatile var isRefusing = false
 
+  /** Whether the service runs; false after Android refused or stopped it. */
+  @Volatile var isRunningNow = false
+
   override fun isDeclared() = isDeclaredByApp
 
   override fun start(): Boolean {
     calls.add(if (isRefusing) "refused" else "start")
+    isRunningNow = !isRefusing
     return !isRefusing
   }
 
   override fun stop() {
     calls.add("stop")
+    isRunningNow = false
   }
+
+  override fun isRunning() = isRunningNow
 }
 
 /** A [BackgroundEnvironment] whose changes the test emits. */

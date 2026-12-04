@@ -115,6 +115,8 @@ class ConnectionForegroundService : Service() {
 
     @Volatile private var running: ConnectionForegroundService? = null
 
+    internal val isInForeground: Boolean get() = running != null
+
     /** Stops the service once it's in the foreground; if it's still starting, it stops itself when it gets there. */
     internal fun stopWhenStarted() {
       isWanted = false

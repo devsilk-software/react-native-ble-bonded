@@ -83,6 +83,21 @@ class KeepAliveTest : BehaviorSpec({
 
       service.calls shouldBe listOf("refused", "start")
     }
+
+    then("starts the service again when the app returns after Android stopped it") {
+      val service = FakeConnectionService()
+      val bus = EventBus()
+      val environment = FakeBackgroundEnvironment()
+      keepAlive(service, bus, environment)
+
+      bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, first))
+      eventually { service.calls.size == 1 }
+      service.isRunningNow = false
+      environment.changes.emit(false)
+      eventually { service.calls.size == 2 }
+
+      service.calls shouldBe listOf("start", "start")
+    }
   }
 
   given("an app that doesn't declare background connections") {

@@ -49,6 +49,8 @@ class AndroidConnectionService(context: Context) : ConnectionService {
   // Never stopService: a service stopped before it called startForeground crashes the app.
   override fun stop() = ConnectionForegroundService.stopWhenStarted()
 
+  override fun isRunning() = ConnectionForegroundService.isInForeground
+
   private fun requestedPermissions(): Set<String> =
     runCatching {
       @Suppress("DEPRECATION")

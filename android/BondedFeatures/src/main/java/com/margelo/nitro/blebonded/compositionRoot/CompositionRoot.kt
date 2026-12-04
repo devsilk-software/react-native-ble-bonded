@@ -20,6 +20,7 @@ import com.margelo.nitro.blebonded.features.connection.application.useCases.disc
 import com.margelo.nitro.blebonded.features.connection.application.useCases.forgetDevice.ForgetDevice
 import com.margelo.nitro.blebonded.features.connection.application.useCases.getServices.GetServices
 import com.margelo.nitro.blebonded.features.connection.application.useCases.observeConnections.ObserveConnections
+import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferencesActiveConnectionStore.SharedPreferencesActiveConnectionStore
 import com.margelo.nitro.blebonded.features.diagnostics.adapters.fileDiagnosticsStore.FileDiagnosticsStore
 import com.margelo.nitro.blebonded.features.gatt.adapters.androidCharacteristicSource.AndroidCharacteristicSource
 import com.margelo.nitro.blebonded.features.gatt.application.services.SubscriptionRegistry
@@ -32,6 +33,7 @@ import com.margelo.nitro.blebonded.features.gatt.application.useCases.getMaxWrit
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.readRssi.ReadRssi
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.readDescriptor.ReadDescriptor
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.writeDescriptor.WriteDescriptor
+import com.margelo.nitro.blebonded.features.gatt.adapters.sharedPreferencesSubscriptionStore.SharedPreferencesSubscriptionStore
 import com.margelo.nitro.blebonded.features.diagnostics.adapters.systemDiagnosticsEnvironment.SystemDiagnosticsEnvironment
 import com.margelo.nitro.blebonded.features.diagnostics.application.services.DiagnosticsRecorder
 import com.margelo.nitro.blebonded.features.diagnostics.application.useCases.clearDiagnostics.ClearDiagnostics
@@ -102,6 +104,7 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
       bus,
       scope,
       SharedPreferencesRememberedDeviceStore(context),
+      SharedPreferencesActiveConnectionStore(context),
       elapsedNanos = android.os.SystemClock::elapsedRealtimeNanos,
     )
   val connect = Connect(connections)
@@ -119,7 +122,7 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   val readRssi = ReadRssi(characteristics)
   val readDescriptor = ReadDescriptor(characteristics, bus)
   val writeDescriptor = WriteDescriptor(characteristics, bus)
-  private val subscriptions = SubscriptionRegistry(characteristics, bus, scope)
+  private val subscriptions = SubscriptionRegistry(characteristics, bus, scope, SharedPreferencesSubscriptionStore(context))
   val subscribe = Subscribe(subscriptions)
   val unsubscribe = Unsubscribe(subscriptions)
 
@@ -133,6 +136,14 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   private val publishPermissionEvents = PublishPermissionEvents(observePermission, bus)
   private val transitions = Mutex()
   private var publishers: List<Job> = emptyList()
+
+  init {
+    // Subscriptions first, so they listen before the restored connections come up (decision A12).
+    scope.launch {
+      subscriptions.restore()
+      connections.restore()
+    }
+  }
 
   /**
    * Turns diagnostics on or off. While on, Bonded observes the features natively, even without a JavaScript

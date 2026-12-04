@@ -141,6 +141,17 @@ func transientFailure() -> BleError {
 }
 
 /// A `RememberedDeviceStore` in memory, starting with what a previous launch saved.
+actor FakeActiveConnectionStore: ActiveConnectionStore {
+  private(set) var saved: [ActiveConnection]
+
+  init(saved: [ActiveConnection] = []) {
+    self.saved = saved
+  }
+
+  func load() async -> [ActiveConnection] { saved }
+  func save(_ connections: [ActiveConnection]) async { saved = connections }
+}
+
 actor FakeRememberedDeviceStore: RememberedDeviceStore {
   private(set) var saved: [RememberedDevice]
 

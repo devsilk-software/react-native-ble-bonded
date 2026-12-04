@@ -1,6 +1,7 @@
 package com.margelo.nitro.blebonded.features.connection
 
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
+import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
@@ -9,6 +10,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.DisconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.RetryPolicy
 import com.margelo.nitro.blebonded.features.connection.domain.isBondRemoved
 import com.margelo.nitro.blebonded.mocks.ConnectionRecorder
+import com.margelo.nitro.blebonded.mocks.FakeActiveConnectionStore
 import com.margelo.nitro.blebonded.mocks.FakeConnectionSource
 import com.margelo.nitro.blebonded.mocks.FakeRememberedDeviceStore
 import com.margelo.nitro.blebonded.mocks.eventually
@@ -37,8 +39,8 @@ private val services = listOf(heartRateService)
 
 private fun background() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-private fun coordinator(source: FakeConnectionSource, bus: EventBus = EventBus()) =
-  ConnectionCoordinator(source, bus, background(), FakeRememberedDeviceStore(), RetryPolicy(directAttempts = 2)) { 5_000 }
+private fun coordinator(source: FakeConnectionSource, bus: EventBus = EventBus(), active: FakeActiveConnectionStore = FakeActiveConnectionStore()) =
+  ConnectionCoordinator(source, bus, background(), FakeRememberedDeviceStore(), active, RetryPolicy(directAttempts = 2)) { 5_000 }
 
 /** A connected device that then dropped, with the coordinator reconnecting. */
 private suspend fun dropped(source: FakeConnectionSource, options: ConnectOptions = ConnectOptions()): Pair<ConnectionCoordinator, ConnectionRecorder> {
@@ -76,7 +78,7 @@ class ReconnectionTest : BehaviorSpec({
       val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
       val (coordinator, recorder) = dropped(source)
       coordinator.disconnect(device)
-      recorder.changes.last().state shouldBe ConnectionState.DISCONNECTED
+      eventually { recorder.states.last() == ConnectionState.DISCONNECTED }
       recorder.changes.last().lastDisconnect shouldBe Disconnect(DisconnectReason.REQUESTED)
       source.add(Result.success(services))
       delay(50)
@@ -206,6 +208,51 @@ class ReconnectionTest : BehaviorSpec({
       retry.pauseMs(10) shouldBe 2_000
       retry.pauseMs(1_000) shouldBe 2_000
       retry.backoffMs(100_000) shouldBe 2_000
+    }
+
+    then("keeps a connection the app didn't end for the next start") {
+      val active = FakeActiveConnectionStore()
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services), Result.success(services)))
+      val coordinator = coordinator(source, active = active)
+
+      coordinator.connect(device, ConnectOptions(reconnectTimeoutMs = 60_000))
+      active.saved shouldBe listOf(ActiveConnection(device, 60_000))
+
+      coordinator.disconnect(device)
+      active.saved shouldBe emptyList()
+
+      coordinator.connect(device, ConnectOptions(autoReconnect = false))
+      active.saved shouldBe emptyList()
+    }
+
+    then("stops keeping a connection that ended without the app") {
+      val active = FakeActiveConnectionStore()
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val coordinator = coordinator(source, active = active)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.connect(device, ConnectOptions(reconnectTimeoutMs = 50))
+      active.saved.size shouldBe 1
+
+      source.drop(device, lost)
+      eventually { recorder.states.last() == ConnectionState.DISCONNECTED }
+
+      active.saved shouldBe emptyList()
+    }
+
+    then("continues the connections the app didn't end when it starts again") {
+      val active = FakeActiveConnectionStore(listOf(ActiveConnection(device, null)))
+      val source = FakeConnectionSource()
+      val coordinator = coordinator(source, active = active)
+      val recorder = ConnectionRecorder(coordinator.changes())
+
+      coordinator.restore()
+      eventually { recorder.states.lastOrNull() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+
+      recorder.states shouldBe listOf(ConnectionState.RECONNECTING, ConnectionState.CONNECTED)
+      coordinator.services(device) shouldBe services
+      active.saved shouldBe listOf(ActiveConnection(device, null))
     }
 
     then("tells a removed bond from other failures") {

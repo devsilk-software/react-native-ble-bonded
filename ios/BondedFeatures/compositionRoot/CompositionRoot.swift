@@ -1,3 +1,5 @@
+import Foundation
+
 /// Creates the shared Bluetooth client, the event bus and the adapters, and builds each use case with them.
 /// The Nitro controllers get their use cases from here.
 public final class CompositionRoot: Sendable {
@@ -35,7 +37,7 @@ public final class CompositionRoot: Sendable {
   private let transitions = Transitions()
 
   private init() {
-    let central = BluetoothCentral()
+    let central = BluetoothCentral(restoreIdentifier: BluetoothCentral.restoreIdentifier(infoDictionary: Bundle.main.infoDictionary))
     let bus = EventBus()
 
     let adapterStateSource = CoreBluetoothAdapterStateSource(central: central)
@@ -70,7 +72,8 @@ public final class CompositionRoot: Sendable {
     let connections = ConnectionCoordinator(
       source: CoreBluetoothConnectionSource(central: central),
       bus: bus,
-      store: UserDefaultsRememberedDeviceStore()
+      store: UserDefaultsRememberedDeviceStore(),
+      activeStore: UserDefaultsActiveConnectionStore()
     )
     connect = Connect(coordinator: connections)
     disconnect = DisconnectDevice(coordinator: connections)
@@ -86,11 +89,18 @@ public final class CompositionRoot: Sendable {
     readRssi = ReadRssi(source: characteristics)
     readDescriptor = ReadDescriptor(source: characteristics, bus: bus)
     writeDescriptor = WriteDescriptor(source: characteristics, bus: bus)
-    let subscriptions = SubscriptionRegistry(source: characteristics, bus: bus)
+    let subscriptions = SubscriptionRegistry(source: characteristics, bus: bus, store: UserDefaultsSubscriptionStore())
     subscribe = Subscribe(registry: subscriptions)
     unsubscribe = Unsubscribe(registry: subscriptions)
 
     createBond = CreateBond(source: CoreBluetoothBondSource(central: central), bus: bus)
+
+    // What the app left connected and subscribed when it last stopped continues now, before JavaScript asks: the
+    // subscriptions first, so they're there to switch back on when each device connects.
+    Task {
+      await subscriptions.restore()
+      await connections.restore()
+    }
 
     publishers = EventPublishers(
       adapterState: PublishAdapterStateEvents(observe: observeAdapterState, bus: bus),

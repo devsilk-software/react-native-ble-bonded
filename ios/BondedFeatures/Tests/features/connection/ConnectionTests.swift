@@ -12,7 +12,14 @@ struct ConnectionTests {
     bus: EventBus = EventBus(),
     store: FakeRememberedDeviceStore = FakeRememberedDeviceStore()
   ) -> ConnectionCoordinator {
-    ConnectionCoordinator(source: source, bus: bus, store: store, retry: RetryPolicy(directAttempts: 2), now: { 5000 })
+    ConnectionCoordinator(
+      source: source,
+      bus: bus,
+      store: store,
+      activeStore: FakeActiveConnectionStore(),
+      retry: RetryPolicy(directAttempts: 2),
+      now: { 5000 }
+    )
   }
 
   @Test("connects and discovers the device's services")

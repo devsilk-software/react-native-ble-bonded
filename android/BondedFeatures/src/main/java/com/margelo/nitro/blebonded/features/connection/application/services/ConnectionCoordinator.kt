@@ -1,19 +1,21 @@
 package com.margelo.nitro.blebonded.features.connection.application.services
 
+import com.margelo.nitro.blebonded.features.connection.application.interfaces.ActiveConnectionStore
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ConnectionSource
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.PlatformDisconnect
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.RememberedDeviceStore
+import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
-import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.DeviceIdentity
-import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.DisconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
+import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.RetryPolicy
 import com.margelo.nitro.blebonded.shared.application.EventBus
 import com.margelo.nitro.blebonded.shared.domain.BleError
@@ -48,6 +50,7 @@ class ConnectionCoordinator(
   private val bus: EventBus,
   private val scope: CoroutineScope,
   private val store: RememberedDeviceStore,
+  private val activeStore: ActiveConnectionStore,
   private val retry: RetryPolicy = RetryPolicy(),
   /** Nanoseconds that keep counting while the phone sleeps, to tell how long a connection lasted. */
   private val elapsedNanos: () -> Long = System::nanoTime,
@@ -60,6 +63,10 @@ class ConnectionCoordinator(
 
   /** Held through each save, which writes the list as it is then, so saves never land out of order. */
   private val saving = Mutex()
+
+  /** The connections the app hasn't ended, as saved for the next start; with the lock held. */
+  private val active = HashMap<DeviceId, ActiveConnection>()
+  private val savingActive = Mutex()
   private val changes = MutableSharedFlow<ConnectionChange>(extraBufferCapacity = 64)
   private var watching: Job? = null
 
@@ -106,6 +113,43 @@ class ConnectionCoordinator(
       emit(id)
     }
     persist()
+  }
+
+  /**
+   * Continues the connections the app made and didn't end before it last stopped: each reconnects as after a drop
+   * (decision R1), before the app asks. Call once, when the app starts.
+   */
+  suspend fun restore() {
+    loadRemembered()
+    watchDisconnections()
+    val saved = activeStore.load()
+    val reconnections =
+      lock.withLock {
+        saved.filter { it.id !in devices }.map { connection ->
+          active[connection.id] = connection
+          val options = ConnectOptions(remember = connection.id in remembered, reconnectTimeoutMs = connection.reconnectTimeoutMs)
+          val reconnection = scope.async(start = CoroutineStart.LAZY) { run(connection.id, options, isReconnecting = true) }
+          val entry = devices.getOrPut(connection.id) { Entry() }
+          entry.state = ConnectionState.RECONNECTING
+          entry.attempt = reconnection
+          entry.options = options
+          emit(connection.id, entry)
+          reconnection
+        }
+      }
+    reconnections.forEach { it.start() }
+  }
+
+  /** Keeps [id] among the connections that continue at the next start, or drops it, and saves the list. */
+  private suspend fun setActive(id: DeviceId, connection: ActiveConnection?) {
+    val isChanged =
+      lock.withLock {
+        if (active[id] == connection) return@withLock false
+        if (connection == null) active.remove(id) else active[id] = connection
+        true
+      }
+    if (!isChanged) return
+    savingActive.withLock { activeStore.save(lock.withLock { active.values.sortedBy { it.id.rawValue } }) }
   }
 
   /** Every known device's current connection, remembered devices included. */
@@ -212,6 +256,7 @@ class ConnectionCoordinator(
       entry.disconnecting = null
       emit(id, entry)
     }
+    setActive(id, null)
     bus.publish(DomainEvent(DomainEvent.Kind.DISCONNECTED, id, detail = DisconnectReason.REQUESTED.publicName))
   }
 
@@ -242,16 +287,16 @@ class ConnectionCoordinator(
   // Attempts
 
   /**
-   * One connection, from the first attempt to connected or given up. With [drop], it's the reconnection after that
-   * drop: it waits for the device without the connect timeout, and through Bluetooth being off or not permitted.
+   * One connection, from the first attempt to connected or given up. With [isReconnecting], it's a reconnection, after
+   * [drop] or at the app's start: it waits for the device without the connect timeout, and through Bluetooth being off
+   * or not permitted.
    */
-  private suspend fun run(id: DeviceId, options: ConnectOptions, drop: Disconnect? = null): List<GattService> {
+  private suspend fun run(id: DeviceId, options: ConnectOptions, isReconnecting: Boolean = false, drop: Disconnect? = null): List<GattService> {
     val started = System.currentTimeMillis()
-    val isReconnecting = drop != null
     val android = androidDefaults.with(options.android)
-    if (drop != null) {
+    if (isReconnecting) {
       // Published from here, in order, so diagnostics never show `reconnecting` after what ended it.
-      publish(drop, id)
+      drop?.let { publish(it, id) }
       bus.publish(DomainEvent(DomainEvent.Kind.RECONNECTING, id))
     }
     val pauseMs = if (isReconnecting) retry.pauseMs(lock.withLock { devices[id]?.quickDrops ?: 0 }) else null
@@ -287,6 +332,7 @@ class ConnectionCoordinator(
         entry.connectedAt = elapsedNanos()
         emit(id, entry)
       }
+      setActive(id, if (options.autoReconnect) ActiveConnection(id, options.reconnectTimeoutMs) else null)
       // Published before the save, so a drop during the save can't put its events ahead of this one.
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, id, detail = "in ${System.currentTimeMillis() - started} ms"))
       if (options.remember) persist()
@@ -312,12 +358,12 @@ class ConnectionCoordinator(
             failure is CancellationException -> cancelled(id)
             else -> BleError(BleError.Code.UNKNOWN, failure.toString(), deviceId = id, operation = "connect")
           }
-        hasGivenUp = drop != null && !entry.isCancelling && failure is TimeoutCancellationException
+        hasGivenUp = isReconnecting && !entry.isCancelling && failure is TimeoutCancellationException
         disconnect =
           when {
             entry.isCancelling -> Disconnect(DisconnectReason.REQUESTED)
             // Reconnecting ran out of time: why the connection dropped is still the news.
-            drop != null && hasGivenUp -> drop
+            hasGivenUp -> drop ?: Disconnect(DisconnectReason.FAILED, error)
             else -> Disconnect(DisconnectReason.FAILED, error)
           }
         entry.state = ConnectionState.DISCONNECTED
@@ -327,6 +373,7 @@ class ConnectionCoordinator(
         entry.lastDisconnect = disconnect
         emit(id, entry)
       }
+      setActive(id, null)
       bus.publish(
         DomainEvent(
           DomainEvent.Kind.DISCONNECTED,
@@ -397,7 +444,7 @@ class ConnectionCoordinator(
         }
         val options = entry.options?.takeIf { it.autoReconnect && retry.canReconnect(drop.error) }
         // The reconnection is in place before the lock is released, so a `disconnect()` right after the drop finds it.
-        val reconnection = options?.let { scope.async(start = CoroutineStart.LAZY) { run(id, it, drop) } }
+        val reconnection = options?.let { scope.async(start = CoroutineStart.LAZY) { run(id, it, isReconnecting = true, drop = drop) } }
         val isQuick = entry.connectedAt?.let { elapsedNanos() - it < RetryPolicy.QUICK_DROP_MS * 1_000_000 } ?: false
         entry.quickDrops = if (isQuick) entry.quickDrops + 1 else 0
         entry.state = if (reconnection == null) ConnectionState.DISCONNECTED else ConnectionState.RECONNECTING
@@ -407,7 +454,12 @@ class ConnectionCoordinator(
         emit(id, entry)
         reconnection
       }
-    if (reconnection == null) publish(drop, id) else reconnection.start()
+    if (reconnection == null) {
+      setActive(id, null)
+      publish(drop, id)
+    } else {
+      reconnection.start()
+    }
   }
 
   private suspend fun publish(drop: Disconnect, id: DeviceId) {

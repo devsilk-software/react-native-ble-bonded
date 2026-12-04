@@ -6,9 +6,10 @@ import com.facebook.react.ReactInstanceEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.UiThreadUtil
+import com.facebook.react.common.LifecycleState
+import com.facebook.react.interfaces.TaskInterface
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Runs the app's background task, `ble.setBackgroundTask()`, through React Native's Headless JS when Android starts
@@ -24,27 +25,45 @@ internal object HeadlessBackgroundTask {
   private const val PREFERENCES = "com.devsilk.bonded.backgroundTask"
   private const val HAS_TASK = "hasTask"
 
-  private val hasStarted = AtomicBoolean(false)
+  // The React start in progress, if any; once it's done, a later wake without React starts it again.
+  private var starting: TaskInterface<Void>? = null
+  private var listener: ReactInstanceEventListener? = null
 
   fun setHasTask(context: Context, hasTask: Boolean) {
     context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(HAS_TASK, hasTask).apply()
   }
 
-  /** Starts JavaScript and runs the task, once per process; does nothing when the app has no task or React is running. */
+  /**
+   * Runs the task when no screen is open and it isn't running yet, starting JavaScript first when it isn't running:
+   * after a swipe the process is usually still there, kept by the foreground service, with React but no screen.
+   * Does nothing when the app has no task.
+   */
+  @Synchronized
   fun start(context: Context) {
     if (!context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(HAS_TASK, false)) return
     val host = (context.applicationContext as? ReactApplication)?.reactHost ?: return
-    if (host.currentReactContext != null || !hasStarted.compareAndSet(false, true)) return
-    host.addReactInstanceEventListener(
+    val running = host.currentReactContext
+    if (running != null) {
+      UiThreadUtil.runOnUiThread { runIfNoScreen(running) }
+      return
+    }
+    if (starting?.isCompleted() == false) return
+    listener?.let(host::removeReactInstanceEventListener)
+    val onStarted =
       object : ReactInstanceEventListener {
         override fun onReactContextInitialized(context: ReactContext) {
           host.removeReactInstanceEventListener(this)
-          // Allowed in the foreground too: the user may open the app while JavaScript is starting.
-          val task = HeadlessJsTaskConfig(TASK_KEY, Arguments.createMap(), 0, true)
-          UiThreadUtil.runOnUiThread { HeadlessJsTaskContext.getInstance(context).startTask(task) }
+          UiThreadUtil.runOnUiThread { runIfNoScreen(context) }
         }
-      },
-    )
-    host.start()
+      }
+    listener = onStarted
+    host.addReactInstanceEventListener(onStarted)
+    starting = host.start()
+  }
+
+  private fun runIfNoScreen(context: ReactContext) {
+    val tasks = HeadlessJsTaskContext.getInstance(context)
+    if (context.lifecycleState == LifecycleState.RESUMED || tasks.hasActiveTasks()) return
+    tasks.startTask(HeadlessJsTaskConfig(TASK_KEY, Arguments.createMap(), 0, false))
   }
 }

@@ -418,14 +418,16 @@ export const ble = {
    * Sets the code Bonded runs when the app starts in the background, without a screen; `null` removes it. Call it in
    * `index.js`, next to `AppRegistry.registerComponent()`, so the task is set before Bonded needs it.
    *
-   * - Android: when a device the app associated (`device.android.associate()`) wakes the app after it was swiped
-   *   away, Bonded starts JavaScript without a screen (Headless JS) and runs the task.
-   * - iOS: the task runs when iOS launches the app in the background, for example to restore a connection.
+   * - Android: when a device the app associated (`device.android.associate()`) comes near while no screen is open,
+   *   after a swipe for example, Bonded runs the task, starting JavaScript without a screen (Headless JS) when it
+   *   isn't running. Not again while the task runs.
+   * - iOS: the task runs when iOS launches the app in the background: to restore a connection, and for any other
+   *   background launch.
    *
    * The connections the app didn't end come back by themselves. Subscribe in the task once a device is `connected`:
-   * the values received while JavaScript wasn't running arrive first. JavaScript runs until the task's promise
-   * settles, or longer while a connection keeps the app running. Without a task, values wait natively until the app
-   * subscribes.
+   * the values received while JavaScript wasn't running arrive first. The task runs as long as the app does: on
+   * Android while a device is connected (the foreground service keeps the app running), on iOS while iOS lets it run,
+   * waking it for each Bluetooth event. Without a task, values wait natively until the app subscribes.
    */
   setBackgroundTask,
 

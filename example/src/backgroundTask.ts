@@ -38,6 +38,7 @@ export async function logCounterInBackground(): Promise<void> {
     subscriptions.set(id, subscribing)
   })
   await new Promise<void>((resolve) => {
+    if (AppState.currentState === 'active') return resolve()
     const opening = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return
       opening.remove()

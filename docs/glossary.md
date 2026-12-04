@@ -316,6 +316,13 @@ Why a device disconnected (`DisconnectReason`): `requested` (the app asked), `ou
 (the device ended it), `bluetoothOff` or `failed` (anything else, including a failed or timed-out connection
 attempt). Every reason but `requested` comes with a `BleError`.
 
+### Foreground service (Android)
+
+Bonded's service that keeps the app's process, and its connections, running in the background on Android while a
+device is connected or reconnecting. The app turns it on by declaring `FOREGROUND_SERVICE` and
+`FOREGROUND_SERVICE_CONNECTED_DEVICE` in its manifest; it shows a notification, set with `<meta-data>`, while it runs
+(decision 6).
+
 ### Forget
 
 `device.forget()` disconnects the device, ends its subscriptions and stops remembering it. The system's pairing

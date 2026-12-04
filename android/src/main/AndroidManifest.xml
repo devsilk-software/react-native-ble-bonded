@@ -1,2 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Runs only when the app's manifest declares FOREGROUND_SERVICE_CONNECTED_DEVICE (decision 6). -->
+        <service
+            android:name="com.margelo.nitro.blebonded.features.background.adapters.androidConnectionService.ConnectionForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+    </application>
 </manifest>

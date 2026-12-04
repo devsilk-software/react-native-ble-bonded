@@ -96,6 +96,14 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - applies a connection's own workarounds over the ones set for every connection — Android only
 - retries nothing when retrying transient errors is switched off — Android only
 
+## background
+
+- keeps the app running while a device is connected or reconnecting — Android only
+- stops keeping the app running once no device is connected — Android only
+- starts the service again when the app returns after Android refused it — Android only
+- doesn't keep the app running when its manifest doesn't ask for it — Android only
+- names the notification from the app's manifest, or after the app — Android only
+
 ## gatt
 
 - reads a characteristic's value

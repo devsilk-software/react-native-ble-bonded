@@ -88,6 +88,7 @@ namespace margelo::nitro::blebonded {
     static jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> addListener(const jni::local_ref<JCallback<margelo::nitro::blebonded::JCallback_void_NativeConnectionChange::JavaPart>>& onChange);
     static void removeListener(jdouble id);
     static void configureAndroid(const jni::local_ref<JNativeAndroidConnectionOptions>& options);
+    static void start();
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

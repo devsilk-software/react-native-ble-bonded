@@ -32,12 +32,14 @@ public final class CompositionRoot: Sendable {
   public let unsubscribe: Unsubscribe
   public let createBond: CreateBond
 
+  private let central: BluetoothCentral
   private let configure: ConfigureDiagnostics
   private let publishers: EventPublishers
   private let transitions = Transitions()
 
   private init() {
     let central = BluetoothCentral(restoreIdentifier: BluetoothCentral.restoreIdentifier(infoDictionary: Bundle.main.infoDictionary))
+    self.central = central
     let bus = EventBus()
 
     let adapterStateSource = CoreBluetoothAdapterStateSource(central: central)
@@ -106,6 +108,14 @@ public final class CompositionRoot: Sendable {
       adapterState: PublishAdapterStateEvents(observe: observeAdapterState, bus: bus),
       permission: PublishPermissionEvents(observe: observePermission, bus: bus)
     )
+  }
+
+  /// Starts Bonded when the app loads it: creating the root restores what the app left connected and subscribed, and
+  /// with background connections declared, Core Bluetooth starts now to hand back the connections iOS kept, as long
+  /// as the user has allowed Bluetooth, so this never prompts. Calling it again does nothing.
+  public func start() {
+    let central = self.central
+    Task { await central.activateForRestoring() }
   }
 
   /// Turns diagnostics on or off. While on, Bonded observes the features natively, even without a JavaScript

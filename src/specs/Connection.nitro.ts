@@ -122,4 +122,11 @@ export declare class Connection extends HybridObject {
 
   /** Changes Android's connection workarounds for every connection; does nothing on iOS. */
   static configureAndroid(options: NativeAndroidConnectionOptions): void
+
+  /**
+   * Starts Bonded's native side, which continues what the app left connected and subscribed when it last stopped
+   * (decision R4). Called when the JavaScript module loads, a background relaunch included; calling it again does
+   * nothing.
+   */
+  static start(): void
 }

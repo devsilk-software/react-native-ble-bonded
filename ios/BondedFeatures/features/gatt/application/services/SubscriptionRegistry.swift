@@ -12,6 +12,8 @@ public actor SubscriptionRegistry {
   private var nextId = 1
   private var entries: [Int: SubscriptionEntry] = [:]
   private var isListening = false
+  /// The load of the saved subscriptions; every caller waits for the same one, so nothing saves before it.
+  private var loading: Task<Void, Never>?
   /// The last save; each new one waits for it and writes the list as it is then, so saves never land out of order.
   private var saving: Task<Void, Never>?
 
@@ -22,6 +24,8 @@ public actor SubscriptionRegistry {
     /// Where values go; `nil` while nothing in the app listens, when they wait in `buffer`.
     var continuation: AsyncStream<SubscriptionEvent>.Continuation?
     var buffer: ValueBuffer
+    /// Why notifications couldn't be switched back on while nothing listened, told to the app when it subscribes.
+    var failure: BleError?
   }
 
   public init(source: any CharacteristicSource, bus: EventBus, store: any SubscriptionStore, bufferLimit: Int = ValueBuffer.defaultLimit) {
@@ -36,11 +40,25 @@ public actor SubscriptionRegistry {
   /// `connection` feature restores the connections.
   public func restore() async {
     await listen()
-    for saved in await store.load() {
-      guard let (device, address) = saved.target, !entries.values.contains(where: { $0.device == device && $0.address == address }) else {
+    await loadSaved()
+  }
+
+  private func loadSaved() async {
+    if loading == nil {
+      loading = Task {
+        let saved = await self.store.load()
+        await self.add(saved)
+      }
+    }
+    await loading?.value
+  }
+
+  private func add(_ saved: [SavedSubscription]) {
+    for subscription in saved {
+      guard let (device, address) = subscription.target, !entries.values.contains(where: { $0.device == device && $0.address == address }) else {
         continue
       }
-      entries[nextId] = SubscriptionEntry(device: device, address: address, isIndication: saved.isIndication, buffer: ValueBuffer(limit: bufferLimit))
+      entries[nextId] = SubscriptionEntry(device: device, address: address, isIndication: subscription.isIndication, buffer: ValueBuffer(limit: bufferLimit))
       nextId += 1
     }
   }
@@ -49,6 +67,7 @@ public actor SubscriptionRegistry {
   /// Throws `alreadySubscribed` when the characteristic has one, or the usual checks' errors.
   public func subscribe(to address: CharacteristicAddress, on id: DeviceId) async throws -> (id: Int, events: AsyncStream<SubscriptionEvent>) {
     await listen()
+    await loadSaved()
     if let (subscription, entry) = entries.first(where: { $0.value.device == id && $0.value.address == address }) {
       guard entry.continuation == nil else { throw Self.alreadySubscribed(address, id) }
       return (subscription, attach(subscription))
@@ -92,7 +111,11 @@ public actor SubscriptionRegistry {
       )))
     }
     entry.buffer.values.forEach { continuation.yield(.value($0)) }
+    if let failure = entry.failure {
+      continuation.yield(.failed(failure))
+    }
     entries[subscription]?.buffer = ValueBuffer(limit: bufferLimit)
+    entries[subscription]?.failure = nil
     entries[subscription]?.continuation = continuation
     return events
   }
@@ -156,12 +179,17 @@ public actor SubscriptionRegistry {
         guard entries[subscription] != nil else { continue }
         do {
           try await switchNotifications(true, indicate: entry.isIndication, on: entry.address, of: device)
+          entries[subscription]?.failure = nil
         } catch {
           let failure = error as? BleError
             ?? BleError(code: .unknown, message: String(describing: error), deviceId: device, operation: "subscribe")
           // A disconnect isn't an error: the next reconnect switches notifications on again.
           guard failure.code != .notConnected else { continue }
-          entries[subscription]?.continuation?.yield(.failed(failure))
+          if let continuation = entries[subscription]?.continuation {
+            continuation.yield(.failed(failure))
+          } else {
+            entries[subscription]?.failure = failure
+          }
         }
       }
     case .forgotten:

@@ -46,10 +46,17 @@ class SubscriptionRegistry(
   /** Held through each save, which writes the list as it is then, so saves never land out of order. */
   private val saving = Mutex()
 
+  /** Held through the load of the saved subscriptions, so every caller waits for it and nothing saves before it. */
+  private val loading = Mutex()
+  private var hasLoaded = false
+
   private class SubscriptionEntry(val device: DeviceId, val address: CharacteristicAddress, val isIndication: Boolean, bufferLimit: Int) {
     /** Where values go; null while nothing in the app listens, when they wait in [buffer]. */
     var events: Channel<SubscriptionEvent>? = null
     var buffer = ValueBuffer(bufferLimit)
+
+    /** Why notifications couldn't be switched back on while nothing listened, told to the app when it subscribes. */
+    var failure: BleError? = null
   }
 
   /**
@@ -59,12 +66,20 @@ class SubscriptionRegistry(
    */
   suspend fun restore() {
     listen()
-    val saved = store.load()
-    lock.withLock {
-      for (subscription in saved) {
-        val (device, address) = subscription.target ?: continue
-        if (isSubscribed(address, device)) continue
-        entries[nextId++] = SubscriptionEntry(device, address, subscription.isIndication, bufferLimit)
+    loadSaved()
+  }
+
+  private suspend fun loadSaved() {
+    loading.withLock {
+      if (lock.withLock { hasLoaded }) return
+      val saved = store.load()
+      lock.withLock {
+        for (subscription in saved) {
+          val (device, address) = subscription.target ?: continue
+          if (isSubscribed(address, device)) continue
+          entries[nextId++] = SubscriptionEntry(device, address, subscription.isIndication, bufferLimit)
+        }
+        hasLoaded = true
       }
     }
   }
@@ -78,6 +93,7 @@ class SubscriptionRegistry(
    */
   suspend fun subscribe(address: CharacteristicAddress, id: DeviceId): Subscription {
     listen()
+    loadSaved()
     lock.withLock {
       val existing = entries.entries.firstOrNull { (_, entry) -> entry.device == id && entry.address == address }
       if (existing != null) {
@@ -124,6 +140,8 @@ class SubscriptionRegistry(
       )
     }
     buffer.values.forEach { events.trySend(SubscriptionEvent.Value(it)) }
+    entry.failure?.let { events.trySend(SubscriptionEvent.Failed(it)) }
+    entry.failure = null
     entry.buffer = ValueBuffer(bufferLimit)
     entry.events = events
     return Subscription(subscription, events.receiveAsFlow())
@@ -187,9 +205,12 @@ class SubscriptionRegistry(
           if (lock.withLock { entry !in entries.values }) continue
           try {
             switch(true, entry.isIndication, entry.address, device)
+            lock.withLock { entry.failure = null }
           } catch (failure: BleError) {
             // A disconnect isn't an error: the next reconnect switches notifications on again.
-            if (failure.code != BleError.Code.NOT_CONNECTED) entry.events?.trySend(SubscriptionEvent.Failed(failure))
+            if (failure.code != BleError.Code.NOT_CONNECTED) {
+              lock.withLock { entry.events?.trySend(SubscriptionEvent.Failed(failure)) ?: run { entry.failure = failure } }
+            }
           }
         }
       }

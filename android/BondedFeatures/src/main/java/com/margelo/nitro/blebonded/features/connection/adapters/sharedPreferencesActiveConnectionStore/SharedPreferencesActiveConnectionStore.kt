@@ -3,6 +3,8 @@ package com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferenc
 import android.content.Context
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ActiveConnectionStore
 import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
+import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
+import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,7 +22,11 @@ class SharedPreferencesActiveConnectionStore(context: Context) : ActiveConnectio
         val array = JSONArray(json)
         (0 until array.length()).map {
           val item = array.getJSONObject(it)
-          ActiveConnection(DeviceId(item.getString("id")), if (item.has("reconnectTimeoutMs")) item.getLong("reconnectTimeoutMs") else null)
+          ActiveConnection(
+            DeviceId(item.getString("id")),
+            item.longOrNull("reconnectTimeoutMs"),
+            item.optJSONObject("android")?.toOverrides() ?: AndroidConnectionOverrides(),
+          )
         }
       }.getOrDefault(emptyList())
     }
@@ -28,10 +34,37 @@ class SharedPreferencesActiveConnectionStore(context: Context) : ActiveConnectio
   override suspend fun save(connections: List<ActiveConnection>) {
     withContext(Dispatchers.IO) {
       val array = JSONArray()
-      connections.forEach { array.put(JSONObject().put("id", it.id.rawValue).putOpt("reconnectTimeoutMs", it.reconnectTimeoutMs)) }
+      connections.forEach {
+        array.put(JSONObject().put("id", it.id.rawValue).putOpt("reconnectTimeoutMs", it.reconnectTimeoutMs).put("android", it.android.toJson()))
+      }
       preferences.edit().putString(KEY, array.toString()).apply()
     }
   }
+
+  private fun AndroidConnectionOverrides.toJson() =
+    JSONObject()
+      .putOpt("retryTransientErrors", retryTransientErrors)
+      .putOpt("closeGattOnDisconnect", closeGattOnDisconnect)
+      .putOpt("waitForBonding", waitForBonding)
+      .putOpt("discoveryDelayMs", discoveryDelayMs)
+      .putOpt("highPriorityDuringSetup", highPriorityDuringSetup)
+      .putOpt("refreshServiceCache", refreshServiceCache?.name)
+      .putOpt("mtu", mtu)
+
+  private fun JSONObject.toOverrides() =
+    AndroidConnectionOverrides(
+      retryTransientErrors = booleanOrNull("retryTransientErrors"),
+      closeGattOnDisconnect = booleanOrNull("closeGattOnDisconnect"),
+      waitForBonding = booleanOrNull("waitForBonding"),
+      discoveryDelayMs = longOrNull("discoveryDelayMs"),
+      highPriorityDuringSetup = booleanOrNull("highPriorityDuringSetup"),
+      refreshServiceCache = if (has("refreshServiceCache")) ServiceCacheRefresh.valueOf(getString("refreshServiceCache")) else null,
+      mtu = if (has("mtu")) getInt("mtu") else null,
+    )
+
+  private fun JSONObject.longOrNull(key: String) = if (has(key)) getLong(key) else null
+
+  private fun JSONObject.booleanOrNull(key: String) = if (has(key)) getBoolean(key) else null
 
   private companion object {
     const val KEY = "activeConnections"

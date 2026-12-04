@@ -7,4 +7,6 @@ data class ActiveConnection(
   val id: DeviceId,
   /** Milliseconds after a drop until reconnecting stops; null to keep trying. */
   val reconnectTimeoutMs: Long?,
+  /** The connection's own workarounds, so it reconnects after a restart as it did after a drop. */
+  val android: AndroidConnectionOverrides = AndroidConnectionOverrides(),
 )

@@ -66,6 +66,11 @@ class ConnectionCoordinator(
 
   /** The connections the app hasn't ended, as saved for the next start; with the lock held. */
   private val active = HashMap<DeviceId, ActiveConnection>()
+  private var hasUnsavedActive = false
+  private var hasLoadedActive = false
+
+  /** Held through the load of the saved connections, so every caller waits for it and nothing changes them first. */
+  private val loadingActive = Mutex()
   private val savingActive = Mutex()
   private val changes = MutableSharedFlow<ConnectionChange>(extraBufferCapacity = 64)
   private var watching: Job? = null
@@ -122,12 +127,16 @@ class ConnectionCoordinator(
   suspend fun restore() {
     loadRemembered()
     watchDisconnections()
-    val saved = activeStore.load()
+    loadActive()
     val reconnections =
       lock.withLock {
-        saved.filter { it.id !in devices }.map { connection ->
-          active[connection.id] = connection
-          val options = ConnectOptions(remember = connection.id in remembered, reconnectTimeoutMs = connection.reconnectTimeoutMs)
+        active.values.sortedBy { it.id.rawValue }.filter { it.id !in devices }.map { connection ->
+          val options =
+            ConnectOptions(
+              android = connection.android,
+              remember = connection.id in remembered,
+              reconnectTimeoutMs = connection.reconnectTimeoutMs,
+            )
           val reconnection = scope.async(start = CoroutineStart.LAZY) { run(connection.id, options, isReconnecting = true) }
           val entry = devices.getOrPut(connection.id) { Entry() }
           entry.state = ConnectionState.RECONNECTING
@@ -140,17 +149,43 @@ class ConnectionCoordinator(
     reconnections.forEach { it.start() }
   }
 
-  /** Keeps [id] among the connections that continue at the next start, or drops it, and saves the list. */
-  private suspend fun setActive(id: DeviceId, connection: ActiveConnection?) {
-    val isChanged =
+  /** Loads the saved connections once, before anything changes them, so a `disconnect()` at start can't be undone by it. */
+  private suspend fun loadActive() {
+    loadingActive.withLock {
+      if (lock.withLock { hasLoadedActive }) return
+      val saved = activeStore.load()
       lock.withLock {
-        if (active[id] == connection) return@withLock false
-        if (connection == null) active.remove(id) else active[id] = connection
-        true
+        saved.forEach { active.putIfAbsent(it.id, it) }
+        hasLoadedActive = true
       }
-    if (!isChanged) return
-    savingActive.withLock { activeStore.save(lock.withLock { active.values.sortedBy { it.id.rawValue } }) }
+    }
   }
+
+  /**
+   * Keeps [id] among the connections that continue at the next start, or drops it, in memory, with the lock held and
+   * together with the connection's state; [saveActive] writes it once the change is published.
+   */
+  private fun markActive(id: DeviceId, connection: ActiveConnection?) {
+    if (active[id] == connection) return
+    if (connection == null) active.remove(id) else active[id] = connection
+    hasUnsavedActive = true
+  }
+
+  /** Saves the connections as they are, after the previous save, when they changed since. */
+  private suspend fun saveActive() {
+    savingActive.withLock {
+      val connections =
+        lock.withLock {
+          if (!hasUnsavedActive) return
+          hasUnsavedActive = false
+          active.values.sortedBy { it.id.rawValue }
+        }
+      activeStore.save(connections)
+    }
+  }
+
+  private fun activeConnection(id: DeviceId, options: ConnectOptions) =
+    if (options.autoReconnect) ActiveConnection(id, options.reconnectTimeoutMs, options.android) else null
 
   /** Every known device's current connection, remembered devices included. */
   suspend fun connections(): List<ConnectionChange> {
@@ -185,6 +220,7 @@ class ConnectionCoordinator(
    */
   suspend fun connect(id: DeviceId, options: ConnectOptions = ConnectOptions()) {
     loadRemembered()
+    loadActive()
     watchDisconnections()
     while (true) {
       val disconnecting = lock.withLock { devices[id]?.disconnecting } ?: break
@@ -196,7 +232,12 @@ class ConnectionCoordinator(
     val attempt =
       lock.withLock {
         val entry = devices.getOrPut(id) { Entry() }
-        if (entry.state == ConnectionState.CONNECTED) return
+        if (entry.state == ConnectionState.CONNECTED) {
+          // The latest options apply to the connection from now on, as to one continued after a restart.
+          entry.options = options
+          markActive(id, activeConnection(id, options))
+          return@withLock null
+        }
         isReconnection = entry.state == ConnectionState.RECONNECTING
         entry.attempt ?: scope.async(start = CoroutineStart.LAZY) { run(id, options) }.also {
           isNew = true
@@ -206,6 +247,10 @@ class ConnectionCoordinator(
           emit(id, entry)
         }
       }
+    if (attempt == null) {
+      saveActive()
+      return
+    }
     if (isNew) {
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTING, id))
       attempt.start()
@@ -228,9 +273,16 @@ class ConnectionCoordinator(
    * callers get `cancelled`.
    */
   suspend fun disconnect(id: DeviceId) {
+    loadActive()
     val waitFor: Deferred<*> =
       lock.withLock {
-        val entry = devices[id] ?: return
+        val entry =
+          devices[id] ?: run {
+            // Not restored yet: it mustn't be.
+            markActive(id, null)
+            null
+          }
+        entry ?: return@withLock null
         entry.attempt?.let {
           entry.isCancelling = true
           entry.work?.cancel()
@@ -241,7 +293,7 @@ class ConnectionCoordinator(
           emit(id, entry)
           scope.async(start = CoroutineStart.LAZY) { finishDisconnect(id) }.also { entry.disconnecting = it }
         }
-      }
+      } ?: return saveActive()
     waitFor.start()
     runCatching { waitFor.await() }
   }
@@ -254,10 +306,11 @@ class ConnectionCoordinator(
       entry.lastDisconnect = Disconnect(DisconnectReason.REQUESTED)
       entry.services = emptyList()
       entry.disconnecting = null
+      markActive(id, null)
       emit(id, entry)
     }
-    setActive(id, null)
     bus.publish(DomainEvent(DomainEvent.Kind.DISCONNECTED, id, detail = DisconnectReason.REQUESTED.publicName))
+    saveActive()
   }
 
   /** The services discovered when the device connected. Throws `notConnected` while it isn't connected. */
@@ -330,11 +383,12 @@ class ConnectionCoordinator(
         entry.work = null
         entry.options = options
         entry.connectedAt = elapsedNanos()
+        markActive(id, activeConnection(id, options))
         emit(id, entry)
       }
-      setActive(id, if (options.autoReconnect) ActiveConnection(id, options.reconnectTimeoutMs) else null)
-      // Published before the save, so a drop during the save can't put its events ahead of this one.
+      // Published before the saves, so a drop during them can't put its events ahead of this one.
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, id, detail = "in ${System.currentTimeMillis() - started} ms"))
+      saveActive()
       if (options.remember) persist()
       catchMissedDrop(id)
       return services
@@ -371,9 +425,9 @@ class ConnectionCoordinator(
         entry.work = null
         entry.isCancelling = false
         entry.lastDisconnect = disconnect
+        markActive(id, null)
         emit(id, entry)
       }
-      setActive(id, null)
       bus.publish(
         DomainEvent(
           DomainEvent.Kind.DISCONNECTED,
@@ -383,6 +437,7 @@ class ConnectionCoordinator(
           platformCode = if (hasGivenUp) null else disconnect.error?.platformCode,
         ),
       )
+      saveActive()
       throw error
     }
   }
@@ -451,12 +506,13 @@ class ConnectionCoordinator(
         entry.lastDisconnect = drop
         entry.services = emptyList()
         entry.attempt = reconnection
+        if (reconnection == null) markActive(id, null)
         emit(id, entry)
         reconnection
       }
     if (reconnection == null) {
-      setActive(id, null)
       publish(drop, id)
+      saveActive()
     } else {
       reconnection.start()
     }

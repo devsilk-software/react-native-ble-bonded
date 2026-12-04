@@ -16,8 +16,10 @@ public actor ConnectionCoordinator {
   private var hasLoaded = false
   /// The last save; each new one waits for it and writes the list as it is then, so saves never land out of order.
   private var saving: Task<Void, Never>?
-  /// The connections the app hasn't ended, as saved for the next start, and the last save of them.
+  /// The connections the app hasn't ended, as saved for the next start, the load of them at start, and the last save.
   private var active: [DeviceId: ActiveConnection] = [:]
+  private var loadingActive: Task<Void, Never>?
+  private var hasUnsavedActive = false
   private var savingActive: Task<Void, Never>?
   private var observers: [UUID: AsyncStream<ConnectionChange>.Continuation] = [:]
   private var isWatching = false
@@ -80,8 +82,8 @@ public actor ConnectionCoordinator {
   public func restore() async {
     await loadRemembered()
     await watchDisconnections()
-    for connection in await activeStore.load() where devices[connection.id] == nil {
-      active[connection.id] = connection
+    await loadActive()
+    for connection in active.values.sorted(by: { $0.id.rawValue < $1.id.rawValue }) where devices[connection.id] == nil {
       let options = ConnectOptions(
         remember: remembered[connection.id] != nil,
         reconnectTimeout: connection.reconnectTimeoutMs.map { .milliseconds($0) }
@@ -96,10 +98,36 @@ public actor ConnectionCoordinator {
     }
   }
 
-  /// Keeps `id` among the connections that continue at the next start, or drops it, and saves the list.
-  private func setActive(_ id: DeviceId, _ connection: ActiveConnection?) async {
+  /// Loads the saved connections once, before anything changes them; every caller waits for the same load, so a
+  /// `disconnect()` at start can't be undone by it.
+  private func loadActive() async {
+    if loadingActive == nil {
+      loadingActive = Task {
+        let saved = await self.activeStore.load()
+        await self.addActive(saved)
+      }
+    }
+    await loadingActive?.value
+  }
+
+  private func addActive(_ saved: [ActiveConnection]) {
+    for connection in saved where active[connection.id] == nil {
+      active[connection.id] = connection
+    }
+  }
+
+  /// Keeps `id` among the connections that continue at the next start, or drops it, in memory, together with the
+  /// connection's state; `saveActive()` writes it once the change is published.
+  private func markActive(_ id: DeviceId, _ connection: ActiveConnection?) {
     guard active[id] != connection else { return }
     active[id] = connection
+    hasUnsavedActive = true
+  }
+
+  /// Saves the connections as they are, after the previous save, when they changed since.
+  private func saveActive() async {
+    guard hasUnsavedActive else { return }
+    hasUnsavedActive = false
     let previous = savingActive
     let task = Task {
       await previous?.value
@@ -107,6 +135,10 @@ public actor ConnectionCoordinator {
     }
     savingActive = task
     await task.value
+  }
+
+  private static func activeConnection(_ id: DeviceId, _ options: ConnectOptions) -> ActiveConnection? {
+    options.autoReconnect ? ActiveConnection(id: id, reconnectTimeoutMs: options.reconnectTimeout?.milliseconds) : nil
   }
 
   private func activeSnapshot() -> [ActiveConnection] {
@@ -158,6 +190,7 @@ public actor ConnectionCoordinator {
   /// connected, and shares the running attempt when one is under way, a reconnection included. Throws a `BleError`.
   public func connect(_ id: DeviceId, options: ConnectOptions = ConnectOptions()) async throws {
     await loadRemembered()
+    await loadActive()
     await watchDisconnections()
     while let disconnecting = devices[id]?.disconnecting {
       await disconnecting.value
@@ -165,7 +198,13 @@ public actor ConnectionCoordinator {
     if let error = await source.readiness().error {
       throw error
     }
-    if devices[id]?.state == .connected { return }
+    if devices[id]?.state == .connected {
+      // The latest options apply to the connection from now on, as to one continued after a restart.
+      devices[id]?.options = options
+      markActive(id, Self.activeConnection(id, options))
+      await saveActive()
+      return
+    }
     if let attempt = devices[id]?.attempt {
       return try await join(attempt, of: id, timeout: options.timeout)
     }
@@ -223,7 +262,13 @@ public actor ConnectionCoordinator {
   /// Disconnects the device and returns once it has. A connection attempt under way, a reconnection included, is
   /// cancelled, and whoever awaits it gets `cancelled`.
   public func disconnect(_ id: DeviceId) async {
-    guard let entry = devices[id] else { return }
+    await loadActive()
+    guard let entry = devices[id] else {
+      // Not restored yet: it mustn't be.
+      markActive(id, nil)
+      await saveActive()
+      return
+    }
     if let attempt = entry.attempt {
       devices[id]?.isCancelling = true
       attempt.cancel()
@@ -249,8 +294,9 @@ public actor ConnectionCoordinator {
       $0.services = []
       $0.disconnecting = nil
     }
-    await setActive(id, nil)
+    markActive(id, nil)
     await bus.publish(DomainEvent(kind: .disconnected, deviceId: id, detail: DisconnectReason.requested.rawValue))
+    await saveActive()
   }
 
   /// The services discovered when the device connected. Throws `notConnected` while it isn't connected.
@@ -335,10 +381,11 @@ public actor ConnectionCoordinator {
         $0.connectedAt = .now
       }
       finishJoins(of: id, .success(()))
-      await setActive(id, options.autoReconnect ? ActiveConnection(id: id, reconnectTimeoutMs: options.reconnectTimeout?.milliseconds) : nil)
-      // Published before the save, so a drop during the save can't put its events ahead of this one.
+      markActive(id, Self.activeConnection(id, options))
+      // Published before the saves, so a drop during them can't put its events ahead of this one.
       let elapsed = ContinuousClock.now - started
       await bus.publish(DomainEvent(kind: .connected, deviceId: id, detail: "in \(elapsed.milliseconds) ms"))
+      await saveActive()
       if options.remember {
         await persist()
       }
@@ -372,7 +419,7 @@ public actor ConnectionCoordinator {
         $0.lastDisconnect = disconnect
       }
       finishJoins(of: id, .failure(failure))
-      await setActive(id, nil)
+      markActive(id, nil)
       await bus.publish(DomainEvent(
         kind: .disconnected,
         deviceId: id,
@@ -380,6 +427,7 @@ public actor ConnectionCoordinator {
         errorCode: hasGivenUp ? .timeout : disconnect.error?.code,
         platformCode: hasGivenUp ? nil : disconnect.error?.platformCode
       ))
+      await saveActive()
       throw failure
     }
   }
@@ -472,8 +520,9 @@ public actor ConnectionCoordinator {
       $0.quickDrops = isQuick ? $0.quickDrops + 1 : 0
     }
     if reconnection == nil {
-      await setActive(id, nil)
+      markActive(id, nil)
       await publish(drop, of: id)
+      await saveActive()
     }
   }
 

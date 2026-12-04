@@ -1,4 +1,5 @@
 import 'react-native-nitro-modules'
+import { Connection } from './specs/Connection.nitro'
 
 export {
   ble,
@@ -41,3 +42,7 @@ export {
   type DiagnosticsConfig,
   type Subscription,
 } from './api/ble'
+
+// Restoring starts as soon as the app loads Bonded, before any screen asks, so a background relaunch continues the
+// connections too (decision R4).
+Connection.start()

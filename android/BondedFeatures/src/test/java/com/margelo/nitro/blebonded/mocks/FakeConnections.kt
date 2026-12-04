@@ -131,7 +131,7 @@ val heartRateService =
 
 fun transientFailure() = BleError(BleError.Code.CONNECTION_FAILED, "GATT error", 133, operation = "connect")
 
-/** A [RememberedDeviceStore] in memory, starting with what a previous launch saved. */
+/** An [ActiveConnectionStore] in memory, starting with what a previous launch saved. */
 class FakeActiveConnectionStore(
   @Volatile var saved: List<ActiveConnection> = emptyList(),
 ) : ActiveConnectionStore {
@@ -142,6 +142,7 @@ class FakeActiveConnectionStore(
   }
 }
 
+/** A [RememberedDeviceStore] in memory, starting with what a previous launch saved. */
 class FakeRememberedDeviceStore(
   @Volatile var saved: List<RememberedDevice> = emptyList(),
 ) : RememberedDeviceStore {

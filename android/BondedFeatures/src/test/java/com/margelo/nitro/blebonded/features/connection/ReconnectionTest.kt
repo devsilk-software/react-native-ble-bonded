@@ -2,12 +2,14 @@ package com.margelo.nitro.blebonded.features.connection
 
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
 import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
+import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.DisconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.RetryPolicy
+import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.features.connection.domain.isBondRemoved
 import com.margelo.nitro.blebonded.mocks.ConnectionRecorder
 import com.margelo.nitro.blebonded.mocks.FakeActiveConnectionStore
@@ -253,6 +255,47 @@ class ReconnectionTest : BehaviorSpec({
       recorder.states shouldBe listOf(ConnectionState.RECONNECTING, ConnectionState.CONNECTED)
       coordinator.services(device) shouldBe services
       active.saved shouldBe listOf(ActiveConnection(device, null))
+    }
+
+    then("doesn't continue a connection the app ended before it was restored") {
+      val active = FakeActiveConnectionStore(listOf(ActiveConnection(device, null)))
+      val source = FakeConnectionSource()
+      val coordinator = coordinator(source, active = active)
+      val recorder = ConnectionRecorder(coordinator.changes())
+
+      coordinator.disconnect(device)
+      coordinator.restore()
+      delay(50)
+
+      recorder.states shouldBe emptyList()
+      active.saved shouldBe emptyList()
+    }
+
+    then("applies the options of a connect call to a connection that's already up") {
+      val active = FakeActiveConnectionStore()
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val coordinator = coordinator(source, active = active)
+      coordinator.connect(device)
+      active.saved.size shouldBe 1
+
+      coordinator.connect(device, ConnectOptions(autoReconnect = false))
+
+      active.saved shouldBe emptyList()
+    }
+
+    then("continues a connection after a restart with its own Android workarounds") {
+      val overrides = AndroidConnectionOverrides(refreshServiceCache = ServiceCacheRefresh.ALWAYS, mtu = 247)
+      val source = FakeConnectionSource()
+      val coordinator = coordinator(source, active = FakeActiveConnectionStore(listOf(ActiveConnection(device, null, overrides))))
+      val recorder = ConnectionRecorder(coordinator.changes())
+
+      coordinator.restore()
+      eventually { recorder.states.lastOrNull() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+
+      source.options.last().refreshServiceCache shouldBe ServiceCacheRefresh.ALWAYS
+      source.options.last().mtu shouldBe 247
     }
 
     then("tells a removed bond from other failures") {

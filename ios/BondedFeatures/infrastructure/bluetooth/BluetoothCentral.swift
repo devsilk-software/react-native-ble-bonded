@@ -854,6 +854,14 @@ public actor BluetoothCentral {
   }
 
   /// Creates the manager when it can no longer prompt, so the real power state becomes available.
+  /// Starts Core Bluetooth to take back the connections iOS kept for the app, when the app declared background
+  /// connections and the user has allowed Bluetooth; otherwise does nothing, so it never prompts.
+  public func activateForRestoring() {
+    if restoreIdentifier != nil {
+      activateIfAuthorized()
+    }
+  }
+
   private func activateIfAuthorized() {
     if authorization == .allowedAlways {
       activate()

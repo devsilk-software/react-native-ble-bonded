@@ -23,22 +23,38 @@ public struct SavedSubscription: Sendable, Equatable, Codable {
 /// `limit` bytes; past it the oldest go, and how many is counted.
 public struct ValueBuffer: Sendable, Equatable {
   public static let defaultLimit = 1_048_576
+  /// What keeping one value costs beyond its bytes, counted toward the limit so many tiny values can't take far
+  /// more memory than it says.
+  public static let costPerValue = 32
 
   public let limit: Int
-  public private(set) var values: [[UInt8]] = []
   public private(set) var dropped = 0
+  /// The values from `head` on; the ones before it were dropped and are cleared now and then, so dropping stays
+  /// cheap however many values are kept.
+  private var storage: [[UInt8]] = []
+  private var head = 0
   private var bytes = 0
 
   public init(limit: Int = ValueBuffer.defaultLimit) {
     self.limit = limit
   }
 
+  public var values: ArraySlice<[UInt8]> {
+    storage[head...]
+  }
+
   public mutating func append(_ value: [UInt8]) {
-    values.append(value)
-    bytes += value.count
-    while bytes > limit, !values.isEmpty {
-      bytes -= values.removeFirst().count
+    storage.append(value)
+    bytes += value.count + Self.costPerValue
+    while bytes > limit, head < storage.count {
+      bytes -= storage[head].count + Self.costPerValue
+      storage[head] = []
+      head += 1
       dropped += 1
+    }
+    if head > storage.count / 2 {
+      storage.removeFirst(head)
+      head = 0
     }
   }
 }

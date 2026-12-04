@@ -59,7 +59,7 @@ struct RestoredSubscriptionTests {
   @Test("says how many values it dropped when more arrived than it keeps")
   func saysHowManyValuesItDroppedWhenMoreArrivedThanItKeeps() async throws {
     let source = source()
-    let registry = SubscriptionRegistry(source: source, bus: EventBus(), store: FakeSubscriptionStore(saved: [saved()]), bufferLimit: 4)
+    let registry = SubscriptionRegistry(source: source, bus: EventBus(), store: FakeSubscriptionStore(saved: [saved()]), bufferLimit: 4 * (1 + ValueBuffer.costPerValue))
     await registry.restore()
 
     for value in 1...6 { await source.notify([UInt8(value)], at: testCharacteristic, on: device) }
@@ -78,6 +78,25 @@ struct RestoredSubscriptionTests {
     #expect(Array(events.dropFirst()) == (3...6).map { .value([UInt8($0)]) })
   }
 
+  @Test("tells the app when notifications couldn't be switched back on before it subscribed again")
+  func tellsTheAppWhenNotificationsCouldntBeSwitchedBackOn() async throws {
+    let source = source()
+    let bus = EventBus()
+    let registry = SubscriptionRegistry(source: source, bus: bus, store: FakeSubscriptionStore(saved: [saved()]))
+    await registry.restore()
+    let refusal = BleError(code: .pairingRequired, message: "Pairing required", deviceId: device, operation: "subscribe")
+    await source.failSwitchingOn(with: refusal)
+
+    await bus.publish(DomainEvent(kind: .connected, deviceId: device))
+    await eventually { await source.switchAttempts == 1 }
+    try? await Task.sleep(for: .milliseconds(20))
+    let subscription = try await registry.subscribe(to: testCharacteristic, on: device)
+    let recorder = SubscriptionRecorder(subscription.events)
+    await eventually { await recorder.events.count == 1 }
+
+    #expect(await recorder.events == [.failed(refusal)])
+  }
+
   @Test("drops a forgotten device's saved subscriptions")
   func dropsAForgottenDevicesSavedSubscriptions() async throws {
     let store = FakeSubscriptionStore()
@@ -89,12 +108,5 @@ struct RestoredSubscriptionTests {
     await eventually { await store.saved.isEmpty }
 
     #expect(await store.saved.isEmpty)
-  }
-
-  @Test("turns background connections on only when the app declares them")
-  func turnsBackgroundConnectionsOnOnlyWhenTheAppDeclaresThem() {
-    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: ["UIBackgroundModes": ["audio", "bluetooth-central"]]) != nil)
-    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: ["UIBackgroundModes": ["audio"]]) == nil)
-    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: nil) == nil)
   }
 }

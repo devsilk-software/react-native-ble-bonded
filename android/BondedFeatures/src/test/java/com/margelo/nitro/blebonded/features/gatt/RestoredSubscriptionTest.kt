@@ -3,6 +3,7 @@ package com.margelo.nitro.blebonded.features.gatt
 import com.margelo.nitro.blebonded.features.gatt.application.services.SubscriptionRegistry
 import com.margelo.nitro.blebonded.features.gatt.domain.SavedSubscription
 import com.margelo.nitro.blebonded.features.gatt.domain.SubscriptionEvent
+import com.margelo.nitro.blebonded.features.gatt.domain.ValueBuffer
 import com.margelo.nitro.blebonded.mocks.FakeCharacteristicSource
 import com.margelo.nitro.blebonded.mocks.FakeSubscriptionStore
 import com.margelo.nitro.blebonded.mocks.eventually
@@ -88,7 +89,7 @@ class RestoredSubscriptionTest : BehaviorSpec({
 
     then("says how many values it dropped when more arrived than it keeps") {
       val source = source()
-      val registry = registry(source, FakeSubscriptionStore(listOf(saved)), bufferLimit = 4)
+      val registry = registry(source, FakeSubscriptionStore(listOf(saved)), bufferLimit = 4 * (1 + ValueBuffer.COST_PER_VALUE))
       registry.restore()
 
       for (value in 1..6) source.notify(byteArrayOf(value.toByte()), testCharacteristic, device)
@@ -100,6 +101,23 @@ class RestoredSubscriptionTest : BehaviorSpec({
       failure.error.code shouldBe BleError.Code.VALUES_DROPPED
       failure.error.message shouldStartWith "2 values"
       events.drop(1).values() shouldBe (3..6).map { listOf(it.toByte()) }
+    }
+
+    then("tells the app when notifications couldn't be switched back on before it subscribed again") {
+      val source = source()
+      val bus = EventBus()
+      val registry = registry(source, FakeSubscriptionStore(listOf(saved)), bus)
+      registry.restore()
+      val refusal = BleError(BleError.Code.PAIRING_REQUIRED, "Pairing required", deviceId = device, operation = "subscribe")
+      source.switchFailure = refusal
+
+      bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, device))
+      eventually { source.switchAttempts.get() == 1 }
+      delay(20)
+      val events = record(registry.subscribe(testCharacteristic, device))
+      eventually { events.size == 1 }
+
+      events shouldBe listOf(SubscriptionEvent.Failed(refusal))
     }
 
     then("drops a forgotten device's saved subscriptions") {

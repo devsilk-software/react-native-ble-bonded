@@ -33,14 +33,17 @@ class ValueBuffer(val limit: Int = DEFAULT_LIMIT) {
 
   fun append(value: ByteArray) {
     kept.addLast(value)
-    bytes += value.size
+    bytes += value.size + COST_PER_VALUE
     while (bytes > limit && kept.isNotEmpty()) {
-      bytes -= kept.removeFirst().size
+      bytes -= kept.removeFirst().size + COST_PER_VALUE
       dropped += 1
     }
   }
 
   companion object {
     const val DEFAULT_LIMIT = 1_048_576
+
+    /** What keeping one value costs beyond its bytes, counted toward the limit so many tiny values can't take far more memory than it says. */
+    const val COST_PER_VALUE = 32
   }
 }

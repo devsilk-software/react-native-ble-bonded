@@ -277,4 +277,39 @@ struct ReconnectionTests {
     #expect(try await coordinator.services(of: device) == [heartRateService])
     #expect(await active.saved == [ActiveConnection(id: device, reconnectTimeoutMs: nil)])
   }
+
+  @Test("doesn't continue a connection the app ended before it was restored")
+  func doesntContinueAConnectionTheAppEndedBeforeItWasRestored() async {
+    let active = FakeActiveConnectionStore(saved: [ActiveConnection(id: device, reconnectTimeoutMs: nil)])
+    let source = FakeConnectionSource()
+    let coordinator = coordinator(source, active: active)
+    let recorder = ConnectionRecorder(await coordinator.changes())
+
+    await coordinator.disconnect(device)
+    await coordinator.restore()
+    try? await Task.sleep(for: .milliseconds(50))
+
+    #expect(await recorder.states.isEmpty)
+    #expect(await active.saved.isEmpty)
+  }
+
+  @Test("applies the options of a connect call to a connection that's already up")
+  func appliesTheOptionsOfAConnectCallToAConnectionThatsAlreadyUp() async throws {
+    let active = FakeActiveConnectionStore()
+    let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
+    let coordinator = coordinator(source, active: active)
+    try await coordinator.connect(device)
+    #expect(await active.saved.count == 1)
+
+    try await coordinator.connect(device, options: ConnectOptions(autoReconnect: false))
+
+    #expect(await active.saved.isEmpty)
+  }
+
+  @Test("turns background connections on only when the app declares them")
+  func turnsBackgroundConnectionsOnOnlyWhenTheAppDeclaresThem() {
+    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: ["UIBackgroundModes": ["audio", "bluetooth-central"]]) != nil)
+    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: ["UIBackgroundModes": ["audio"]]) == nil)
+    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: nil) == nil)
+  }
 }

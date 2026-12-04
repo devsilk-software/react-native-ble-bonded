@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import com.margelo.nitro.blebonded.features.background.application.interfaces.ConnectionService
+import com.margelo.nitro.blebonded.features.background.domain.ServiceNotification
 
 /** Answers [ConnectionService] with [ConnectionForegroundService], declared in Bonded's manifest. */
 class AndroidConnectionService(context: Context) : ConnectionService {
@@ -14,7 +15,12 @@ class AndroidConnectionService(context: Context) : ConnectionService {
 
   override fun isDeclared(): Boolean {
     val requested = requestedPermissions()
-    return CONNECTED_DEVICE_PERMISSION in requested && FOREGROUND_SERVICE_PERMISSION in requested
+    val isSwitchedOff =
+      runCatching {
+        context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA).metaData
+          ?.getBoolean(ServiceNotification.SERVICE_KEY, true) == false
+      }.getOrDefault(false)
+    return CONNECTED_DEVICE_PERMISSION in requested && FOREGROUND_SERVICE_PERMISSION in requested && !isSwitchedOff
   }
 
   override fun start(): Boolean {
@@ -23,6 +29,7 @@ class AndroidConnectionService(context: Context) : ConnectionService {
       Log.w(TAG, "Not keeping the app running in the background: Bluetooth permission isn't granted")
       return false
     }
+    ConnectionForegroundService.isWanted = true
     val intent = Intent(context, ConnectionForegroundService::class.java)
     return try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
@@ -30,16 +37,17 @@ class AndroidConnectionService(context: Context) : ConnectionService {
     } catch (refused: IllegalStateException) {
       // ForegroundServiceStartNotAllowedException: the app is in the background. It's tried again when it returns.
       Log.w(TAG, "Android didn't let Bonded start its foreground service: ${refused.message}")
+      ConnectionForegroundService.isWanted = false
       false
     } catch (refused: SecurityException) {
       Log.w(TAG, "Android didn't let Bonded start its foreground service: ${refused.message}")
+      ConnectionForegroundService.isWanted = false
       false
     }
   }
 
-  override fun stop() {
-    context.stopService(Intent(context, ConnectionForegroundService::class.java))
-  }
+  // Never stopService: a service stopped before it called startForeground crashes the app.
+  override fun stop() = ConnectionForegroundService.stopWhenStarted()
 
   private fun requestedPermissions(): Set<String> =
     runCatching {

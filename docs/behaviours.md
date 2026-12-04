@@ -99,6 +99,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 ## background
 
 - keeps the app running while a device is connected or reconnecting — Android only
+- keeps the app running through a drop that's followed by reconnecting — Android only
 - stops keeping the app running once no device is connected — Android only
 - starts the service again when the app returns after Android refused it — Android only
 - doesn't keep the app running when its manifest doesn't ask for it — Android only

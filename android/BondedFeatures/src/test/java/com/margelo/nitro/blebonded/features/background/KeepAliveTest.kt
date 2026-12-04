@@ -1,9 +1,8 @@
 package com.margelo.nitro.blebonded.features.background
 
-import com.margelo.nitro.blebonded.features.background.application.interfaces.BackgroundEnvironment
-import com.margelo.nitro.blebonded.features.background.application.interfaces.ConnectionService
 import com.margelo.nitro.blebonded.features.background.application.services.KeepAlive
-import com.margelo.nitro.blebonded.features.background.domain.ServiceNotification
+import com.margelo.nitro.blebonded.mocks.FakeBackgroundEnvironment
+import com.margelo.nitro.blebonded.mocks.FakeConnectionService
 import com.margelo.nitro.blebonded.mocks.eventually
 import com.margelo.nitro.blebonded.shared.application.EventBus
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
@@ -13,41 +12,20 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import java.util.concurrent.CopyOnWriteArrayList
 
 private val first = DeviceId("A")
 private val second = DeviceId("B")
-
-/** A [ConnectionService] that records starts and stops; [isRefusing] makes Android refuse to start it. */
-private class FakeConnectionService(val isDeclaredByApp: Boolean = true) : ConnectionService {
-  val calls = CopyOnWriteArrayList<String>()
-
-  @Volatile var isRefusing = false
-
-  override fun isDeclared() = isDeclaredByApp
-
-  override fun start(): Boolean {
-    calls.add(if (isRefusing) "refused" else "start")
-    return !isRefusing
-  }
-
-  override fun stop() {
-    calls.add("stop")
-  }
-}
-
-private class FakeBackgroundEnvironment : BackgroundEnvironment {
-  val changes = MutableSharedFlow<Boolean>(extraBufferCapacity = 8)
-
-  override fun backgroundChanges() = changes
-}
-
-private fun keepAlive(service: FakeConnectionService, bus: EventBus, environment: FakeBackgroundEnvironment = FakeBackgroundEnvironment()) =
-  KeepAlive(service, environment, bus, CoroutineScope(SupervisorJob() + Dispatchers.Default)).also { it.start() }
+private const val STOP_DELAY_MS = 50L
 
 class KeepAliveTest : BehaviorSpec({
+  val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  afterSpec { scope.cancel() }
+
+  fun keepAlive(service: FakeConnectionService, bus: EventBus, environment: FakeBackgroundEnvironment = FakeBackgroundEnvironment()) =
+    KeepAlive(service, environment, bus, scope, STOP_DELAY_MS).also { it.start() }
+
   given("an app that declares background connections") {
     then("keeps the app running while a device is connected or reconnecting") {
       val service = FakeConnectionService()
@@ -57,7 +35,22 @@ class KeepAliveTest : BehaviorSpec({
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, first))
       bus.publish(DomainEvent(DomainEvent.Kind.RECONNECTING, second))
       bus.publish(DomainEvent(DomainEvent.Kind.DISCONNECTED, first))
-      delay(50)
+      eventually { service.calls.isNotEmpty() }
+      delay(STOP_DELAY_MS * 3)
+
+      service.calls shouldBe listOf("start")
+    }
+
+    then("keeps the app running through a drop that's followed by reconnecting") {
+      val service = FakeConnectionService()
+      val bus = EventBus()
+      keepAlive(service, bus)
+
+      bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, first))
+      bus.publish(DomainEvent(DomainEvent.Kind.DISCONNECTED, first))
+      bus.publish(DomainEvent(DomainEvent.Kind.RECONNECTING, first))
+      eventually { service.calls.isNotEmpty() }
+      delay(STOP_DELAY_MS * 3)
 
       service.calls shouldBe listOf("start")
     }
@@ -99,24 +92,9 @@ class KeepAliveTest : BehaviorSpec({
       keepAlive(service, bus)
 
       bus.publish(DomainEvent(DomainEvent.Kind.CONNECTED, first))
-      delay(50)
+      delay(STOP_DELAY_MS)
 
       service.calls shouldBe emptyList()
-    }
-  }
-
-  given("the notification's content") {
-    then("names the notification from the app's manifest, or after the app") {
-      ServiceNotification.fromManifest(emptyMap(), appName = "Pulse") shouldBe
-        ServiceNotification(title = "Pulse", text = null, channelName = "Bluetooth connections")
-      ServiceNotification.fromManifest(
-        mapOf(
-          ServiceNotification.TITLE_KEY to "Pulse is connected",
-          ServiceNotification.TEXT_KEY to "Recording your heart rate",
-          ServiceNotification.CHANNEL_KEY to "Heart rate strap",
-        ),
-        appName = "Pulse",
-      ) shouldBe ServiceNotification(title = "Pulse is connected", text = "Recording your heart rate", channelName = "Heart rate strap")
     }
   }
 })

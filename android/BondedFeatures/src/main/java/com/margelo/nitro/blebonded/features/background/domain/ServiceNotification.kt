@@ -10,6 +10,9 @@ data class ServiceNotification(val title: String, val text: String?, val channel
     const val TEXT_KEY = "com.devsilk.bonded.notification.text"
     const val ICON_KEY = "com.devsilk.bonded.notification.icon"
     const val CHANNEL_KEY = "com.devsilk.bonded.notification.channel"
+
+    /** `false` switches Bonded's service off, for an app that runs its own. */
+    const val SERVICE_KEY = "com.devsilk.bonded.foregroundService"
     const val DEFAULT_CHANNEL_NAME = "Bluetooth connections"
 
     /** From the `<meta-data>` the app's manifest declares, by name. */

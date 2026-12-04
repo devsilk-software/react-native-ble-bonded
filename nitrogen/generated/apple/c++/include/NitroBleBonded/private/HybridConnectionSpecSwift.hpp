@@ -66,6 +66,7 @@ namespace margelo::nitro::blebonded {
     static Promise<double> addListener(const Callback<void(const ::NitroBleBonded::NativeConnectionChange&)>& onChange);
     static void removeListener(double id);
     static void configureAndroid(const ::NitroBleBonded::NativeAndroidConnectionOptions& options);
+    static void start();
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

@@ -78,6 +78,8 @@ abstract class HybridConnectionSpec: HybridObject() {
     fun removeListener(id: Double): Unit
 
     fun configureAndroid(options: NativeAndroidConnectionOptions): Unit
+
+    fun start(): Unit
   }
 
   protected companion object Bridge {
@@ -141,6 +143,13 @@ abstract class HybridConnectionSpec: HybridObject() {
     @Keep
     private fun configureAndroid_cxx(options: NativeAndroidConnectionOptions): Unit {
       HybridConnection.configureAndroid(options)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun start_cxx(): Unit {
+      HybridConnection.start()
     }
   }
 }

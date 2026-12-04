@@ -6,8 +6,19 @@ struct ReconnectionTests {
   private let device = DeviceId("A")
   private let lost = Disconnect(reason: .outOfRange, error: BleError(code: .disconnected, message: "Out of range", platformCode: 6))
 
-  private func coordinator(_ source: FakeConnectionSource, bus: EventBus = EventBus()) -> ConnectionCoordinator {
-    ConnectionCoordinator(source: source, bus: bus, store: FakeRememberedDeviceStore(), retry: RetryPolicy(directAttempts: 2), now: { 5000 })
+  private func coordinator(
+    _ source: FakeConnectionSource,
+    bus: EventBus = EventBus(),
+    active: FakeActiveConnectionStore = FakeActiveConnectionStore()
+  ) -> ConnectionCoordinator {
+    ConnectionCoordinator(
+      source: source,
+      bus: bus,
+      store: FakeRememberedDeviceStore(),
+      activeStore: active,
+      retry: RetryPolicy(directAttempts: 2),
+      now: { 5000 }
+    )
   }
 
   /// A connected device that then dropped, with the coordinator reconnecting.
@@ -217,5 +228,88 @@ struct ReconnectionTests {
     #expect(retry.pause(afterQuickDrops: 10) == .seconds(2))
     #expect(retry.pause(afterQuickDrops: 1000) == .seconds(2))
     #expect(retry.backoff(beforeAttempt: 100_000) == .seconds(2))
+  }
+
+  @Test("keeps a connection the app didn't end for the next start")
+  func keepsAConnectionTheAppDidntEndForTheNextStart() async throws {
+    let active = FakeActiveConnectionStore()
+    let source = FakeConnectionSource(outcomes: [.succeed([heartRateService]), .succeed([heartRateService])])
+    let coordinator = coordinator(source, active: active)
+
+    try await coordinator.connect(device, options: ConnectOptions(reconnectTimeout: .seconds(60)))
+    #expect(await active.saved == [ActiveConnection(id: device, reconnectTimeoutMs: 60_000)])
+
+    await coordinator.disconnect(device)
+    #expect(await active.saved.isEmpty)
+
+    try await coordinator.connect(device, options: ConnectOptions(autoReconnect: false))
+    #expect(await active.saved.isEmpty)
+  }
+
+  @Test("stops keeping a connection that ended without the app")
+  func stopsKeepingAConnectionThatEndedWithoutTheApp() async throws {
+    let active = FakeActiveConnectionStore()
+    let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
+    let coordinator = coordinator(source, active: active)
+    let recorder = ConnectionRecorder(await coordinator.changes())
+    try await coordinator.connect(device, options: ConnectOptions(reconnectTimeout: .milliseconds(50)))
+    #expect(await active.saved.count == 1)
+
+    await source.drop(device, lost)
+    await eventually { await recorder.states.last == .disconnected }
+
+    #expect(await active.saved.isEmpty)
+  }
+
+  @Test("continues the connections the app didn't end when it starts again")
+  func continuesTheConnectionsTheAppDidntEndWhenItStartsAgain() async throws {
+    let active = FakeActiveConnectionStore(saved: [ActiveConnection(id: device, reconnectTimeoutMs: nil)])
+    let source = FakeConnectionSource()
+    let coordinator = coordinator(source, active: active)
+    let recorder = ConnectionRecorder(await coordinator.changes())
+
+    await coordinator.restore()
+    await eventually { await recorder.states.last == .reconnecting }
+    await source.add(.succeed([heartRateService]))
+    await eventually { await recorder.states.last == .connected }
+
+    #expect(await recorder.states == [.reconnecting, .connected])
+    #expect(try await coordinator.services(of: device) == [heartRateService])
+    #expect(await active.saved == [ActiveConnection(id: device, reconnectTimeoutMs: nil)])
+  }
+
+  @Test("doesn't continue a connection the app ended before it was restored")
+  func doesntContinueAConnectionTheAppEndedBeforeItWasRestored() async {
+    let active = FakeActiveConnectionStore(saved: [ActiveConnection(id: device, reconnectTimeoutMs: nil)])
+    let source = FakeConnectionSource()
+    let coordinator = coordinator(source, active: active)
+    let recorder = ConnectionRecorder(await coordinator.changes())
+
+    await coordinator.disconnect(device)
+    await coordinator.restore()
+    try? await Task.sleep(for: .milliseconds(50))
+
+    #expect(await recorder.states.isEmpty)
+    #expect(await active.saved.isEmpty)
+  }
+
+  @Test("applies the options of a connect call to a connection that's already up")
+  func appliesTheOptionsOfAConnectCallToAConnectionThatsAlreadyUp() async throws {
+    let active = FakeActiveConnectionStore()
+    let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
+    let coordinator = coordinator(source, active: active)
+    try await coordinator.connect(device)
+    #expect(await active.saved.count == 1)
+
+    try await coordinator.connect(device, options: ConnectOptions(autoReconnect: false))
+
+    #expect(await active.saved.isEmpty)
+  }
+
+  @Test("turns background connections on only when the app declares them")
+  func turnsBackgroundConnectionsOnOnlyWhenTheAppDeclaresThem() {
+    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: ["UIBackgroundModes": ["audio", "bluetooth-central"]]) != nil)
+    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: ["UIBackgroundModes": ["audio"]]) == nil)
+    #expect(BluetoothCentral.restoreIdentifier(infoDictionary: nil) == nil)
   }
 }

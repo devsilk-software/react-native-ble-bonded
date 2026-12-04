@@ -212,6 +212,12 @@ A write the device doesn't confirm: faster, but the app doesn't learn whether th
 
 ## Bonded terms
 
+### Active connection
+
+A connection the app made and hasn't ended. Bonded saves it, so it continues after any restart of the app: at start
+Bonded reconnects it before the app asks. `disconnect()`, `forget()`, a `reconnectTimeout` that ran out, a removed
+bond and `autoReconnect: false` end it (decision R4).
+
 ### Adapter state
 
 The phone's Bluetooth radio as Bonded sees it (`BluetoothAdapterState`): `unknown`, `resetting`, `unsupported`,
@@ -373,7 +379,8 @@ takes, and switches the subscriptions back on. The state is `reconnecting` meanw
 the connection dropped. It waits through Bluetooth being off, and stops on `disconnect()` or `forget()`, after
 `reconnectTimeout` when the app set one, or when the device has removed its bond (`pairingRequired`). On by
 default; `autoReconnect: false` turns it off, per connection or in `ble.configure()`. A first connection attempt
-that fails isn't retried (decision R1).
+that fails isn't retried (decision R1). Connections the app didn't end continue after a restart the same way
+([active connection](#active-connection)).
 
 ### Remembered device
 
@@ -402,7 +409,8 @@ A notification subscription is what `device.subscribe(service, characteristic, o
 characteristic (a second rejects with `alreadySubscribed`), it lasts until `remove()`, survives disconnects (Bonded
 switches notifications back on after each reconnect) and ends when the app forgets the device, calling `onEnd`.
 `onError` reports when notifications couldn't be switched back on. Values arrive in order, in batches about every
-16 ms (decision A12).
+16 ms (decision A12). It also continues after a restart: until the app subscribes again, Bonded keeps the values
+received, up to 1 MB per characteristic ([value buffer](#value-buffer)).
 
 ### Trigger characteristic
 
@@ -413,3 +421,9 @@ to confirm. So `createBond` resolves only once encrypted reads work, on both pla
 ### Value
 
 Bonded passes characteristic values as `ArrayBuffer`. Writes also accept a `Uint8Array`.
+
+### Value buffer
+
+Where a notification subscription keeps its values while no callback is attached, as after the app restarted and
+before it subscribes again. `subscribe` then delivers them in order, then the new ones. It holds up to 1 MB per
+characteristic; past that the oldest go, and `onError` reports `valuesDropped` with how many (decision A12).

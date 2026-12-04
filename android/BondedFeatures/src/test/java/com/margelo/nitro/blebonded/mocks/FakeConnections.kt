@@ -1,10 +1,11 @@
 package com.margelo.nitro.blebonded.mocks
 
+import com.margelo.nitro.blebonded.features.connection.application.interfaces.ActiveConnectionStore
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ConnectionSource
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.PlatformDisconnect
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.RememberedDeviceStore
+import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
-import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
@@ -14,6 +15,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.GattCharacteristic
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
 import com.margelo.nitro.blebonded.shared.domain.BleError
+import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicUuid
 import com.margelo.nitro.blebonded.shared.domain.DescriptorUuid
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
@@ -128,6 +130,17 @@ val heartRateService =
   )
 
 fun transientFailure() = BleError(BleError.Code.CONNECTION_FAILED, "GATT error", 133, operation = "connect")
+
+/** An [ActiveConnectionStore] in memory, starting with what a previous launch saved. */
+class FakeActiveConnectionStore(
+  @Volatile var saved: List<ActiveConnection> = emptyList(),
+) : ActiveConnectionStore {
+  override suspend fun load(): List<ActiveConnection> = saved
+
+  override suspend fun save(connections: List<ActiveConnection>) {
+    saved = connections
+  }
+}
 
 /** A [RememberedDeviceStore] in memory, starting with what a previous launch saved. */
 class FakeRememberedDeviceStore(

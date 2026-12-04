@@ -76,6 +76,13 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - pauses longer each time a device drops right after connecting
 - reports a removed bond as pairing required — iOS only
 - tells a removed bond from other failures — Android only
+- keeps a connection the app didn't end for the next start
+- stops keeping a connection that ended without the app
+- continues the connections the app didn't end when it starts again
+- doesn't continue a connection the app ended before it was restored
+- applies the options of a connect call to a connection that's already up
+- continues a connection after a restart with its own Android workarounds — Android only
+- turns background connections on only when the app declares them — iOS only
 - publishes connection attempts, retries, connections and disconnections
 - maps platform disconnect errors to reasons
 - remembers a device after it connects
@@ -113,6 +120,12 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - reports when notifications can't be switched back on
 - stops notifications when the subscription is removed
 - removes a forgotten device's subscriptions
+- keeps a subscription the app didn't remove for the next start
+- delivers every value received before the app subscribed again, in order, then the new ones
+- switches a restored subscription back on when its device connects
+- says how many values it dropped when more arrived than it keeps
+- tells the app when notifications couldn't be switched back on before it subscribed again
+- drops a forgotten device's saved subscriptions
 - reports the most one write carries
 - cuts data to the maximum write length and sends the chunks in order
 - stops at the chunk that failed and says which one and how many bytes were sent before it

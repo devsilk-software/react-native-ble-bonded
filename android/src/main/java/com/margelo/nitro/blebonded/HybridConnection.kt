@@ -62,6 +62,11 @@ class HybridConnection : HybridConnectionSpec() {
 
     override fun configureAndroid(options: NativeAndroidConnectionOptions) = root().configureConnections(options.toOverrides())
 
+    /** Creating the root restores what the app left connected and subscribed. */
+    override fun start() {
+      root()
+    }
+
     private fun NativeAndroidConnectionOptions.toOverrides() =
       Overrides(
         retryTransientErrors = retryTransientErrors,

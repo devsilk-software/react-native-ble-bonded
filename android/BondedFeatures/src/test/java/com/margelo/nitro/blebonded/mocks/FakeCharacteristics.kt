@@ -3,8 +3,10 @@ package com.margelo.nitro.blebonded.mocks
 import com.margelo.nitro.blebonded.features.gatt.application.interfaces.CharacteristicNotification
 import com.margelo.nitro.blebonded.features.gatt.application.interfaces.CharacteristicSource
 import com.margelo.nitro.blebonded.features.gatt.application.interfaces.PieceFailure
+import com.margelo.nitro.blebonded.features.gatt.application.interfaces.SubscriptionStore
 import com.margelo.nitro.blebonded.features.gatt.domain.CharacteristicAddress
 import com.margelo.nitro.blebonded.features.gatt.domain.CharacteristicOperation
+import com.margelo.nitro.blebonded.features.gatt.domain.SavedSubscription
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicUuid
@@ -132,3 +134,13 @@ val readOnlyCharacteristic = CharacteristicAddress(ServiceUuid.parse("180D")!!, 
 
 /** A characteristic that only indicates, to check Bonded picks indications when notify is missing. */
 val indicateOnlyCharacteristic = CharacteristicAddress(ServiceUuid.parse("180D")!!, CharacteristicUuid.parse("2A39")!!)
+
+class FakeSubscriptionStore(
+  @Volatile var saved: List<SavedSubscription> = emptyList(),
+) : SubscriptionStore {
+  override suspend fun load(): List<SavedSubscription> = saved
+
+  override suspend fun save(subscriptions: List<SavedSubscription>) {
+    saved = subscriptions
+  }
+}

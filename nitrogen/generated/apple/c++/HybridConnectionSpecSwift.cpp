@@ -98,6 +98,13 @@ namespace margelo::nitro::blebonded {
     }
   }
 
+  void HybridConnectionSpecSwift::start() {
+    auto __result = ::NitroBleBonded::HybridConnectionSpec_cxx::start();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
   const std::shared_ptr<const HybridClass>& HybridConnectionSpecSwift::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerStaticHybridMethod("connect", &HybridConnectionSpecSwift::connect);
@@ -108,6 +115,7 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("addListener", &HybridConnectionSpecSwift::addListener);
       clazz.registerStaticHybridMethod("removeListener", &HybridConnectionSpecSwift::removeListener);
       clazz.registerStaticHybridMethod("configureAndroid", &HybridConnectionSpecSwift::configureAndroid);
+      clazz.registerStaticHybridMethod("start", &HybridConnectionSpecSwift::start);
     });
     return hybridClass;
   }

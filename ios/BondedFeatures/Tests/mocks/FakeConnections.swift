@@ -140,6 +140,18 @@ func transientFailure() -> BleError {
   BleError(code: .connectionFailed, message: "GATT error", platformCode: 133, operation: "connect")
 }
 
+/// An `ActiveConnectionStore` in memory, starting with what a previous launch saved.
+actor FakeActiveConnectionStore: ActiveConnectionStore {
+  private(set) var saved: [ActiveConnection]
+
+  init(saved: [ActiveConnection] = []) {
+    self.saved = saved
+  }
+
+  func load() async -> [ActiveConnection] { saved }
+  func save(_ connections: [ActiveConnection]) async { saved = connections }
+}
+
 /// A `RememberedDeviceStore` in memory, starting with what a previous launch saved.
 actor FakeRememberedDeviceStore: RememberedDeviceStore {
   private(set) var saved: [RememberedDevice]

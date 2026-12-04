@@ -208,4 +208,13 @@ public final class HybridConnectionSpec_cxx {
       return bridge.Result_void.withError(error.toCpp())
     }
   }
+
+  public class func start() -> bridge.Result_void {
+    do {
+      try HybridConnection.start()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
 }

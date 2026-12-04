@@ -71,6 +71,11 @@ namespace margelo::nitro::blebonded {
     __method(JHybridConnectionSpec::JavaPart::javaClassStatic(), options);
   }
 
+  void JHybridConnectionSpec::start() {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<void()>("start_cxx");
+    __method(JHybridConnectionSpec::JavaPart::javaClassStatic());
+  }
+
   const std::shared_ptr<const HybridClass>& JHybridConnectionSpec::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerStaticHybridMethod("connect", &JHybridConnectionSpec::connect);
@@ -81,6 +86,7 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("addListener", &JHybridConnectionSpec::addListener);
       clazz.registerStaticHybridMethod("removeListener", &JHybridConnectionSpec::removeListener);
       clazz.registerStaticHybridMethod("configureAndroid", &JHybridConnectionSpec::configureAndroid);
+      clazz.registerStaticHybridMethod("start", &JHybridConnectionSpec::start);
     });
     return hybridClass;
   }

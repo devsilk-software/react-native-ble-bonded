@@ -68,6 +68,10 @@ final class HybridConnection: HybridConnectionSpec {
 
   /// Android's workarounds don't apply to Core Bluetooth.
   static func configureAndroid(options: NativeAndroidConnectionOptions) throws {}
+
+  static func start() throws {
+    CompositionRoot.shared.start()
+  }
 }
 
 extension NativeConnectionChange {

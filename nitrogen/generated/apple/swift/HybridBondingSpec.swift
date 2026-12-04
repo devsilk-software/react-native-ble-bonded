@@ -27,6 +27,8 @@ public protocol HybridBondingSpec_protocol: HybridBondingSpec_base, HybridObject
   static func removeBond(id: String) throws -> any Promise<Void>
   static func addBondStateListener(id: String, onChange: any Callback<(/* state */ BondState), Void>) throws -> any Promise<Double>
   static func removeBondStateListener(listener: Double) throws -> Void
+  static func associate(id: String) throws -> any Promise<Void>
+  static func disassociate(id: String) throws -> any Promise<Void>
 }
 
 public extension HybridBondingSpec_protocol {

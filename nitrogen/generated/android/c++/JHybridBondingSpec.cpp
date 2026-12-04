@@ -49,6 +49,18 @@ namespace margelo::nitro::blebonded {
     __method(JHybridBondingSpec::JavaPart::javaClassStatic(), listener);
   }
 
+  jni::local_ref<JTypedPromise<void>> JHybridBondingSpec::associate(const jni::local_ref<jni::JString>& id) {
+    static const auto __method = JHybridBondingSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */)>("associate_cxx");
+    auto __result = __method(JHybridBondingSpec::JavaPart::javaClassStatic(), id);
+    return __result;
+  }
+
+  jni::local_ref<JTypedPromise<void>> JHybridBondingSpec::disassociate(const jni::local_ref<jni::JString>& id) {
+    static const auto __method = JHybridBondingSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */)>("disassociate_cxx");
+    auto __result = __method(JHybridBondingSpec::JavaPart::javaClassStatic(), id);
+    return __result;
+  }
+
   const std::shared_ptr<const HybridClass>& JHybridBondingSpec::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerStaticHybridMethod("createBond", &JHybridBondingSpec::createBond);
@@ -56,6 +68,8 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("removeBond", &JHybridBondingSpec::removeBond);
       clazz.registerStaticHybridMethod("addBondStateListener", &JHybridBondingSpec::addBondStateListener);
       clazz.registerStaticHybridMethod("removeBondStateListener", &JHybridBondingSpec::removeBondStateListener);
+      clazz.registerStaticHybridMethod("associate", &JHybridBondingSpec::associate);
+      clazz.registerStaticHybridMethod("disassociate", &JHybridBondingSpec::disassociate);
     });
     return hybridClass;
   }

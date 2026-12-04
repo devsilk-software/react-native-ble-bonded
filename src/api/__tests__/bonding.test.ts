@@ -16,6 +16,8 @@ jest.mock('../../specs/Bonding.nitro', () => ({
     removeBond: jest.fn(),
     addBondStateListener: jest.fn(),
     removeBondStateListener: jest.fn(),
+    associate: jest.fn(),
+    disassociate: jest.fn(),
   },
 }))
 
@@ -79,6 +81,19 @@ describe('Bonding', () => {
     await expect(ble.device('A').android.getBondState()).resolves.toBe('bonded')
     await ble.device('A').android.removeBond()
     expect(native.removeBond).toHaveBeenCalledWith('A')
+  })
+
+  it('associates and disassociates the device through Android, naming why it failed', async () => {
+    native.associate
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("[cancelled] The user didn't allow the app to manage the device."))
+    native.disassociate.mockResolvedValue(undefined)
+
+    await ble.device('A').android.associate()
+    await expect(ble.device('A').android.associate()).rejects.toMatchObject({ code: 'cancelled', deviceId: 'A', operation: 'associate' })
+    await ble.device('A').android.disassociate()
+    expect(native.associate).toHaveBeenCalledWith('A')
+    expect(native.disassociate).toHaveBeenCalledWith('A')
   })
 
   it('reports bond changes until removed, and stops the native listener once', async () => {

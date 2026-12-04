@@ -14,6 +14,10 @@ import com.margelo.nitro.blebonded.features.bluetoothState.application.useCases.
 import com.margelo.nitro.blebonded.features.bluetoothState.application.useCases.observeAdapterState.ObserveAdapterState
 import com.margelo.nitro.blebonded.features.bluetoothState.application.useCases.publishAdapterStateEvents.PublishAdapterStateEvents
 import com.margelo.nitro.blebonded.features.bluetoothState.application.useCases.requestBluetoothOn.RequestBluetoothOn
+import com.margelo.nitro.blebonded.features.companion.adapters.androidCompanionSource.AndroidCompanionSource
+import com.margelo.nitro.blebonded.features.companion.application.services.DisassociateForgotten
+import com.margelo.nitro.blebonded.features.companion.application.useCases.associate.Associate
+import com.margelo.nitro.blebonded.features.companion.application.useCases.disassociate.Disassociate
 import com.margelo.nitro.blebonded.features.connection.adapters.androidConnectionSource.AndroidConnectionSource
 import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferencesRememberedDeviceStore.SharedPreferencesRememberedDeviceStore
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
@@ -53,6 +57,7 @@ import com.margelo.nitro.blebonded.features.scanning.adapters.systemScanEnvironm
 import com.margelo.nitro.blebonded.features.scanning.application.services.ScanCoordinator
 import com.margelo.nitro.blebonded.features.scanning.application.useCases.startScan.StartScan
 import com.margelo.nitro.blebonded.features.scanning.application.useCases.stopScan.StopScan
+import com.margelo.nitro.blebonded.infrastructure.companion.CompanionPrompt
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.BluetoothEnablePrompt
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.BluetoothRadio
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.GattClients
@@ -73,7 +78,12 @@ import kotlinx.coroutines.sync.withLock
  * controllers get their use cases from here, passing the application context and the system dialogs,
  * which only the Nitro module can show, on first use.
  */
-class CompositionRoot private constructor(context: Context, prompt: PermissionPrompt, enablePrompt: BluetoothEnablePrompt) {
+class CompositionRoot private constructor(
+  context: Context,
+  prompt: PermissionPrompt,
+  enablePrompt: BluetoothEnablePrompt,
+  companionPrompt: CompanionPrompt,
+) {
   private val radio = BluetoothRadio(context.applicationContext)
   private val foreground = AppForeground(context)
 
@@ -133,6 +143,10 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   val createBond = CreateBond(bonds, bus)
   val getBondState = GetBondState(bonds)
   val removeBond = RemoveBond(bonds, bus)
+
+  private val companions = AndroidCompanionSource(context, companionPrompt)
+  val associate = Associate(companions)
+  val disassociate = Disassociate(companions)
   val observeBondState = ObserveBondState(bonds)
 
   private val publishAdapterStateEvents = PublishAdapterStateEvents(observeAdapterState, bus)
@@ -143,6 +157,7 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   init {
     // Before anything connects, so it sees every connection the restore brings back.
     KeepAlive(AndroidConnectionService(context), SystemBackgroundEnvironment(foreground), bus, scope).start()
+    DisassociateForgotten(disassociate, bus, scope).start()
     // Subscriptions first, so they listen before the restored connections come up (decision A12).
     scope.launch {
       subscriptions.restore()
@@ -170,9 +185,9 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   companion object {
     @Volatile private var instance: CompositionRoot? = null
 
-    fun get(context: Context, prompt: PermissionPrompt, enablePrompt: BluetoothEnablePrompt): CompositionRoot =
+    fun get(context: Context, prompt: PermissionPrompt, enablePrompt: BluetoothEnablePrompt, companionPrompt: CompanionPrompt): CompositionRoot =
       instance ?: synchronized(this) {
-        instance ?: CompositionRoot(context, prompt, enablePrompt).also { instance = it }
+        instance ?: CompositionRoot(context, prompt, enablePrompt, companionPrompt).also { instance = it }
       }
   }
 }

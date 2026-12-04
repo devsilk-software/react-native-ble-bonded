@@ -5,5 +5,14 @@
             android:name="com.margelo.nitro.blebonded.features.background.adapters.androidConnectionService.ConnectionForegroundService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <!-- Bound by Android when a device associated through device.android.associate() comes near. -->
+        <service
+            android:name="com.margelo.nitro.blebonded.BondedCompanionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
+            <intent-filter>
+                <action android:name="android.companion.CompanionDeviceService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

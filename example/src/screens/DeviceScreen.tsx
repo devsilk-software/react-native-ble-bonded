@@ -22,6 +22,8 @@ export function DeviceScreen({ id }: { id: string }) {
   const [busy, setBusy] = useState<string>()
   // Reconnecting after a drop is Bonded's default; the switch is here to try a connection without it.
   const [isReconnectOn, setIsReconnectOn] = useState(true)
+  // Android has no way to ask; it's known once this screen associated or disassociated the device.
+  const [isAssociated, setIsAssociated] = useState(false)
 
   const run = (name: string, section: Area, action: () => Promise<string | undefined>) => async () => {
     setBusy(name)
@@ -303,6 +305,41 @@ export function DeviceScreen({ id }: { id: string }) {
         </Section>
       )}
 
+      {Platform.OS === 'android' && (
+        <Section title='Companion device'>
+          <Text variant='bodySmall' style={styles.hint}>
+            Associated, the device wakes the app when it comes near, even after the app was swiped away.
+          </Text>
+          <ButtonRow>
+            {!isAssociated && (
+              <Button
+                mode='contained-tonal'
+                onPress={run('associate', 'companion', async () => (await device.android.associate(), setIsAssociated(true), 'Associated'))}
+                loading={busy === 'associate'}
+                testID='associate'
+              >
+                Associate
+              </Button>
+            )}
+            {isAssociated && (
+              <Button
+                mode='outlined'
+                onPress={run(
+                  'disassociate',
+                  'companion',
+                  async () => (await device.android.disassociate(), setIsAssociated(false), 'Disassociated')
+                )}
+                loading={busy === 'disassociate'}
+                testID='disassociate'
+              >
+                Disassociate
+              </Button>
+            )}
+          </ButtonRow>
+          {outcome?.section === 'companion' && <OutcomeCard outcome={outcome.outcome} testID='companion-outcome' />}
+        </Section>
+      )}
+
       <Section
         title='Services'
         right={
@@ -347,7 +384,7 @@ export function DeviceScreen({ id }: { id: string }) {
   )
 }
 
-type Area = 'connection' | 'gatt' | 'services' | 'bonding'
+type Area = 'connection' | 'gatt' | 'services' | 'bonding' | 'companion'
 
 // Android's bond state, live; iOS doesn't let apps see bonds, so there it stays undefined.
 function useBondState(id: string): BondState | undefined {

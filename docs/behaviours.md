@@ -42,6 +42,13 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - expands short service UUIDs to their full form
 - spaces scan starts to stay within Android's limit — Android only
 
+## companion
+
+- associates a device through Android's dialog, and at once when it already is — Android only
+- reports that the user didn't allow the association — Android only
+- ends a device's association, and does nothing when there's none — Android only
+- ends the association of a device the app forgets — Android only
+
 ## connection
 
 - connects and discovers the device's services

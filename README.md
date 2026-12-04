@@ -99,9 +99,10 @@ New to Bluetooth? [`docs/glossary.md`](docs/glossary.md) explains the terms the 
 A connection your app didn't end stays up in the background and comes back after the app restarts. Bonded saves the
 connections and subscriptions you haven't ended, and when the app starts again it reconnects them before your code
 asks, with the options they connected with; there's nothing to call. `disconnect()`, `forget()`, a
-`reconnectTimeout` that ran out and `autoReconnect: false` end a connection for good. Values that arrive while no
-JavaScript listens wait natively (up to 1 MB per subscription) and reach your `onValue` first, in order, once you
-subscribe again.
+`reconnectTimeout` that ran out and a removed bond end a connection for good; a connection made with
+`autoReconnect: false` isn't brought back after a drop or a restart. Values that arrive while no JavaScript listens
+wait natively and reach your `onValue` first, in order, once you subscribe again. Each subscription keeps up to 1 MB,
+counting 32 bytes per value on top of its length; past that the oldest values go, and `onError` reports how many.
 
 You turn the background on in the native project; JavaScript has no switch for it.
 
@@ -133,12 +134,14 @@ with `<meta-data>` inside `<application>`:
 <meta-data android:name="com.devsilk.bonded.notification.text" android:value="Keeping your sensor connected" />
 ```
 
-`com.devsilk.bonded.notification.title` (the app's name by default), `.icon` (a drawable; Bonded's Bluetooth icon by
-default) and `.channel` (the channel's name in the system settings, "Bluetooth connections" by default) work the same
-way. An app with its own foreground service turns Bonded's off with
+`com.devsilk.bonded.notification.title` (the app's name by default) and `.channel` (the channel's name in the system
+settings, "Bluetooth connections" by default) work the same way. The icon is a drawable, so it takes
+`android:resource`: `<meta-data android:name="com.devsilk.bonded.notification.icon" android:resource="@drawable/ic_sensor" />`
+(Bonded's Bluetooth icon by default). An app with its own foreground service turns Bonded's off with
 `<meta-data android:name="com.devsilk.bonded.foregroundService" android:value="false" />`. Android starts a
-foreground service only while the app is visible, so it starts when a device connects, and its notification shows
-from then on.
+foreground service only while the app is visible and allowed to connect (`BLUETOOTH_CONNECT`), so it starts when a
+device connects, and its notification shows from then on. A connection restored while the app isn't visible gets the
+service the next time the app is opened, or at once for an associated device (below).
 
 **After a swipe on Android:** the service usually keeps the app running, but some makers stop apps anyway. For a
 device to wake the app after that, associate it once with Android's Companion Device Manager:
@@ -147,23 +150,25 @@ device to wake the app after that, associate it once with Android's Companion De
 await ble.device(id).android.associate() // shows Android's dialog; the device must be nearby and advertising
 ```
 
-An associated device wakes the app when it comes near (Android 12 and later), and Bonded reconnects it.
-`disassociate()` and `forget()` end the association. A force stop in the system settings stops everything,
-association included, until the user opens the app.
+An associated device wakes the app when it comes near (Android 12 and later), and Bonded reconnects it if the app
+hadn't ended the connection. `disassociate()` and `forget()` end the association. A force stop in the system settings
+stops everything until the user opens the app; the association stays, but wakes nothing until then.
 
-**Running your code in the background:** without a screen open, your components don't run. Set a background task in
-`index.js` for code that should:
+**Running your code in the background:** on Android, without a screen open, your components don't run. Set a
+background task in `index.js` for code that should:
 
 ```ts
 AppRegistry.registerComponent(appName, () => App)
 ble.setBackgroundTask(async () => {
   // Subscribe once the device is connected again; the values received meanwhile arrive first.
+  // Remove the subscription when the app opens, so a screen can subscribe: one subscription per characteristic.
 })
 ```
 
 On Android it runs when an associated device comes near while no screen is open, starting JavaScript without a
-screen (Headless JS) when needed; on iOS when iOS launches the app in the background. Without a task, values wait
-until the app opens and subscribes.
+screen (Headless JS) when needed. On iOS it runs when iOS launches the app in the background; such a launch mounts
+your components too, so keep each characteristic's subscription in one place. Without a task, values wait until the
+app subscribes.
 
 ### Makers that stop apps on Android
 
@@ -197,7 +202,8 @@ Some Android makers stop apps in the background despite the foreground service. 
 - Descriptors
 - Maximum write length and signal strength (`useRssi`)
 - Pairing with `createBond`, and Android's bond state under `device.android`
-- Connections that stay up in the background and continue after the app restarts, with no value lost
+- Connections that stay up in the background and continue after the app restarts, with values kept until the app
+  listens
 - Android's foreground service and Companion Device Manager; a background task for your own code
 - Typed errors and native diagnostics
 

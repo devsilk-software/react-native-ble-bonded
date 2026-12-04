@@ -1,5 +1,8 @@
 package com.margelo.nitro.blebonded.compositionRoot
 
+import com.margelo.nitro.blebonded.features.background.adapters.androidConnectionService.AndroidConnectionService
+import com.margelo.nitro.blebonded.features.background.adapters.systemBackgroundEnvironment.SystemBackgroundEnvironment
+import com.margelo.nitro.blebonded.features.background.application.services.KeepAlive
 import com.margelo.nitro.blebonded.features.bonding.adapters.androidBondSource.AndroidBondSource
 import com.margelo.nitro.blebonded.features.bonding.application.useCases.createBond.CreateBond
 import com.margelo.nitro.blebonded.features.bonding.application.useCases.getBondState.GetBondState
@@ -138,6 +141,8 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   private var publishers: List<Job> = emptyList()
 
   init {
+    // Before anything connects, so it sees every connection the restore brings back.
+    KeepAlive(AndroidConnectionService(context), SystemBackgroundEnvironment(foreground), bus, scope).start()
     // Subscriptions first, so they listen before the restored connections come up (decision A12).
     scope.launch {
       subscriptions.restore()

@@ -38,4 +38,4 @@ npm install react-native-ble-bonded react-native-nitro-modules@1.0.0-alpha.night
 
 Bonded asks for the runtime permissions itself when you scan or connect, or earlier with `ble.requestPermissions()`.
 
-Next: [using Bonded](./usage.md), and [connections in the background](./background.md).
+Next: [getting started](./getting-started.md), a first app step by step.

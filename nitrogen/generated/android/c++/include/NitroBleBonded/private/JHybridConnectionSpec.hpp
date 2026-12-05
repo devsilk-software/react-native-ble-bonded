@@ -89,6 +89,8 @@ namespace margelo::nitro::blebonded {
     static void removeListener(jdouble id);
     static void configureAndroid(const jni::local_ref<JNativeAndroidConnectionOptions>& options);
     static void start();
+    static void setHasBackgroundTask(jboolean hasTask);
+    static jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> isLaunchedInBackground();
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

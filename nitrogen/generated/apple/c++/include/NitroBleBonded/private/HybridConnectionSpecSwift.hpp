@@ -67,6 +67,8 @@ namespace margelo::nitro::blebonded {
     static void removeListener(double id);
     static void configureAndroid(const ::NitroBleBonded::NativeAndroidConnectionOptions& options);
     static void start();
+    static void setHasBackgroundTask(bool hasTask);
+    static Promise<bool> isLaunchedInBackground();
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

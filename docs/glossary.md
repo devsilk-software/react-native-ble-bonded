@@ -249,6 +249,11 @@ Options of scanning and connecting, both on by default. Before starting, Bonded 
 still be asked, and asks the user to turn Bluetooth on (Android only; iOS can't). Switch them off to ask at a
 moment of your choosing.
 
+### Background task
+
+The code the app sets with `ble.setBackgroundTask()`, which Bonded runs when the app starts without a screen: on
+Android when an associated device wakes it, on iOS at a background relaunch (decision R5).
+
 ### `BleError`
 
 The one error type every failure uses. Its `code` means the same on both platforms (`timeout`, `notConnected`,

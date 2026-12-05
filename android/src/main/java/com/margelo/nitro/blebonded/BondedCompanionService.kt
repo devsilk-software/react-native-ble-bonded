@@ -8,8 +8,8 @@ import com.margelo.nitro.blebonded.compositionRoot.CompositionRoot
 
 /**
  * Android binds this when an associated device comes near, starting the app's process if it wasn't running, even
- * after the user swiped the app away. Starting Bonded is all it does: Bonded then continues the connections the app
- * didn't end (decision R4), and the reconnection already waiting for the device connects it.
+ * after the user swiped the app away. It starts Bonded, which continues the connections the app didn't end (decision
+ * R4) so the reconnection already waiting for the device connects it, and the app's background task (decision R5).
  */
 @TargetApi(Build.VERSION_CODES.S)
 class BondedCompanionService : CompanionDeviceService() {
@@ -30,5 +30,6 @@ class BondedCompanionService : CompanionDeviceService() {
 
   private fun startBonded() {
     CompositionRoot.get(applicationContext, ReactPermissionPrompt, ReactBluetoothEnablePrompt, ReactCompanionPrompt)
+    HeadlessBackgroundTask.start(applicationContext)
   }
 }

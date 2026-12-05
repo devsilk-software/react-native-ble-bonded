@@ -129,4 +129,16 @@ export declare class Connection extends HybridObject {
    * nothing.
    */
   static start(): void
+
+  /**
+   * Records whether the app set a background task, so that Android can start JavaScript for it when an associated
+   * device wakes the app (decision R5). Kept until changed. iOS ignores it.
+   */
+  static setHasBackgroundTask(hasTask: boolean): void
+
+  /**
+   * Whether iOS launched the app in the background, for example to restore a connection: the app is in the background
+   * as JavaScript starts. Android resolves `false`: Bonded starts its background task through Headless JS instead.
+   */
+  static isLaunchedInBackground(): Promise<boolean>
 }

@@ -80,6 +80,10 @@ abstract class HybridConnectionSpec: HybridObject() {
     fun configureAndroid(options: NativeAndroidConnectionOptions): Unit
 
     fun start(): Unit
+
+    fun setHasBackgroundTask(hasTask: Boolean): Unit
+
+    fun isLaunchedInBackground(): Promise<Boolean>
   }
 
   protected companion object Bridge {
@@ -150,6 +154,20 @@ abstract class HybridConnectionSpec: HybridObject() {
     @Keep
     private fun start_cxx(): Unit {
       HybridConnection.start()
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun setHasBackgroundTask_cxx(hasTask: Boolean): Unit {
+      HybridConnection.setHasBackgroundTask(hasTask)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun isLaunchedInBackground_cxx(): Promise<Boolean> {
+      return HybridConnection.isLaunchedInBackground()
     }
   }
 }

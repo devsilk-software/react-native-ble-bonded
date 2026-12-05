@@ -187,8 +187,8 @@ export function DeviceScreen({ id }: { id: string }) {
             <Button
               mode='contained-tonal'
               onPress={run('chunked', 'gatt', async () => {
-                const size = await device.getMaxWriteLength()
                 chunkedWrite.current = new AbortController()
+                const size = await device.getMaxWriteLength()
                 await device.writeChunked(testService, testWrite, countingPattern, { signal: chunkedWrite.current.signal })
                 return `Wrote ${countingPattern.length} bytes in ${Math.ceil(countingPattern.length / size)} chunks of up to ${size}`
               })}

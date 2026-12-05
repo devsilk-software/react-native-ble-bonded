@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The operations JavaScript may cancel, by the number it gave each. Cancelling one cancels its coroutine, so its caller
@@ -28,23 +29,25 @@ class CancellableOperations {
    */
   fun <T> run(operation: Double?, name: String, id: String, block: suspend () -> T): Promise<T> {
     val promise = Promise<T>()
+    val isSettled = AtomicBoolean(false)
+    val cancelled = { Exception(BleError(BleError.Code.CANCELLED, "The app cancelled the $name", deviceId = DeviceId(id), operation = name).jsMessage) }
     val job =
       scope.launch(start = CoroutineStart.LAZY) {
-        try {
-          promise.resolve(block())
-        } catch (cancelled: CancellationException) {
-          // Still active: something inside gave up, not the app.
-          if (isActive) {
-            promise.reject(cancelled)
-          } else {
-            promise.reject(Exception(BleError(BleError.Code.CANCELLED, "The app cancelled the $name", deviceId = DeviceId(id), operation = name).jsMessage))
+        val outcome =
+          try {
+            Result.success(block())
+          } catch (failure: CancellationException) {
+            // Still active: something inside gave up, not the app.
+            Result.failure(if (isActive) failure else cancelled())
+          } catch (error: BleError) {
+            Result.failure(Exception(error.jsMessage))
+          } catch (error: Throwable) {
+            Result.failure(error)
           }
-        } catch (error: BleError) {
-          promise.reject(Exception(error.jsMessage))
-        } catch (error: Throwable) {
-          promise.reject(error)
-        }
+        if (isSettled.compareAndSet(false, true)) outcome.fold(promise::resolve, promise::reject)
       }
+    // A job cancelled before it ran never runs its block, so nothing else settles the promise.
+    job.invokeOnCompletion { cause -> if (cause != null && isSettled.compareAndSet(false, true)) promise.reject(cancelled()) }
     if (operation != null) {
       jobs[operation] = job
       job.invokeOnCompletion { jobs.remove(operation, job) }

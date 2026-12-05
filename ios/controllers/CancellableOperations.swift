@@ -8,8 +8,11 @@ final class CancellableOperations: Sendable {
   private enum State: Sendable {
     case expected
     case cancelled
-    case running(@Sendable () -> Void)
+    case running(Owner, @Sendable () -> Void)
   }
+
+  /// Which run an entry belongs to, so a run that ends never removes a later run's entry under the same number.
+  private final class Owner: Sendable {}
 
   private let states = OSAllocatedUnfairLock(initialState: [Double: State]())
 
@@ -25,7 +28,7 @@ final class CancellableOperations: Sendable {
       case .expected:
         states[operation] = .cancelled
         return nil
-      case .running(let cancel):
+      case .running(_, let cancel):
         states[operation] = nil
         return cancel
       case .cancelled, nil:
@@ -45,15 +48,20 @@ final class CancellableOperations: Sendable {
   ) async throws -> Result {
     guard let operation else { return try await body() }
     let task = Task { try await body() }
+    let owner = Owner()
     let isCancelled = states.withLock { states in
       if case .cancelled = states[operation] {
         states[operation] = nil
         return true
       }
-      states[operation] = .running { task.cancel() }
+      states[operation] = .running(owner) { task.cancel() }
       return false
     }
-    defer { states.withLock { _ = $0.removeValue(forKey: operation) } }
+    defer {
+      states.withLock { states in
+        if case .running(let current, _) = states[operation], current === owner { states[operation] = nil }
+      }
+    }
     if isCancelled { task.cancel() }
     do {
       return try await task.value

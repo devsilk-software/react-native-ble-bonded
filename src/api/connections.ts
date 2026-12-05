@@ -626,7 +626,8 @@ export class Device {
   }
 }
 
-let nextOperation = 1
+// Random per load: native code outlives a JavaScript reload, and an operation from before it may still be running.
+let nextOperation = Math.floor(Math.random() * 2 ** 40)
 
 /**
  * Starts a GATT operation that `signal` can cancel: aborted, it rejects with `cancelled` at once and tells native code,
@@ -648,9 +649,15 @@ function cancellable<T>(
       reject(cancelled())
     }
     signal.addEventListener('abort', onAbort)
-    start(token)
-      .then(resolve, reject)
-      .finally(() => signal.removeEventListener('abort', onAbort))
+    let started: Promise<T>
+    try {
+      started = start(token)
+    } catch (error) {
+      signal.removeEventListener('abort', onAbort)
+      reject(error)
+      return
+    }
+    started.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
   })
 }
 

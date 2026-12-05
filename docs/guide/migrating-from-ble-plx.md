@@ -92,7 +92,8 @@ that means the same on iOS and Android (`timeout`, `notConnected`, `pairingRequi
 
 ble-plx's monitor callback gets an error when the device disconnects. In Bonded a subscription outlives disconnects:
 a disconnect reaches `onConnectionStateChange()` or `useDevice()`, and `subscribe()`'s `onError` reports only that
-notifications couldn't be switched back on after a reconnect.
+notifications couldn't be switched back on after a reconnect, or that values waiting for the app were dropped
+(`valuesDropped`).
 
 ## Device IDs
 

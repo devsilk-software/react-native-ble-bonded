@@ -18,7 +18,7 @@ import com.margelo.nitro.blebonded.features.companion.adapters.androidCompanionS
 import com.margelo.nitro.blebonded.features.companion.application.services.DisassociateForgotten
 import com.margelo.nitro.blebonded.features.companion.application.useCases.associate.Associate
 import com.margelo.nitro.blebonded.features.companion.application.useCases.disassociate.Disassociate
-import com.margelo.nitro.blebonded.features.companion.application.useCases.isAssociated.IsAssociated
+import com.margelo.nitro.blebonded.features.companion.application.useCases.checkAssociation.CheckAssociation
 import com.margelo.nitro.blebonded.features.connection.adapters.androidConnectionSource.AndroidConnectionSource
 import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferencesRememberedDeviceStore.SharedPreferencesRememberedDeviceStore
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
@@ -148,7 +148,7 @@ class CompositionRoot private constructor(
   private val companions = AndroidCompanionSource(context, companionPrompt)
   val associate = Associate(companions)
   val disassociate = Disassociate(companions)
-  val isAssociated = IsAssociated(companions)
+  val checkAssociation = CheckAssociation(companions)
   val observeBondState = ObserveBondState(bonds)
 
   private val publishAdapterStateEvents = PublishAdapterStateEvents(observeAdapterState, bus)

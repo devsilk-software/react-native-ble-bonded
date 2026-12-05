@@ -1,7 +1,5 @@
 # What's in it
 
-Bonded is a preview: the API may still change before 0.1.
-
 - Bluetooth state and permissions, with hooks
 - Scanning with filters, deduplicated and sorted for lists (`useScan`)
 - Connecting, disconnecting, connection state (`useDevice`), with Android's connection workarounds built in
@@ -18,6 +16,6 @@ Bonded is a preview: the API may still change before 0.1.
 - Android's foreground service and Companion Device Manager; a background task for your own code
 - Typed errors and native diagnostics
 
-Not in this preview:
+Not in 0.1:
 
 - Expo: Expo can't build Nitro v1 modules yet

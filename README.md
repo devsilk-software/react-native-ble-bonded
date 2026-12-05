@@ -23,6 +23,7 @@ react-native-ble-plx.
 **[devsilk-software.github.io/react-native-ble-bonded](https://devsilk-software.github.io/react-native-ble-bonded)**
 
 - [Install](https://devsilk-software.github.io/react-native-ble-bonded/guide/install): requirements and setup on iOS and Android
+- [Getting started](https://devsilk-software.github.io/react-native-ble-bonded/guide/getting-started): a first app, step by step
 - [Using Bonded](https://devsilk-software.github.io/react-native-ble-bonded/guide/usage): a quick tour of the API, errors and diagnostics
 - [In the background](https://devsilk-software.github.io/react-native-ble-bonded/guide/background): what survives the app being killed, and the setup it needs
 - [What's in it](https://devsilk-software.github.io/react-native-ble-bonded/guide/status)

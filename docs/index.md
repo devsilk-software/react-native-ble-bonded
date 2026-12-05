@@ -7,8 +7,8 @@ hero:
   tagline: Built for connections that stay up, in the background and across restarts.
   actions:
     - theme: brand
-      text: Install
-      link: /guide/install
+      text: Get started
+      link: /guide/getting-started
     - theme: alt
       text: In the background
       link: /guide/background

@@ -17,6 +17,7 @@ export default defineConfig({
         text: 'Guide',
         items: [
           { text: 'Install', link: '/guide/install' },
+          { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Using Bonded', link: '/guide/usage' },
           { text: 'In the background', link: '/guide/background' },
           { text: "What's in it", link: '/guide/status' },

@@ -1,7 +1,6 @@
 # What's in it
 
-Bonded is a preview (`0.1.0-beta.1`): the API may still change before 0.1.
-
+Bonded is a preview: the API may still change before 0.1.
 
 - Bluetooth state and permissions, with hooks
 - Scanning with filters, deduplicated and sorted for lists (`useScan`)

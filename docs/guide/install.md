@@ -11,7 +11,6 @@
 | Node | 22.13, React Native 0.88's own minimum |
 | Expo | not supported yet: Expo can't build Nitro v1 modules |
 
-
 ## Steps
 
 ```sh
@@ -38,6 +37,5 @@ npm install react-native-ble-bonded@next react-native-nitro-modules@1.0.0-alpha.
 ```
 
 Bonded asks for the runtime permissions itself when you scan or connect, or earlier with `ble.requestPermissions()`.
-
 
 Next: [using Bonded](./usage.md), and [connections in the background](./background.md).

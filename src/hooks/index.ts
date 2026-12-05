@@ -120,16 +120,31 @@ function onlyRemembered(): Device | undefined {
 
 declare const __DEV__: boolean | undefined
 
-/** The remembered devices, most recently connected first, re-rendering when one is remembered or forgotten. */
-export function useRememberedDevices(): Device[] {
+export interface RememberedDevicesResult {
+  /** Most recently connected first. */
+  devices: Device[]
+  /** `false` until the remembered devices have loaded after the app started, so a screen can tell "none yet" from "none". */
+  isLoaded: boolean
+}
+
+function subscribeToLoad(onStoreChange: () => void): () => void {
+  const subscription = connectionStore.onLoaded(onStoreChange)
+  return () => subscription.remove()
+}
+
+/** The remembered devices, re-rendering when they load and when one is remembered or forgotten. */
+export function useRememberedDevices(): RememberedDevicesResult {
   const all = useSyncExternalStore(subscribeToConnections, () => connectionStore.all())
+  const isLoaded = useSyncExternalStore(subscribeToLoad, () => connectionStore.isLoaded())
   return useMemo(
-    () =>
-      all
+    () => ({
+      devices: all
         .filter((connection) => connection.isRemembered)
         .sort((a, b) => (b.lastConnectedAt ?? 0) - (a.lastConnectedAt ?? 0))
         .map((connection) => new Device(connection.id)),
-    [all]
+      isLoaded,
+    }),
+    [all, isLoaded]
   )
 }
 

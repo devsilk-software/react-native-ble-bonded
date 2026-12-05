@@ -180,6 +180,8 @@ class ConnectionStore {
   /** Counts each device's `disconnect()` and `forget()` calls, so work in JavaScript can see it was cancelled. */
   private readonly cancellations = new Map<string, number>()
   private registration: Promise<void> | undefined
+  private hasLoaded = false
+  private readonly loadListeners = new Set<() => void>()
   private list: DeviceConnection[] = []
 
   /**
@@ -193,6 +195,8 @@ class ConnectionStore {
       async () => {
         const current = await Connection.getConnections()
         current.filter((change) => !this.devices.has(change.id)).forEach((change) => this.apply(change))
+        this.hasLoaded = true
+        this.loadListeners.forEach((listener) => listener())
       },
       (error: unknown) => {
         this.registration = undefined
@@ -216,6 +220,19 @@ class ConnectionStore {
   all(): DeviceConnection[] {
     this.startQuietly()
     return this.list
+  }
+
+  /** Whether native code has reported every known device, remembered ones included, since the app started. */
+  isLoaded(): boolean {
+    this.startQuietly()
+    return this.hasLoaded
+  }
+
+  /** Calls `listener` once the known devices have loaded. */
+  onLoaded(listener: () => void): { remove(): void } {
+    this.startQuietly()
+    this.loadListeners.add(listener)
+    return { remove: () => this.loadListeners.delete(listener) }
   }
 
   subscribe(listener: (connection: DeviceConnection) => void): { remove(): void } {

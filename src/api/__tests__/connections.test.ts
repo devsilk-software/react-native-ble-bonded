@@ -278,4 +278,26 @@ describe('Connection listener registration', () => {
 
     store.registration = saved
   })
+
+  it('reports the known devices as loaded once native code has reported them all', async () => {
+    let connectionStore: (typeof import('../connections'))['connectionStore'] | undefined
+    await jest.isolateModulesAsync(async () => {
+      connectionStore = (await import('../connections')).connectionStore
+    })
+    let resolveSnapshot: (changes: NativeConnectionChange[]) => void = () => {}
+    native.getConnections.mockReturnValueOnce(new Promise((resolve) => (resolveSnapshot = resolve)))
+    const onLoaded = jest.fn()
+
+    connectionStore!.onLoaded(onLoaded)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+
+    expect(connectionStore!.isLoaded()).toBe(false)
+    expect(onLoaded).not.toHaveBeenCalled()
+
+    resolveSnapshot([])
+    await connectionStore!.start()
+
+    expect(connectionStore!.isLoaded()).toBe(true)
+    expect(onLoaded).toHaveBeenCalledTimes(1)
+  })
 })

@@ -14,7 +14,7 @@
 ## Steps
 
 ```sh
-npm install react-native-ble-bonded@next react-native-nitro-modules@1.0.0-alpha.nightly.136.gdb81de61bd32 nitro-core@1.0.0-alpha.nightly.136.gdb81de61bd32
+npm install react-native-ble-bonded react-native-nitro-modules@1.0.0-alpha.nightly.136.gdb81de61bd32 nitro-core@1.0.0-alpha.nightly.136.gdb81de61bd32
 ```
 
 **iOS:** Nitro v1 builds only through Swift Package Manager, and needs iOS 16:

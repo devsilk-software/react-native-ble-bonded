@@ -2,8 +2,7 @@
 
 Bluetooth Low Energy for React Native, built for connections that stay up.
 
-> **Status: preview (`0.1.0-beta.1`).** The API may still change before 0.1; [what's in it](https://devsilk-software.github.io/react-native-ble-bonded/guide/status).
-> Feedback and bug reports are welcome in [issues](https://github.com/devsilk-software/react-native-ble-bonded/issues).
+Feedback and bug reports are welcome in [issues](https://github.com/devsilk-software/react-native-ble-bonded/issues).
 
 Maintained by [Albert Liberski](https://github.com/aliberski) ([Devsilk](https://github.com/devsilk-software)), a former maintainer of
 react-native-ble-plx.
@@ -42,7 +41,7 @@ react-native-ble-plx.
 ## Install
 
 ```sh
-npm install react-native-ble-bonded@next react-native-nitro-modules@1.0.0-alpha.nightly.136.gdb81de61bd32 nitro-core@1.0.0-alpha.nightly.136.gdb81de61bd32
+npm install react-native-ble-bonded react-native-nitro-modules@1.0.0-alpha.nightly.136.gdb81de61bd32 nitro-core@1.0.0-alpha.nightly.136.gdb81de61bd32
 ```
 
 Then the [iOS and Android setup](https://devsilk-software.github.io/react-native-ble-bonded/guide/install#steps).

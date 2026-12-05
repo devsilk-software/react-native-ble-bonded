@@ -68,6 +68,15 @@ final class HybridConnection: HybridConnectionSpec {
   }
 
   /// Android's workarounds don't apply to Core Bluetooth.
+  static func requestConnectionPriority(id: String, priority: ConnectionPriority) throws -> any Promise<Void> {
+    throw RuntimeError(BleError(
+      code: .unsupported,
+      message: "device.android.requestConnectionPriority() works on Android only. iOS sets the connection interval itself.",
+      deviceId: DeviceId(id),
+      operation: "requestConnectionPriority"
+    ).jsMessage)
+  }
+
   static func configureAndroid(options: NativeAndroidConnectionOptions) throws {}
 
   static func start() throws {

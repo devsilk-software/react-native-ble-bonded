@@ -68,7 +68,9 @@ hold several at once; Android phones typically allow about seven.
 ### Connection priority (Android)
 
 Android's setting for how often the phone and device exchange packets. High priority is faster and uses more power;
-balanced is the default. See [Android connection workarounds](#android-connection-workarounds).
+low power is slower and saves it; balanced is the default. Bonded raises it while it sets a connection up (see
+[Android connection workarounds](#android-connection-workarounds)); `device.android.requestConnectionPriority()` sets
+it for the rest of the connection.
 
 ### Descriptor
 

@@ -3,6 +3,7 @@
 import {
   Connection,
   type CharacteristicProperty,
+  type ConnectionPriority,
   type ConnectionState,
   type DisconnectReason,
   type NativeAndroidConnectionOptions,
@@ -15,7 +16,7 @@ import { Gatt } from '../specs/Gatt.nitro'
 import { BleError, toBleError, type BleErrorCode } from './BleError'
 import { prepare, type PrepareOptions } from './prepare'
 
-export type { BondState, CharacteristicProperty, ConnectionState, DisconnectReason, ServiceCacheRefresh }
+export type { BondState, CharacteristicProperty, ConnectionPriority, ConnectionState, DisconnectReason, ServiceCacheRefresh }
 
 export interface CreateBondOptions {
   /**
@@ -623,6 +624,19 @@ function copyToBuffer(view: Uint8Array): ArrayBuffer {
  */
 export class AndroidDevice {
   constructor(readonly id: string) {}
+
+  /**
+   * Asks Android how often the phone and the device exchange packets: `high` is faster and uses more power, `lowPower`
+   * the opposite, `balanced` is Android's default. Kept through reconnections; a new connection after `disconnect()`
+   * starts at `balanced`. Rejects with `notConnected` while the device isn't connected.
+   */
+  async requestConnectionPriority(priority: ConnectionPriority): Promise<void> {
+    try {
+      await Connection.requestConnectionPriority(this.id, priority)
+    } catch (error) {
+      throw toBleError(error, 'requestConnectionPriority', this.id)
+    }
+  }
 
   /** Whether Android has a bond with the device: `bonded`, `bonding` or `none`. The device needn't be connected. */
   async getBondState(): Promise<BondState> {

@@ -2,6 +2,7 @@ package com.margelo.nitro.blebonded.features.connection.application.interfaces
 
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
@@ -14,10 +15,13 @@ interface ConnectionSource {
   fun readiness(): ConnectionReadiness
 
   /**
-   * Connects and discovers the device's services, applying [options]; returns them once the device is ready.
-   * Throws a [BleError]. Cancelling the caller cancels the attempt.
+   * Connects and discovers the device's services, applying [options], then [priority] when there is one; returns
+   * them once the device is ready. Throws a [BleError]. Cancelling the caller cancels the attempt.
    */
-  suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions): List<GattService>
+  suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions, priority: ConnectionPriority?): List<GattService>
+
+  /** Asks the platform for [priority] on a connected device; false when it refused. Throws a [BleError]. */
+  fun requestPriority(id: DeviceId, priority: ConnectionPriority): Boolean
 
   /** Disconnects a connected device and returns once it has. */
   suspend fun disconnect(id: DeviceId)

@@ -8,6 +8,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
@@ -48,13 +49,23 @@ class FakeConnectionSource(
   val cancelledAttempts = AtomicInteger(0)
   val disconnectCount = AtomicInteger(0)
 
+  /** The priority each attempt was asked to end on. */
+  val priorities = CopyOnWriteArrayList<ConnectionPriority?>()
+
+  /** Every priority the app asked for on a connected device. */
+  val requestedPriorities = CopyOnWriteArrayList<ConnectionPriority>()
+
+  /** Whether the platform refuses the next priorities, as Android does while the connection is busy. */
+  @Volatile var isRefusingPriority = false
+
   val attemptCount: Int get() = modes.size
 
   override fun readiness(): ConnectionReadiness = currentReadiness
 
-  override suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions): List<GattService> {
+  override suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions, priority: ConnectionPriority?): List<GattService> {
     modes.add(mode)
     this.options.add(options)
+    priorities.add(priority)
     while (true) {
       outcomes.poll()?.let {
         if (lateSuccessMs > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(lateSuccessMs) }
@@ -94,6 +105,12 @@ class FakeConnectionSource(
   override fun isConnected(id: DeviceId): Boolean = lostOnArrival.getAndUpdate { maxOf(0, it - 1) } == 0
 
   override fun disconnections(): Flow<PlatformDisconnect> = drops
+
+  override fun requestPriority(id: DeviceId, priority: ConnectionPriority): Boolean {
+    if (isRefusingPriority) return false
+    requestedPriorities.add(priority)
+    return true
+  }
 
   override fun isTransient(error: BleError, options: AndroidConnectionOptions): Boolean =
     options.retryTransientErrors && error.platformCode in transientCodes

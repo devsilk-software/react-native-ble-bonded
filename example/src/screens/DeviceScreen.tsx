@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { Button, Chip, Divider, List, Text } from 'react-native-paper'
-import { ble, type BondState, type Device, type Service } from 'react-native-ble-bonded'
+import { ble, type BondState, type ConnectionPriority, type Device, type Service } from 'react-native-ble-bonded'
 import { useDevice, useNotifications, useRssi } from 'react-native-ble-bonded/hooks'
 import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
@@ -347,6 +347,28 @@ export function DeviceScreen({ id }: { id: string }) {
         </Section>
       )}
 
+      {Platform.OS === 'android' && isConnected && (
+        <Section title='Connection priority'>
+          <Text variant='bodySmall' style={styles.hint}>
+            High is faster and uses more power; balanced is Android's default.
+          </Text>
+          <ButtonRow>
+            {priorities.map(({ priority, label }) => (
+              <Button
+                key={priority}
+                mode='outlined'
+                onPress={run(priority, 'priority', async () => (await device.android.requestConnectionPriority(priority), `${label} priority`))}
+                loading={busy === priority}
+                testID={`priority-${priority}`}
+              >
+                {label}
+              </Button>
+            ))}
+          </ButtonRow>
+          {outcome?.section === 'priority' && <OutcomeCard outcome={outcome.outcome} testID='priority-outcome' />}
+        </Section>
+      )}
+
       <Section
         title='Services'
         right={
@@ -391,7 +413,13 @@ export function DeviceScreen({ id }: { id: string }) {
   )
 }
 
-type Area = 'connection' | 'gatt' | 'services' | 'bonding' | 'companion'
+type Area = 'connection' | 'gatt' | 'services' | 'bonding' | 'companion' | 'priority'
+
+const priorities: { priority: ConnectionPriority; label: string }[] = [
+  { priority: 'high', label: 'High' },
+  { priority: 'balanced', label: 'Balanced' },
+  { priority: 'lowPower', label: 'Low power' },
+]
 
 // Android's bond state, live; iOS doesn't let apps see bonds, so there it stays undefined.
 function useBondState(id: string): BondState | undefined {

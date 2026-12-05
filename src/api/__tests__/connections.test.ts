@@ -31,6 +31,7 @@ jest.mock('../../specs/Connection.nitro', () => ({
     getConnections: jest.fn().mockResolvedValue([]),
     removeListener: jest.fn(),
     configureAndroid: jest.fn(),
+    requestConnectionPriority: jest.fn(),
   },
 }))
 
@@ -213,6 +214,22 @@ describe('Connections', () => {
     native.getServices.mockRejectedValue(new Error("[notConnected] The device isn't connected"))
 
     await expect(ble.device('A').getServices()).rejects.toMatchObject({ code: 'notConnected' })
+  })
+
+  it('asks Android for a connection priority, rejecting with a BleError when it fails', async () => {
+    native.requestConnectionPriority.mockResolvedValueOnce(undefined)
+    native.requestConnectionPriority.mockRejectedValueOnce(new Error("[notConnected] The device isn't connected"))
+
+    await ble.device('A').android.requestConnectionPriority('high')
+    await expect(ble.device('A').android.requestConnectionPriority('lowPower')).rejects.toMatchObject({
+      code: 'notConnected',
+      deviceId: 'A',
+      operation: 'requestConnectionPriority',
+    })
+    expect(native.requestConnectionPriority.mock.calls).toEqual([
+      ['A', 'high'],
+      ['A', 'lowPower'],
+    ])
   })
 
   it('passes the Android workarounds for every connection to native code', async () => {

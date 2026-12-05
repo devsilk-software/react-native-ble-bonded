@@ -2,6 +2,7 @@ package com.margelo.nitro.blebonded.features.connection.adapters.androidConnecti
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattService
 import android.content.Context
@@ -10,6 +11,7 @@ import com.margelo.nitro.blebonded.features.connection.application.interfaces.Pl
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.GattCharacteristic
@@ -66,7 +68,12 @@ class AndroidConnectionSource(
     }
   }
 
-  override suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions): List<GattService> {
+  override suspend fun attempt(
+    id: DeviceId,
+    mode: ConnectMode,
+    options: AndroidConnectionOptions,
+    priority: ConnectionPriority?,
+  ): List<GattService> {
     val device =
       radio.remoteDevice(id.rawValue)
         ?: throw BleError(BleError.Code.DEVICE_NOT_FOUND, "Not a Bluetooth address: ${id.rawValue}", deviceId = id, operation = "connect")
@@ -77,7 +84,7 @@ class AndroidConnectionSource(
     connection = GattConnection(context, device, connections::notify) { status -> dropped(id, connection, status, options) }
     connections[id.rawValue] = connection
     try {
-      val services = whileBluetoothOn(id) { setUp(connection, device, mode, options) }
+      val services = whileBluetoothOn(id) { setUp(connection, device, mode, options, priority) }
       // The device may have paired during setup, or connected without the bond it had.
       if (isBonded(device)) bonded.add(id.rawValue) else bonded.remove(id.rawValue)
       return services
@@ -139,21 +146,21 @@ class AndroidConnectionSource(
     device: BluetoothDevice,
     mode: ConnectMode,
     options: AndroidConnectionOptions,
+    priority: ConnectionPriority?,
   ): List<GattService> {
     run {
       connection.connect(autoConnect = mode == ConnectMode.WAITING)
       val isBonding = device.bondState == BluetoothDevice.BOND_BONDING
       val isBonded = device.bondState == BluetoothDevice.BOND_BONDED
       var services: List<BluetoothGattService> = emptyList()
-      for (step in setupSteps(options, isBonded, isBonding)) {
+      for (step in setupSteps(options, isBonded, isBonding, priority)) {
         when (step) {
-          SetupStep.HighPriority -> connection.requestPriority(isHigh = true)
+          is SetupStep.Priority -> connection.requestPriority(androidPriority(step.priority))
           is SetupStep.RequestMtu -> connection.requestMtu(step.size)
           SetupStep.WaitForBonding -> connection.awaitBondingFinished(BONDING_TIMEOUT_MS)
           is SetupStep.Pause -> delay(step.ms)
           SetupStep.RefreshServiceCache -> connection.refreshServiceCache()
           SetupStep.DiscoverServices -> services = discover(connection, options)
-          SetupStep.BalancedPriority -> connection.requestPriority(isHigh = false)
         }
       }
       return services.map(::service)
@@ -167,6 +174,20 @@ class AndroidConnectionSource(
     } catch (failure: GattStatusException) {
       if (options.refreshServiceCache != ServiceCacheRefresh.ON_FAILURE || !connection.refreshServiceCache()) throw failure
       connection.discoverServices()
+    }
+
+  override fun requestPriority(id: DeviceId, priority: ConnectionPriority): Boolean =
+    try {
+      connections[id.rawValue]?.takeIf { it.isReady }?.requestPriority(androidPriority(priority)) == true
+    } catch (failure: SecurityException) {
+      throw BleError(BleError.Code.UNAUTHORIZED, "Bluetooth permission is not granted", deviceId = id, operation = "requestConnectionPriority")
+    }
+
+  private fun androidPriority(priority: ConnectionPriority): Int =
+    when (priority) {
+      ConnectionPriority.HIGH -> BluetoothGatt.CONNECTION_PRIORITY_HIGH
+      ConnectionPriority.BALANCED -> BluetoothGatt.CONNECTION_PRIORITY_BALANCED
+      ConnectionPriority.LOW_POWER -> BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER
     }
 
   override suspend fun disconnect(id: DeviceId) {

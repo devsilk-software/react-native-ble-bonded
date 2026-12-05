@@ -91,6 +91,16 @@ namespace margelo::nitro::blebonded {
     }
   }
 
+  Promise<void> HybridConnectionSpecSwift::requestConnectionPriority(const swift::String& id, ::NitroBleBonded::ConnectionPriority priority) {
+    auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridConnectionSpec_cxx::requestConnectionPriority(id, priority, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   void HybridConnectionSpecSwift::configureAndroid(const ::NitroBleBonded::NativeAndroidConnectionOptions& options) {
     auto __result = ::NitroBleBonded::HybridConnectionSpec_cxx::configureAndroid(options);
     if (__result.hasError()) [[unlikely]] {
@@ -131,6 +141,7 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("getServices", &HybridConnectionSpecSwift::getServices);
       clazz.registerStaticHybridMethod("addListener", &HybridConnectionSpecSwift::addListener);
       clazz.registerStaticHybridMethod("removeListener", &HybridConnectionSpecSwift::removeListener);
+      clazz.registerStaticHybridMethod("requestConnectionPriority", &HybridConnectionSpecSwift::requestConnectionPriority);
       clazz.registerStaticHybridMethod("configureAndroid", &HybridConnectionSpecSwift::configureAndroid);
       clazz.registerStaticHybridMethod("start", &HybridConnectionSpecSwift::start);
       clazz.registerStaticHybridMethod("setHasBackgroundTask", &HybridConnectionSpecSwift::setHasBackgroundTask);

@@ -14,6 +14,7 @@ export {
   type GetServicesOptions,
   type CharacteristicProperty,
   type ConnectionChange,
+  type ConnectionPriority,
   type ConnectionState,
   type ConnectOptions,
   type ConnectTarget,

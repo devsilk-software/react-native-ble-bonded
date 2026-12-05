@@ -29,6 +29,7 @@ public protocol HybridConnectionSpec_protocol: HybridConnectionSpec_base, Hybrid
   static func getServices(id: String, descriptors: Bool) throws -> any Promise<[NativeService]>
   static func addListener(onChange: any Callback<(/* change */ NativeConnectionChange), Void>) throws -> any Promise<Double>
   static func removeListener(id: Double) throws -> Void
+  static func requestConnectionPriority(id: String, priority: ConnectionPriority) throws -> any Promise<Void>
   static func configureAndroid(options: NativeAndroidConnectionOptions) throws -> Void
   static func start() throws -> Void
   static func setHasBackgroundTask(hasTask: Bool) throws -> Void

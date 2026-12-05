@@ -258,7 +258,7 @@ Android when an associated device wakes it, on iOS at a background relaunch (dec
 
 The one error type every failure uses. Its `code` means the same on both platforms (`timeout`, `notConnected`,
 `pairingRequired`, `valueTooLong` and others; the full list is `BleErrorCode` in
-[`src/api/BleError.ts`](../src/api/BleError.ts) and decision 5). It can also carry `platformCode`, `deviceId`,
+[`src/api/BleError.ts`](https://github.com/devsilk-software/react-native-ble-bonded/blob/master/src/api/BleError.ts) and decision 5). It can also carry `platformCode`, `deviceId`,
 `operation`, `attError`, and for `valueTooLong` the `length` and `maxLength`.
 
 ### Chunked write

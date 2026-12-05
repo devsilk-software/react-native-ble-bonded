@@ -45,6 +45,9 @@
     "test:ios": "swift test --package-path ios/BondedFeatures",
     "test:android": "cd android/BondedFeatures && ./gradlew test",
     "check:behaviours": "node scripts/check-behaviours.mjs",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
     "build": "tsc",
     "prepack": "tsc"
   },
@@ -97,7 +100,8 @@
     "react-native": "0.88.1",
     "react-native-nitro-modules": "1.0.0-alpha.nightly.136.gdb81de61bd32",
     "typescript": "^6.0.3",
-    "typescript-eslint": "8.47.0"
+    "typescript-eslint": "8.47.0",
+    "vitepress": "^1.6.4"
   },
   "peerDependencies": {
     "nitro-core": "1.0.0-alpha.nightly.136.gdb81de61bd32",

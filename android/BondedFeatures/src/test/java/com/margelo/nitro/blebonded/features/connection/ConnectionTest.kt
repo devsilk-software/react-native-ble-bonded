@@ -319,6 +319,13 @@ class ConnectionTest : BehaviorSpec({
       coordinator.connect(device)
       source.isRefusingPriority = true
       shouldThrow<BleError> { RequestConnectionPriority(coordinator)(device, ConnectionPriority.HIGH) }.code shouldBe BleError.Code.GATT_ERROR
+
+      val recorder = ConnectionRecorder(coordinator.changes())
+      source.drop(device, Disconnect(DisconnectReason.OUT_OF_RANGE))
+      eventually { recorder.states.last() == ConnectionState.RECONNECTING }
+      source.add(Result.success(listOf(heartRateService)))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      source.priorities.last() shouldBe null
     }
   }
 

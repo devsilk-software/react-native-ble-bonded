@@ -179,7 +179,10 @@ class AndroidConnectionSource(
 
   override fun requestPriority(id: DeviceId, priority: ConnectionPriority): Boolean =
     try {
-      connections[id.rawValue]?.takeIf { it.isReady }?.requestPriority(androidPriority(priority)) == true
+      val connection =
+        connections[id.rawValue]?.takeIf { it.isReady }
+          ?: throw BleError(BleError.Code.NOT_CONNECTED, "The device isn't connected", deviceId = id, operation = "requestConnectionPriority")
+      connection.requestPriority(androidPriority(priority))
     } catch (failure: SecurityException) {
       throw BleError(BleError.Code.UNAUTHORIZED, "Bluetooth permission is not granted", deviceId = id, operation = "requestConnectionPriority")
     }

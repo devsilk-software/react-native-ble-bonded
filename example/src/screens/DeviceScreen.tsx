@@ -350,7 +350,7 @@ export function DeviceScreen({ id }: { id: string }) {
       {Platform.OS === 'android' && isConnected && (
         <Section title='Connection priority'>
           <Text variant='bodySmall' style={styles.hint}>
-            High is faster and uses more power; balanced is Android's default.
+            High is faster and uses more power, low power saves it; balanced is Android's default.
           </Text>
           <ButtonRow>
             {priorities.map(({ priority, label }) => (

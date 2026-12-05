@@ -89,3 +89,5 @@ Package.resolved
 
 # Kotlin
 .kotlin/
+docs/.vitepress/dist
+docs/.vitepress/cache

@@ -122,6 +122,12 @@ export const defaultOperationTimeout = 10_000
 export interface OperationOptions {
   /** Give up after this many milliseconds. Default 10,000. */
   timeout?: number
+  /**
+   * Cancels the operation when aborted: it rejects with `cancelled`, at once. Still queued behind other operations
+   * on the device, it's never sent; already sent, the device's answer is dropped. A chunked write stops between
+   * chunks, so the device may have received some of them.
+   */
+  signal?: AbortSignal
 }
 
 export interface SubscribeOptions {
@@ -403,7 +409,10 @@ export class Device {
   async read(service: string, characteristic: string, options: OperationOptions = {}): Promise<ArrayBuffer> {
     this.requireConnected('read')
     try {
-      return await Gatt.read(this.id, service, characteristic, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      return await cancellable(options.signal, 'read', this.id, (operation) =>
+        Gatt.read(this.id, service, characteristic, timeoutMs, operation)
+      )
     } catch (error) {
       throw toBleError(error, 'read', this.id)
     }
@@ -419,7 +428,10 @@ export class Device {
     this.requireConnected(operation)
     const buffer = value instanceof Uint8Array ? copyToBuffer(value) : value
     try {
-      await Gatt.write(this.id, service, characteristic, buffer, options.withoutResponse !== true, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      await cancellable(options.signal, operation, this.id, (token) =>
+        Gatt.write(this.id, service, characteristic, buffer, options.withoutResponse !== true, timeoutMs, token)
+      )
     } catch (error) {
       throw toBleError(error, operation, this.id)
     }
@@ -488,7 +500,10 @@ export class Device {
   async readDescriptor(service: string, characteristic: string, descriptor: string, options: OperationOptions = {}): Promise<ArrayBuffer> {
     this.requireConnected('readDescriptor', 'read a descriptor')
     try {
-      return await Gatt.readDescriptor(this.id, service, characteristic, descriptor, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      return await cancellable(options.signal, 'readDescriptor', this.id, (operation) =>
+        Gatt.readDescriptor(this.id, service, characteristic, descriptor, timeoutMs, operation)
+      )
     } catch (error) {
       throw toBleError(error, 'readDescriptor', this.id)
     }
@@ -510,7 +525,10 @@ export class Device {
     this.requireConnected('writeDescriptor', 'write a descriptor')
     const buffer = value instanceof Uint8Array ? copyToBuffer(value) : value
     try {
-      await Gatt.writeDescriptor(this.id, service, characteristic, descriptor, buffer, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      await cancellable(options.signal, 'writeDescriptor', this.id, (operation) =>
+        Gatt.writeDescriptor(this.id, service, characteristic, descriptor, buffer, timeoutMs, operation)
+      )
     } catch (error) {
       throw toBleError(error, 'writeDescriptor', this.id)
     }
@@ -528,7 +546,10 @@ export class Device {
     this.requireConnected('writeChunked')
     const buffer = data instanceof Uint8Array ? copyToBuffer(data) : data
     try {
-      await Gatt.writeChunked(this.id, service, characteristic, buffer, options.withoutResponse !== true, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      await cancellable(options.signal, 'writeChunked', this.id, (operation) =>
+        Gatt.writeChunked(this.id, service, characteristic, buffer, options.withoutResponse !== true, timeoutMs, operation)
+      )
     } catch (error) {
       throw toBleError(error, 'writeChunked', this.id)
     }
@@ -557,7 +578,8 @@ export class Device {
   async readRssi(options: OperationOptions = {}): Promise<number> {
     this.requireConnected('readRssi')
     try {
-      return await Gatt.readRssi(this.id, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      return await cancellable(options.signal, 'readRssi', this.id, (operation) => Gatt.readRssi(this.id, timeoutMs, operation))
     } catch (error) {
       throw toBleError(error, 'readRssi', this.id)
     }
@@ -602,6 +624,41 @@ export class Device {
       if (connection.id === this.id) onChange({ state: connection.state, lastDisconnect: connection.lastDisconnect })
     })
   }
+}
+
+// Random per load: native code outlives a JavaScript reload, and an operation from before it may still be running.
+let nextOperation = Math.floor(Math.random() * 2 ** 40)
+
+/**
+ * Starts a GATT operation that `signal` can cancel: aborted, it rejects with `cancelled` at once and tells native code,
+ * which takes the operation out of the device's queue, or drops its answer when it's already sent.
+ */
+function cancellable<T>(
+  signal: AbortSignal | undefined,
+  operation: string,
+  deviceId: string,
+  start: (operation: number | undefined) => Promise<T>
+): Promise<T> {
+  if (signal == null) return start(undefined)
+  const cancelled = () => new BleError('cancelled', `The app cancelled the ${operation}`, { operation, deviceId })
+  if (signal.aborted) return Promise.reject(cancelled())
+  const token = nextOperation++
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      Gatt.cancel(token)
+      reject(cancelled())
+    }
+    signal.addEventListener('abort', onAbort)
+    let started: Promise<T>
+    try {
+      started = start(token)
+    } catch (error) {
+      signal.removeEventListener('abort', onAbort)
+      reject(error)
+      return
+    }
+    started.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
 }
 
 function operationTimeout(options: OperationOptions): number {

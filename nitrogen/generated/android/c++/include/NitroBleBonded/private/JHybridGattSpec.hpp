@@ -21,6 +21,8 @@
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroModules/JNIConverter+Optional.hpp>
+#include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroBleBonded/private/JCallback_void_std__vector_ArrayBuffer_.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Array.hpp>
@@ -81,15 +83,16 @@ namespace margelo::nitro::blebonded {
 
   public:
     // Constructor and static members
-    static jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> read(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, jdouble timeoutMs);
+    static void cancel(jdouble operation);
+    static jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> read(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation);
     static jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> subscribe(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JCallback<margelo::nitro::blebonded::JCallback_void_std__vector_ArrayBuffer_::JavaPart>>& onValues, const jni::local_ref<JCallback<margelo::nitro::blebonded::JCallback_void_std__string::JavaPart>>& onError, const jni::local_ref<JCallback<margelo::nitro::blebonded::JCallback_void::JavaPart>>& onEnd);
     static jni::local_ref<JTypedPromise<void>> unsubscribe(jdouble subscription);
-    static jni::local_ref<JTypedPromise<void>> write(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs);
-    static jni::local_ref<JTypedPromise<void>> writeChunked(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs);
+    static jni::local_ref<JTypedPromise<void>> write(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation);
+    static jni::local_ref<JTypedPromise<void>> writeChunked(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation);
     static jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> getMaxWriteLength(const jni::local_ref<jni::JString>& id);
-    static jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> readRssi(const jni::local_ref<jni::JString>& id, jdouble timeoutMs);
-    static jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> readDescriptor(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<jni::JString>& descriptor, jdouble timeoutMs);
-    static jni::local_ref<JTypedPromise<void>> writeDescriptor(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<jni::JString>& descriptor, const jni::local_ref<JArrayBuffer::JavaPart>& value, jdouble timeoutMs);
+    static jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> readRssi(const jni::local_ref<jni::JString>& id, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation);
+    static jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> readDescriptor(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<jni::JString>& descriptor, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation);
+    static jni::local_ref<JTypedPromise<void>> writeDescriptor(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<jni::JString>& descriptor, const jni::local_ref<JArrayBuffer::JavaPart>& value, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation);
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

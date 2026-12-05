@@ -20,6 +20,7 @@ export function DeviceScreen({ id }: { id: string }) {
   // Where the last action's outcome shows: next to the buttons that caused it.
   const [outcome, setOutcome] = useState<{ section: Area; outcome: Outcome }>()
   const [busy, setBusy] = useState<string>()
+  const chunkedWrite = useRef<AbortController>(undefined)
   // Reconnecting after a drop is Bonded's default; the switch is here to try a connection without it.
   const [isReconnectOn, setIsReconnectOn] = useState(true)
   const [isAssociated, setIsAssociated] = useState(false)
@@ -186,8 +187,9 @@ export function DeviceScreen({ id }: { id: string }) {
             <Button
               mode='contained-tonal'
               onPress={run('chunked', 'gatt', async () => {
+                chunkedWrite.current = new AbortController()
                 const size = await device.getMaxWriteLength()
-                await device.writeChunked(testService, testWrite, countingPattern, { withoutResponse: true })
+                await device.writeChunked(testService, testWrite, countingPattern, { signal: chunkedWrite.current.signal })
                 return `Wrote ${countingPattern.length} bytes in ${Math.ceil(countingPattern.length / size)} chunks of up to ${size}`
               })}
               loading={busy === 'chunked'}
@@ -195,6 +197,11 @@ export function DeviceScreen({ id }: { id: string }) {
             >
               Write 2,000 bytes in chunks
             </Button>
+            {busy === 'chunked' && (
+              <Button mode='outlined' onPress={() => chunkedWrite.current?.abort()} testID='cancel-chunked'>
+                Cancel
+              </Button>
+            )}
           </ButtonRow>
           <Text variant='bodySmall' style={styles.subtitle}>
             Descriptors

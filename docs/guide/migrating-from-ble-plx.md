@@ -4,11 +4,7 @@ Bonded does what most apps use react-native-ble-plx for, with a different shape:
 `ArrayBuffer` instead of base64, and reconnection, permissions and background restore built in. Most migrations remove
 code.
 
-Bonded has no equivalent for:
-
-- **Expo:** Expo can't build Nitro v1 modules yet, so an Expo app can't use Bonded.
-- **Cancelling one operation** (`transactionId`, `cancelTransaction()`): each operation has a `timeout` instead, and
-  `remove()` ends a subscription.
+An Expo app can't use Bonded: Expo can't build Nitro v1 modules yet.
 
 ## What you can delete
 
@@ -56,7 +52,7 @@ Bonded has no equivalent for:
 | your own chunking loop | `await device.writeChunked(s, c, data)` |
 | `device.monitorCharacteristicForService(s, c, listener)` | `await device.subscribe(s, c, onValue, { onError })`; in components `useNotifications(device, s, c)` |
 | `subscription.remove()` | `subscription.remove()` |
-| `transactionId`, `manager.cancelTransaction(id)` | no equivalent; each operation's `{ timeout }` |
+| `transactionId`, `manager.cancelTransaction(id)` | `{ signal }` with an `AbortController`, then `controller.abort()`: the operation rejects with `cancelled`; `remove()` ends a subscription |
 | `device.readDescriptorForService(s, c, d)` | `await device.readDescriptor(s, c, d)` |
 | `device.writeDescriptorForService(s, c, d, base64)` | `await device.writeDescriptor(s, c, d, bytes)` |
 | `device.requestMTU(mtu)`, `device.mtu` | nothing; `device.getMaxWriteLength()` |

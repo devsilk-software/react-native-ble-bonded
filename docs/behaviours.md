@@ -131,6 +131,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - refuses an operation the characteristic doesn't allow
 - refuses a value longer than the write allows
 - gives up on an operation after its timeout
+- stops at once when the app cancels an operation, without calling it a timeout
 - names the error the device answered with
 - asks for pairing when the characteristic needs it
 - publishes each operation for diagnostics

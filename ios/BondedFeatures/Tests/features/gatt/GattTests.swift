@@ -85,6 +85,19 @@ struct GattTests {
     }
   }
 
+  @Test("stops at once when the app cancels an operation, without calling it a timeout")
+  func stopsAtOnceWhenTheAppCancelsAnOperationWithoutCallingItATimeout() async {
+    let source = source()
+    await source.stopAnswering()
+    let read = ReadCharacteristic(source: source, bus: EventBus())
+    let reading = Task { try await read(testCharacteristic, on: device) }
+
+    try? await Task.sleep(for: .milliseconds(20))
+    reading.cancel()
+
+    await #expect(throws: CancellationError.self) { try await reading.value }
+  }
+
   @Test("names the error the device answered with")
   func namesTheErrorTheDeviceAnsweredWith() {
     let length = DeviceRefusal.error(code: 0x0D, operation: .write, address: testCharacteristic, id: device)

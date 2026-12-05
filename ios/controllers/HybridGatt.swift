@@ -5,14 +5,23 @@ import NitroModules
 /// The `Gatt` HybridObject: calls the `gatt` feature's use cases and maps between them and the generated Nitro types.
 /// Nothing else lives here (decision A5).
 final class HybridGatt: HybridGattSpec {
-  static func read(id: String, service: String, characteristic: String, timeoutMs: Double) throws -> any Promise<ArrayBuffer> {
+  private static let operations = CancellableOperations()
+
+  static func cancel(operation: Double) throws {
+    operations.cancel(operation)
+  }
+
+  static func read(id: String, service: String, characteristic: String, timeoutMs: Double, operation: Double?) throws -> any Promise<ArrayBuffer> {
     let address = try CharacteristicAddress(service, characteristic)
+    operations.expect(operation)
     return Promise_ArrayBuffer.async {
-      do {
-        let value = try await CompositionRoot.shared.readCharacteristic(address, on: DeviceId(id), timeout: .milliseconds(Int64(timeoutMs)))
-        return try ArrayBuffer.copy(data: Data(value))
-      } catch let error as BleError {
-        throw RuntimeError(error.jsMessage)
+      try await operations.run(operation, "read", on: id) {
+        do {
+          let value = try await CompositionRoot.shared.readCharacteristic(address, on: DeviceId(id), timeout: .milliseconds(Int64(timeoutMs)))
+          return try ArrayBuffer.copy(data: Data(value))
+        } catch let error as BleError {
+          throw RuntimeError(error.jsMessage)
+        }
       }
     }
   }
@@ -23,21 +32,25 @@ final class HybridGatt: HybridGattSpec {
     characteristic: String,
     value: ArrayBuffer,
     withResponse: Bool,
-    timeoutMs: Double
+    timeoutMs: Double,
+    operation: Double?
   ) throws -> any Promise<Void> {
     let address = try CharacteristicAddress(service, characteristic)
     let bytes = [UInt8](value.toData(copyIfNeeded: true))
+    operations.expect(operation)
     return Promise_void.async {
-      do {
-        try await CompositionRoot.shared.writeCharacteristic(
-          bytes,
-          to: address,
-          on: DeviceId(id),
-          withResponse: withResponse,
-          timeout: .milliseconds(Int64(timeoutMs))
-        )
-      } catch let error as BleError {
-        throw RuntimeError(error.jsMessage)
+      try await operations.run(operation, "write", on: id) {
+        do {
+          try await CompositionRoot.shared.writeCharacteristic(
+            bytes,
+            to: address,
+            on: DeviceId(id),
+            withResponse: withResponse,
+            timeout: .milliseconds(Int64(timeoutMs))
+          )
+        } catch let error as BleError {
+          throw RuntimeError(error.jsMessage)
+        }
       }
     }
   }
@@ -48,21 +61,25 @@ final class HybridGatt: HybridGattSpec {
     characteristic: String,
     value: ArrayBuffer,
     withResponse: Bool,
-    timeoutMs: Double
+    timeoutMs: Double,
+    operation: Double?
   ) throws -> any Promise<Void> {
     let address = try CharacteristicAddress(service, characteristic)
     let bytes = [UInt8](value.toData(copyIfNeeded: true))
+    operations.expect(operation)
     return Promise_void.async {
-      do {
-        try await CompositionRoot.shared.writeChunked(
-          bytes,
-          to: address,
-          on: DeviceId(id),
-          withResponse: withResponse,
-          timeout: .milliseconds(Int64(timeoutMs))
-        )
-      } catch let error as BleError {
-        throw RuntimeError(error.jsMessage)
+      try await operations.run(operation, "writeChunked", on: id) {
+        do {
+          try await CompositionRoot.shared.writeChunked(
+            bytes,
+            to: address,
+            on: DeviceId(id),
+            withResponse: withResponse,
+            timeout: .milliseconds(Int64(timeoutMs))
+          )
+        } catch let error as BleError {
+          throw RuntimeError(error.jsMessage)
+        }
       }
     }
   }
@@ -77,12 +94,15 @@ final class HybridGatt: HybridGattSpec {
     }
   }
 
-  static func readRssi(id: String, timeoutMs: Double) throws -> any Promise<Double> {
-    Promise_double.async {
-      do {
-        return Double(try await CompositionRoot.shared.readRssi(on: DeviceId(id), timeout: .milliseconds(Int64(timeoutMs))))
-      } catch let error as BleError {
-        throw RuntimeError(error.jsMessage)
+  static func readRssi(id: String, timeoutMs: Double, operation: Double?) throws -> any Promise<Double> {
+    operations.expect(operation)
+    return Promise_double.async {
+      try await operations.run(operation, "readRssi", on: id) {
+        do {
+          return Double(try await CompositionRoot.shared.readRssi(on: DeviceId(id), timeout: .milliseconds(Int64(timeoutMs))))
+        } catch let error as BleError {
+          throw RuntimeError(error.jsMessage)
+        }
       }
     }
   }
@@ -94,16 +114,20 @@ extension HybridGatt {
     service: String,
     characteristic: String,
     descriptor: String,
-    timeoutMs: Double
+    timeoutMs: Double,
+    operation: Double?
   ) throws -> any Promise<ArrayBuffer> {
     let address = try CharacteristicAddress(service, characteristic)
     let uuid = try DescriptorUuid.parsing(descriptor)
+    operations.expect(operation)
     return Promise_ArrayBuffer.async {
-      do {
-        let value = try await CompositionRoot.shared.readDescriptor(uuid, of: address, on: DeviceId(id), timeout: .milliseconds(Int64(timeoutMs)))
-        return try ArrayBuffer.copy(data: Data(value))
-      } catch let error as BleError {
-        throw RuntimeError(error.jsMessage)
+      try await operations.run(operation, "readDescriptor", on: id) {
+        do {
+          let value = try await CompositionRoot.shared.readDescriptor(uuid, of: address, on: DeviceId(id), timeout: .milliseconds(Int64(timeoutMs)))
+          return try ArrayBuffer.copy(data: Data(value))
+        } catch let error as BleError {
+          throw RuntimeError(error.jsMessage)
+        }
       }
     }
   }
@@ -114,16 +138,20 @@ extension HybridGatt {
     characteristic: String,
     descriptor: String,
     value: ArrayBuffer,
-    timeoutMs: Double
+    timeoutMs: Double,
+    operation: Double?
   ) throws -> any Promise<Void> {
     let address = try CharacteristicAddress(service, characteristic)
     let uuid = try DescriptorUuid.parsing(descriptor)
     let bytes = [UInt8](value.toData(copyIfNeeded: true))
+    operations.expect(operation)
     return Promise_void.async {
-      do {
-        try await CompositionRoot.shared.writeDescriptor(bytes, to: uuid, of: address, on: DeviceId(id), timeout: .milliseconds(Int64(timeoutMs)))
-      } catch let error as BleError {
-        throw RuntimeError(error.jsMessage)
+      try await operations.run(operation, "writeDescriptor", on: id) {
+        do {
+          try await CompositionRoot.shared.writeDescriptor(bytes, to: uuid, of: address, on: DeviceId(id), timeout: .milliseconds(Int64(timeoutMs)))
+        } catch let error as BleError {
+          throw RuntimeError(error.jsMessage)
+        }
       }
     }
   }

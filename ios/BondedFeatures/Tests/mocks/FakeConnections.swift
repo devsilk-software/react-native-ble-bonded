@@ -105,7 +105,7 @@ actor FakeConnectionSource: ConnectionSource {
     systemDevices = devices
   }
 
-  func systemConnected(services: [ServiceUuid]) async -> [SystemConnectedDevice] {
+  func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice] {
     systemServices.append(services)
     return systemDevices
   }

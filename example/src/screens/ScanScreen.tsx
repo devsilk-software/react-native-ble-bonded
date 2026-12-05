@@ -99,6 +99,7 @@ function ConnectedElsewhere({ onSelect }: { onSelect: (id: string) => void }) {
   const list = async () => {
     setIsListing(true)
     setOutcome(undefined)
+    setDevices(undefined)
     try {
       setDevices(await ble.getSystemConnectedDevices({ services: systemServices }))
     } catch (error) {
@@ -118,7 +119,7 @@ function ConnectedElsewhere({ onSelect }: { onSelect: (id: string) => void }) {
       }
     >
       {devices?.length === 0 && (
-        <Text variant='bodyMedium' testID='system-connected-count'>
+        <Text variant='bodyMedium' testID='system-connected-none'>
           None: no device is connected by the system or another app.
         </Text>
       )}
@@ -129,7 +130,7 @@ function ConnectedElsewhere({ onSelect }: { onSelect: (id: string) => void }) {
             title={device.name ?? '(no name)'}
             description={device.id}
             onPress={() => onSelect(device.id)}
-            testID={`system-connected-${device.name ?? device.id}`}
+            testID={`system-connected-${device.id}`}
           />
         </View>
       ))}

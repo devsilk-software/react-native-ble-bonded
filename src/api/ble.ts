@@ -421,9 +421,11 @@ export const ble = {
   /**
    * The devices connected to the phone by the system or other apps, Bonded's own included: a device the user paired
    * in Settings, for example, that no scan finds because it stopped advertising once connected. Connect to one with
-   * `device.connect()`. iOS lists only devices that offer one of `services`; Android lists every device. Unless
-   * switched off, it first asks for permission when it can still be asked, and asks to turn Bluetooth on. Rejects
-   * with a `BleError` (`unauthorized`, `bluetoothOff`, `unsupported`) when it can't ask.
+   * `device.connect()`. iOS lists only devices that offer one of `services`; Android lists every device, but
+   * `services` still needs one entry, so the call works on both. Unless switched off, it first asks for permission
+   * when it can still be asked, and asks to turn Bluetooth on. Rejects with a `BleError` when Bluetooth is off
+   * (`bluetoothOff`), not permitted (`unauthorized`) or not supported (`unsupported`); throws a `RangeError` at once
+   * for an empty `services`.
    */
   async getSystemConnectedDevices(options: SystemConnectedDevicesOptions): Promise<Device[]> {
     if (options.services.length === 0) throw new RangeError('services must list at least one service')

@@ -319,7 +319,7 @@ public actor ConnectionCoordinator {
   /// not permitted.
   public func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice] {
     if let error = await source.readiness().error { throw error }
-    return await source.systemConnected(services: services)
+    return try await source.systemConnected(services: services)
   }
 
   /// Every known device's current connection, remembered devices included, then every change, from the moment

@@ -224,6 +224,10 @@ class AndroidConnectionSource(
   /** Android can't tell a device's services without connecting to it, so [services] filters nothing here. */
   override fun systemConnected(services: List<ServiceUuid>): List<SystemConnectedDevice> =
     try {
+      // Off, Android answers with no devices; that isn't the same as none connected.
+      if (radio.radioState() != BluetoothAdapter.STATE_ON) {
+        throw BleError(BleError.Code.BLUETOOTH_OFF, "Bluetooth is off", operation = "getSystemConnectedDevices")
+      }
       radio.connectedDevices().map { SystemConnectedDevice(DeviceId(it.address), it.name) }
     } catch (failure: SecurityException) {
       throw BleError(BleError.Code.UNAUTHORIZED, "Bluetooth permission is not granted", operation = "getSystemConnectedDevices")

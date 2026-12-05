@@ -23,8 +23,8 @@ public protocol ConnectionSource: Sendable {
   func withDescriptors(_ services: [GattService], of id: DeviceId) async throws -> [GattService]
 
   /// The devices connected to the phone by any app or by the system. iOS lists those with one of `services`;
-  /// Android lists every one.
-  func systemConnected(services: [ServiceUuid]) async -> [SystemConnectedDevice]
+  /// Android lists every one. Throws a `BleError`.
+  func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice]
 
   /// The device's name, as the platform last saw it.
   func name(of id: DeviceId) async -> String?

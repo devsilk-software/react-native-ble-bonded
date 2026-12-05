@@ -128,7 +128,9 @@ export default function App() {
   const [monitor] = useRememberedDevices() // most recently connected first
 
   useEffect(() => {
-    ble.getRememberedDevices().finally(() => setHasLoaded(true))
+    const done = () => setHasLoaded(true)
+    // When they can't load, the app starts at the list.
+    ble.getRememberedDevices().then(done, done)
   }, [])
 
   if (!hasLoaded) return null

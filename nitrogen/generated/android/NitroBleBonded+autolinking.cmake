@@ -52,6 +52,7 @@ target_sources(NitroBleBonded PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JNativeScannedDevice.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JNativeService.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JNativeServiceData.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JNativeSystemConnectedDevice.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JScanStopReason.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JServiceCacheRefresh.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/NitroBleBondedCxxModule.cpp"

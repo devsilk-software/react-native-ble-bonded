@@ -15,6 +15,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.GattCharacteristic
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
+import com.margelo.nitro.blebonded.features.connection.domain.SystemConnectedDevice
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicUuid
@@ -116,6 +117,17 @@ class FakeConnectionSource(
     options.retryTransientErrors && error.platformCode in transientCodes
 
   override fun name(id: DeviceId): String = "Thermo-1"
+
+  /** The devices connected to the phone by other apps or the system. */
+  val systemDevices = CopyOnWriteArrayList<SystemConnectedDevice>()
+
+  /** The services each listing of system-connected devices asked for. */
+  val systemServices = CopyOnWriteArrayList<List<ServiceUuid>>()
+
+  override fun systemConnected(services: List<ServiceUuid>): List<SystemConnectedDevice> {
+    systemServices.add(services)
+    return systemDevices.toList()
+  }
 
   /** Every characteristic gets the descriptors 2902 and 2901. */
   override suspend fun withDescriptors(services: List<GattService>, id: DeviceId): List<GattService> =

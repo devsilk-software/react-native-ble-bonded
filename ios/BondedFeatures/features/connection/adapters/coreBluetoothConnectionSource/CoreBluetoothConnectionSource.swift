@@ -99,6 +99,11 @@ public struct CoreBluetoothConnectionSource: ConnectionSource {
     }
   }
 
+  public func systemConnected(services: [ServiceUuid]) async -> [SystemConnectedDevice] {
+    await central.connectedPeripherals(services: services.map { CBUUID(string: $0.rawValue) })
+      .map { SystemConnectedDevice(id: DeviceId($0.identifier.uuidString), name: $0.name) }
+  }
+
   public func name(of id: DeviceId) async -> String? {
     guard let identifier = UUID(uuidString: id.rawValue) else { return nil }
     return await central.peripheralName(identifier)

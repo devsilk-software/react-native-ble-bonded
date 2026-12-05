@@ -78,6 +78,12 @@ export interface NativeCharacteristic {
   descriptors?: string[]
 }
 
+/** A device connected to the phone by any app or by the system, Bonded included. */
+export interface NativeSystemConnectedDevice {
+  id: string
+  name?: string
+}
+
 export interface NativeService {
   uuid: string
   characteristics: NativeCharacteristic[]
@@ -128,6 +134,12 @@ export declare class Connection extends HybridObject {
    * disconnects. Rejects with `notConnected` while it isn't connected; iOS rejects with `unsupported`.
    */
   static requestConnectionPriority(id: string, priority: ConnectionPriority): Promise<void>
+
+  /**
+   * The devices connected to the phone by any app or by the system, Bonded included. iOS lists those that offer one
+   * of `services`; Android lists every one, since it can't tell a device's services without connecting.
+   */
+  static getSystemConnectedDevices(services: string[]): Promise<NativeSystemConnectedDevice[]>
 
   /** Changes Android's connection workarounds for every connection; does nothing on iOS. */
   static configureAndroid(options: NativeAndroidConnectionOptions): void

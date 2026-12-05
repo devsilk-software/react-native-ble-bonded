@@ -24,6 +24,7 @@ export {
   type Service,
   type ServiceCacheRefresh,
   type BleConfig,
+  type SystemConnectedDevicesOptions,
   type BleErrorCode,
   type BleErrorDetails,
   type OperationOptions,

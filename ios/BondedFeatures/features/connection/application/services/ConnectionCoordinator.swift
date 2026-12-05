@@ -315,6 +315,13 @@ public actor ConnectionCoordinator {
     return try await source.withDescriptors(services, of: id)
   }
 
+  /// The devices connected to the phone by any app or by the system. Throws a `BleError` when Bluetooth is off or
+  /// not permitted.
+  public func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice] {
+    if let error = await source.readiness().error { throw error }
+    return await source.systemConnected(services: services)
+  }
+
   /// Every known device's current connection, remembered devices included, then every change, from the moment
   /// this returns.
   public func changes() async -> AsyncStream<ConnectionChange> {

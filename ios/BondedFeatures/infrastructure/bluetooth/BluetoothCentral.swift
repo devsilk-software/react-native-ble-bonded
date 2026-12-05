@@ -226,6 +226,12 @@ public actor BluetoothCentral {
   }
 
   /// The peripheral's name as Core Bluetooth last saw it.
+  /// The peripherals connected to the phone by any app or by the system that offer one of `services`. Empty until
+  /// the manager exists.
+  public func connectedPeripherals(services: [CBUUID]) -> [(identifier: UUID, name: String?)] {
+    manager?.retrieveConnectedPeripherals(withServices: services).map { ($0.identifier, $0.name) } ?? []
+  }
+
   public func peripheralName(_ identifier: UUID) -> String? {
     peripherals[identifier]?.name ?? manager?.retrievePeripherals(withIdentifiers: [identifier]).first?.name
   }

@@ -280,7 +280,8 @@ device; `{ name, services }`, the first device a scan finds that matches.
 
 The devices that are connected, connecting, reconnecting or disconnecting, which is every device that isn't
 `disconnected`: `ble.getConnectedDevices()` and `useConnectedDevices()`. A device out of range stays listed while
-Bonded reconnects.
+Bonded reconnects. Devices connected by the system or other apps are the
+[system-connected devices](#system-connected-devices).
 
 ### Connection state
 
@@ -432,6 +433,13 @@ switches notifications back on after each reconnect) and ends when the app forge
 `onError` reports when notifications couldn't be switched back on. Values arrive in order, in batches about every
 16 ms (decision A12). It also continues after a restart: until the app subscribes again, Bonded keeps the values
 received, up to 1 MB per characteristic ([value buffer](#value-buffer)).
+
+### System-connected devices
+
+The devices connected to the phone by the system or other apps, Bonded's own included:
+`ble.getSystemConnectedDevices({ services })`. A connected device usually stops advertising, so no scan finds it; the
+app connects to it with `device.connect()` instead. iOS lists only devices that offer one of `services`; Android lists
+every device, since it can't tell a device's services without connecting to it.
 
 ### Trigger characteristic
 

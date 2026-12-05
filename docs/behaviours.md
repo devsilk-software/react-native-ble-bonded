@@ -69,6 +69,8 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - refuses to connect while Bluetooth is off or without permission
 - keeps waiting for the device while Bluetooth is off
 - refuses to read services while not connected
+- lists the devices connected to the phone by any app
+- refuses to list system-connected devices while Bluetooth is off or without permission
 - lists descriptors only when asked
 - refuses to set the connection priority while not connected — Android only
 - asks Android for the priority the app chose — Android only

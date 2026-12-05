@@ -27,6 +27,8 @@
 #include <NitroBleBonded/private/NativeCharacteristic-Swift.hpp>
 #include <NitroBleBonded/private/NativeService-Swift.hpp>
 #include <NitroBleBonded/private/SwiftContainer_swift__Array___NitroBleBonded__NativeService_-Swift.hpp>
+#include <NitroBleBonded/private/NativeSystemConnectedDevice-Swift.hpp>
+#include <NitroBleBonded/private/SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_-Swift.hpp>
 #include <NitroBleBonded/private/HybridDiagnosticsSpecSwift.hpp>
 #include <NitroBleBonded/private/DiagnosticEventType-Swift.hpp>
 #include <NitroBleBonded/private/DiagnosticAppState-Swift.hpp>
@@ -197,6 +199,24 @@ namespace margelo::nitro::blebonded::swift_bridge {
 
   void listen_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeService_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeService_& promise, std::function<void(const void* NON_NULL)> listener) {
     promise.addOnResolvedListener([listener = std::move(listener)](const ::NitroBleBonded::SwiftContainer_swift__Array___NitroBleBonded__NativeService_& value) {
+      NitroModules::withSwiftValue(value, [&](const void* pointer) {
+        listener(pointer);
+      });
+    });
+  }
+
+  Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_ create_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_() { return Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_::pending(); }
+
+  void reject_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& promise, std::exception_ptr error) { promise.reject(std::move(error)); }
+
+  void listenRejected_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& promise, std::function<void(const std::exception_ptr&)> listener) { promise.addOnRejectedListener(std::move(listener)); }
+
+  void resolve_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& promise, const void* NON_NULL value) {
+    promise.resolve(NitroModules::copySwiftValue<::NitroBleBonded::SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_>(value));
+  }
+
+  void listen_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& promise, std::function<void(const void* NON_NULL)> listener) {
+    promise.addOnResolvedListener([listener = std::move(listener)](const ::NitroBleBonded::SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& value) {
       NitroModules::withSwiftValue(value, [&](const void* pointer) {
         listener(pointer);
       });

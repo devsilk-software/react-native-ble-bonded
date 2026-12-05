@@ -92,6 +92,19 @@ export interface BleConfig {
   reconnectTimeout?: number
 }
 
+/** Which devices connected by the system or other apps `ble.getSystemConnectedDevices()` lists. */
+export interface SystemConnectedDevicesOptions {
+  /**
+   * Services the devices offer (short `180D` or full UUIDs), at least one. iOS lists only devices with one of them;
+   * Android lists every device, since it can't tell a device's services without connecting to it.
+   */
+  services: string[]
+  /** Ask for Bluetooth permission first when it can still be asked. Default `true`. */
+  autoRequestPermission?: boolean
+  /** Ask the user to turn Bluetooth on first (Android; iOS can't). Default `true`. */
+  autoEnableBluetooth?: boolean
+}
+
 /** A listener registration. Call `remove()` to stop receiving updates. */
 export interface Subscription {
   remove(): void
@@ -403,6 +416,28 @@ export const ble = {
       .all()
       .filter((connection) => connection.state !== 'disconnected')
       .map((connection) => new Device(connection.id))
+  },
+
+  /**
+   * The devices connected to the phone by the system or other apps, Bonded's own included: a device the user paired
+   * in Settings, for example, that no scan finds because it stopped advertising once connected. Connect to one with
+   * `device.connect()`. iOS lists only devices that offer one of `services`; Android lists every device. Unless
+   * switched off, it first asks for permission when it can still be asked, and asks to turn Bluetooth on. Rejects
+   * with a `BleError` (`unauthorized`, `bluetoothOff`, `unsupported`) when it can't ask.
+   */
+  async getSystemConnectedDevices(options: SystemConnectedDevicesOptions): Promise<Device[]> {
+    if (options.services.length === 0) throw new RangeError('services must list at least one service')
+    await prepare(options)
+    let found: { id: string; name?: string }[]
+    try {
+      found = await Connection.getSystemConnectedDevices(options.services)
+    } catch (error) {
+      throw toBleError(error, 'getSystemConnectedDevices')
+    }
+    return found.map((device) => {
+      if (device.name != null) connectionStore.rememberName(device.id, device.name)
+      return new Device(device.id)
+    })
   },
 
   /**

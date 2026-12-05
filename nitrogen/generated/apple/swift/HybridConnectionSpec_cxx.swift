@@ -210,6 +210,16 @@ public final class HybridConnectionSpec_cxx {
     }
   }
 
+  public class func getSystemConnectedDevices(services: [String], __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try HybridConnection.getSystemConnectedDevices(services: services)
+      __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public class func configureAndroid(options: NativeAndroidConnectionOptions) -> bridge.Result_void {
     do {
       try HybridConnection.configureAndroid(options: options)

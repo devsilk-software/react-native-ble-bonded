@@ -68,8 +68,8 @@ export interface ConnectOptions extends PrepareOptions {
    * Connect again by itself when the connection drops without the app asking: out of range, the device ending the
    * connection, Bluetooth going off. The state is `reconnecting` meanwhile; `disconnect()` and `forget()` stop it.
    * Default `true`, or what `ble.configure({ autoReconnect })` set. A later `connect()` on a device that's
-   * connected applies its options from then on; one on a device that's reconnecting waits for that reconnection,
-   * which keeps the options it started with.
+   * connected replaces `autoReconnect` and `reconnectTimeout`, with the defaults for any it leaves out; one on a
+   * device that's connecting or reconnecting joins that attempt, which keeps the options it started with.
    */
   autoReconnect?: boolean
   /**

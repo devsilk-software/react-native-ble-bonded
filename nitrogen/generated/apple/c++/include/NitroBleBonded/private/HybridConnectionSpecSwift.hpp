@@ -66,6 +66,7 @@ namespace margelo::nitro::blebonded {
     static Promise<double> addListener(const Callback<void(const ::NitroBleBonded::NativeConnectionChange&)>& onChange);
     static void removeListener(double id);
     static Promise<void> requestConnectionPriority(const swift::String& id, ::NitroBleBonded::ConnectionPriority priority);
+    static Promise<::NitroBleBonded::SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_> getSystemConnectedDevices(const swift::Array<swift::String>& services);
     static void configureAndroid(const ::NitroBleBonded::NativeAndroidConnectionOptions& options);
     static void start();
     static void setHasBackgroundTask(bool hasTask);

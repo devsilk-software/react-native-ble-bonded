@@ -28,6 +28,7 @@ import com.margelo.nitro.blebonded.features.connection.application.useCases.disc
 import com.margelo.nitro.blebonded.features.connection.application.useCases.forgetDevice.ForgetDevice
 import com.margelo.nitro.blebonded.features.connection.application.useCases.requestConnectionPriority.RequestConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.application.useCases.getServices.GetServices
+import com.margelo.nitro.blebonded.features.connection.application.useCases.getSystemConnectedDevices.GetSystemConnectedDevices
 import com.margelo.nitro.blebonded.features.connection.application.useCases.observeConnections.ObserveConnections
 import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferencesActiveConnectionStore.SharedPreferencesActiveConnectionStore
 import com.margelo.nitro.blebonded.features.diagnostics.adapters.fileDiagnosticsStore.FileDiagnosticsStore
@@ -129,6 +130,7 @@ class CompositionRoot private constructor(
   val configureConnections = ConfigureConnections(connections)
   val forgetDevice = ForgetDevice(connections)
   val requestConnectionPriority = RequestConnectionPriority(connections)
+  val getSystemConnectedDevices = GetSystemConnectedDevices(connections)
 
   private val characteristics = AndroidCharacteristicSource(gattClients)
   val readCharacteristic = ReadCharacteristic(characteristics, bus)

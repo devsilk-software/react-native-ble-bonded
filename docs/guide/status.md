@@ -12,6 +12,7 @@
 - Maximum write length and signal strength (`useRssi`)
 - Pairing with `createBond`, and Android's bond state under `device.android`
 - Android's connection priority (`device.android.requestConnectionPriority()`)
+- Devices connected by the system or other apps (`ble.getSystemConnectedDevices()`)
 - Connections that stay up in the background and continue after the app restarts, with values kept until the app
   listens
 - Android's foreground service and Companion Device Manager; a background task for your own code

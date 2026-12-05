@@ -18,6 +18,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.GattCharacteristic
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.features.connection.domain.SetupStep
+import com.margelo.nitro.blebonded.features.connection.domain.SystemConnectedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.disconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.isBondRemoved
 import com.margelo.nitro.blebonded.features.connection.domain.isTransientStatus
@@ -219,6 +220,18 @@ class AndroidConnectionSource(
       )
     }
   }
+
+  /** Android can't tell a device's services without connecting to it, so [services] filters nothing here. */
+  override fun systemConnected(services: List<ServiceUuid>): List<SystemConnectedDevice> =
+    try {
+      // Off, Android answers with no devices; that isn't the same as none connected.
+      if (radio.radioState() != BluetoothAdapter.STATE_ON) {
+        throw BleError(BleError.Code.BLUETOOTH_OFF, "Bluetooth is off", operation = "getSystemConnectedDevices")
+      }
+      radio.connectedDevices().map { SystemConnectedDevice(DeviceId(it.address), it.name) }
+    } catch (failure: SecurityException) {
+      throw BleError(BleError.Code.UNAUTHORIZED, "Bluetooth permission is not granted", operation = "getSystemConnectedDevices")
+    }
 
   override fun name(id: DeviceId): String? =
     runCatching { connections[id.rawValue]?.device?.name ?: radio.remoteDevice(id.rawValue)?.name }.getOrNull() // needs BLUETOOTH_CONNECT

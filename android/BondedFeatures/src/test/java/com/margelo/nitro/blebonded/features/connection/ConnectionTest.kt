@@ -3,6 +3,7 @@ package com.margelo.nitro.blebonded.features.connection
 import com.margelo.nitro.blebonded.features.connection.adapters.androidConnectionSource.AndroidConnectionSource
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
 import com.margelo.nitro.blebonded.features.connection.application.useCases.getServices.GetServices
+import com.margelo.nitro.blebonded.features.connection.application.useCases.getSystemConnectedDevices.GetSystemConnectedDevices
 import com.margelo.nitro.blebonded.features.connection.application.useCases.requestConnectionPriority.RequestConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
@@ -19,6 +20,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.RetryPolicy
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.features.connection.domain.SetupStep
+import com.margelo.nitro.blebonded.features.connection.domain.SystemConnectedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.disconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.setupSteps
 import com.margelo.nitro.blebonded.mocks.ConnectionRecorder
@@ -34,6 +36,7 @@ import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.shared.domain.DescriptorUuid
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
 import com.margelo.nitro.blebonded.shared.domain.DomainEvent
+import com.margelo.nitro.blebonded.shared.domain.ServiceUuid
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -278,6 +281,25 @@ class ConnectionTest : BehaviorSpec({
       shouldThrow<BleError> { RequestConnectionPriority(coordinator(source))(device, ConnectionPriority.HIGH) }.code shouldBe
         BleError.Code.NOT_CONNECTED
       source.requestedPriorities shouldBe emptyList()
+    }
+  }
+
+  given("devices connected to the phone by other apps") {
+    then("lists the devices connected to the phone by any app") {
+      val source = FakeConnectionSource()
+      source.systemDevices.add(SystemConnectedDevice(DeviceId("B"), "Watch"))
+      val services = listOf(ServiceUuid.parse("180D")!!)
+      GetSystemConnectedDevices(coordinator(source))(services) shouldBe listOf(SystemConnectedDevice(DeviceId("B"), "Watch"))
+      source.systemServices shouldBe listOf(services)
+    }
+
+    then("refuses to list system-connected devices while Bluetooth is off or without permission") {
+      val source = FakeConnectionSource(currentReadiness = ConnectionReadiness.BLUETOOTH_OFF)
+      val list = GetSystemConnectedDevices(coordinator(source))
+      shouldThrow<BleError> { list(emptyList()) }.code shouldBe BleError.Code.BLUETOOTH_OFF
+      source.currentReadiness = ConnectionReadiness.UNAUTHORIZED
+      shouldThrow<BleError> { list(emptyList()) }.code shouldBe BleError.Code.UNAUTHORIZED
+      source.systemServices shouldBe emptyList()
     }
   }
 

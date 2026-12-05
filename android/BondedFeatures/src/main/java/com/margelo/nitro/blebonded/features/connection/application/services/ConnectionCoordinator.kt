@@ -18,10 +18,12 @@ import com.margelo.nitro.blebonded.features.connection.domain.DisconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.RetryPolicy
+import com.margelo.nitro.blebonded.features.connection.domain.SystemConnectedDevice
 import com.margelo.nitro.blebonded.shared.application.EventBus
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
 import com.margelo.nitro.blebonded.shared.domain.DomainEvent
+import com.margelo.nitro.blebonded.shared.domain.ServiceUuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -351,6 +353,12 @@ class ConnectionCoordinator(
   suspend fun services(id: DeviceId, descriptors: Boolean): List<GattService> {
     val services = services(id)
     return if (descriptors) source.withDescriptors(services, id) else services
+  }
+
+  /** The devices connected to the phone by any app or by the system. Throws a [BleError] when Bluetooth is off or not permitted. */
+  fun systemConnected(services: List<ServiceUuid>): List<SystemConnectedDevice> {
+    source.readiness().error?.let { throw it }
+    return source.systemConnected(services)
   }
 
   /** Every known device's current connection, remembered devices included, then every change. */

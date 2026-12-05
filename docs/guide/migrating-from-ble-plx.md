@@ -9,7 +9,6 @@ Bonded has no equivalent for:
 - **Expo:** Expo can't build Nitro v1 modules yet, so an Expo app can't use Bonded.
 - **Cancelling one operation** (`transactionId`, `cancelTransaction()`): each operation has a `timeout` instead, and
   `remove()` ends a subscription.
-- **Devices connected by the system or other apps** (`connectedDevices()`): Bonded lists its own connections.
 
 ## What you can delete
 
@@ -49,7 +48,7 @@ Bonded has no equivalent for:
 | `manager.isDeviceConnected(id)` | `ble.device(id).connectionState === 'connected'`, once the connections have loaded: `await ble.getConnectedDevices()` first at startup |
 | `manager.onDeviceDisconnected(id, listener)` | `device.onConnectionStateChange(listener)`; in components `useDevice(id)`; why in `lastDisconnect` |
 | `manager.devices(ids)` | `ids.map((id) => ble.device(id))` |
-| `manager.connectedDevices(uuids)` | `ble.getConnectedDevices()`: this app's connections, connecting and reconnecting ones included; no service filter |
+| `manager.connectedDevices(uuids)` | `await ble.getSystemConnectedDevices({ services: uuids })`: devices connected by the system or any app (Android ignores the services); `ble.getConnectedDevices()` for this app's own connections |
 | no equivalent | `ble.getRememberedDevices()`: the devices Bonded connected to and remembers |
 | `device.readCharacteristicForService(s, c)` | `await device.read(s, c)`: an `ArrayBuffer` |
 | `device.writeCharacteristicWithResponseForService(s, c, base64)` | `await device.write(s, c, bytes)` |

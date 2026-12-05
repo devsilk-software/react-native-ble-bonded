@@ -2,6 +2,7 @@ package com.margelo.nitro.blebonded
 
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
+import com.margelo.nitro.blebonded.shared.domain.ServiceUuid
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
@@ -72,6 +73,21 @@ class HybridConnection : HybridConnectionSpec() {
       return Promise.async {
         try {
           root().requestConnectionPriority(DeviceId(id), chosen)
+        } catch (error: BleError) {
+          throw Exception(error.jsMessage)
+        }
+      }
+    }
+
+    override fun getSystemConnectedDevices(services: Array<String>): Promise<Array<NativeSystemConnectedDevice>> {
+      val uuids =
+        services.map {
+          ServiceUuid.parse(it)
+            ?: throw Exception(BleError(BleError.Code.UNKNOWN, "Not a service UUID: $it", operation = "getSystemConnectedDevices").jsMessage)
+        }
+      return Promise.async {
+        try {
+          root().getSystemConnectedDevices(uuids).map { NativeSystemConnectedDevice(it.id.rawValue, it.name) }.toTypedArray()
         } catch (error: BleError) {
           throw Exception(error.jsMessage)
         }

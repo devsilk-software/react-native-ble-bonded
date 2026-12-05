@@ -96,6 +96,20 @@ actor FakeConnectionSource: ConnectionSource {
 
   func name(of id: DeviceId) async -> String? { "Thermo-1" }
 
+  /// The devices connected to the phone by other apps or the system.
+  var systemDevices: [SystemConnectedDevice] = []
+  /// The services each listing of system-connected devices asked for.
+  private(set) var systemServices: [[ServiceUuid]] = []
+
+  func setSystemDevices(_ devices: [SystemConnectedDevice]) {
+    systemDevices = devices
+  }
+
+  func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice] {
+    systemServices.append(services)
+    return systemDevices
+  }
+
   /// Every characteristic gets the descriptors 2902 and 2901.
   func withDescriptors(_ services: [GattService], of id: DeviceId) async throws -> [GattService] {
     services.map { service in

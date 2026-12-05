@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
 import { Button, Divider, List, Text } from 'react-native-paper'
 import { Toggle } from '../components/Toggle'
-import { ble, type ScannedDevice } from 'react-native-ble-bonded'
+import { ble, type Device, type ScannedDevice } from 'react-native-ble-bonded'
 import { useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
 import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
@@ -15,6 +15,7 @@ export function ScanScreen({ onSelect }: { onSelect: (id: string) => void }) {
   return (
     <View style={styles.screen}>
       <Remembered onSelect={onSelect} />
+      <ConnectedElsewhere onSelect={onSelect} />
       <Section title='Scan'>
         <View style={styles.setting}>
           <Text variant='bodyMedium'>Mac test peripheral only</Text>
@@ -79,6 +80,57 @@ function Remembered({ onSelect }: { onSelect: (id: string) => void }) {
                 </Button>
               ) : null
             }
+          />
+        </View>
+      ))}
+      {outcome != null && <OutcomeCard outcome={outcome} />}
+    </Section>
+  )
+}
+
+// iOS lists only devices with one of these services: the test peripheral's, and a few common ones.
+const systemServices = [testService, '180A', '180D', '180F']
+
+function ConnectedElsewhere({ onSelect }: { onSelect: (id: string) => void }) {
+  const [devices, setDevices] = useState<Device[]>()
+  const [isListing, setIsListing] = useState(false)
+  const [outcome, setOutcome] = useState<Outcome>()
+
+  const list = async () => {
+    setIsListing(true)
+    setOutcome(undefined)
+    setDevices(undefined)
+    try {
+      setDevices(await ble.getSystemConnectedDevices({ services: systemServices }))
+    } catch (error) {
+      setOutcome(outcomeOf(error))
+    } finally {
+      setIsListing(false)
+    }
+  }
+
+  return (
+    <Section
+      title='Connected elsewhere'
+      right={
+        <Button compact onPress={list} loading={isListing} testID='list-system-connected'>
+          List
+        </Button>
+      }
+    >
+      {devices?.length === 0 && (
+        <Text variant='bodyMedium' testID='system-connected-none'>
+          None: no device is connected by the system or another app.
+        </Text>
+      )}
+      {devices?.map((device, index) => (
+        <View key={device.id}>
+          {index > 0 && <Divider />}
+          <List.Item
+            title={device.name ?? '(no name)'}
+            description={device.id}
+            onPress={() => onSelect(device.id)}
+            testID={`system-connected-${device.id}`}
           />
         </View>
       ))}

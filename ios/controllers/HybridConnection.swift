@@ -76,6 +76,23 @@ final class HybridConnection: HybridConnectionSpec {
     ).jsMessage)
   }
 
+  static func getSystemConnectedDevices(services: [String]) throws -> any Promise<[NativeSystemConnectedDevice]> {
+    let uuids = try services.map { text in
+      guard let uuid = ServiceUuid(text) else {
+        throw RuntimeError(BleError(code: .unknown, message: "Not a service UUID: \(text)", operation: "getSystemConnectedDevices").jsMessage)
+      }
+      return uuid
+    }
+    return Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_.async {
+      do {
+        return try await CompositionRoot.shared.getSystemConnectedDevices(services: uuids)
+          .map { NativeSystemConnectedDevice(id: $0.id.rawValue, name: $0.name) }
+      } catch let error as BleError {
+        throw RuntimeError(error.jsMessage)
+      }
+    }
+  }
+
   /// Android's workarounds don't apply to Core Bluetooth.
   static func configureAndroid(options: NativeAndroidConnectionOptions) throws {}
 

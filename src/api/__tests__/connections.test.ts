@@ -32,6 +32,7 @@ jest.mock('../../specs/Connection.nitro', () => ({
     removeListener: jest.fn(),
     configureAndroid: jest.fn(),
     requestConnectionPriority: jest.fn(),
+    getSystemConnectedDevices: jest.fn(),
   },
 }))
 
@@ -230,6 +231,30 @@ describe('Connections', () => {
       ['A', 'high'],
       ['A', 'lowPower'],
     ])
+  })
+
+  it('lists the devices connected by the system or other apps, with their names, asking for permission first', async () => {
+    jest.mocked(Permissions.getStatus).mockResolvedValue('denied')
+    native.getSystemConnectedDevices.mockResolvedValue([{ id: 'W', name: 'Watch' }, { id: 'X' }])
+
+    const devices = await ble.getSystemConnectedDevices({ services: ['180D'] })
+
+    expect(Permissions.request).toHaveBeenCalled()
+    expect(native.getSystemConnectedDevices).toHaveBeenCalledWith(['180D'])
+    expect(devices.map((device) => [device.id, device.name])).toEqual([
+      ['W', 'Watch'],
+      ['X', undefined],
+    ])
+  })
+
+  it('refuses to list system-connected devices without a service, and rejects with a BleError when it fails', async () => {
+    native.getSystemConnectedDevices.mockRejectedValue(new Error('[bluetoothOff] Bluetooth is off'))
+
+    await expect(ble.getSystemConnectedDevices({ services: [] })).rejects.toThrow(RangeError)
+    await expect(ble.getSystemConnectedDevices({ services: ['180D'] })).rejects.toMatchObject({
+      code: 'bluetoothOff',
+      operation: 'getSystemConnectedDevices',
+    })
   })
 
   it('passes the Android workarounds for every connection to native code', async () => {

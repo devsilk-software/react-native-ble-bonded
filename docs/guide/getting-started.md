@@ -1,32 +1,62 @@
 # Getting started
 
 This guide builds a small app that finds a heart-rate monitor, connects to it, shows the heart rate live, and comes
-back to it on the next launch. Any Bluetooth LE heart-rate strap or watch in pairing mode works, or an Android phone
-running nRF Connect's heart-rate server.
+back to it on the next launch. Any Bluetooth LE heart-rate strap or watch works while it's advertising the heart-rate
+service: a strap while it's worn, a watch while it broadcasts heart rate. nRF Connect's GATT server on an Android phone
+works too, with the Heart Rate service in its advertisement.
 
 Install Bonded first: [Install](./install.md).
 
-## 1. Find the device
-
-`useScan()` scans while the component is mounted. It asks for Bluetooth permission and, on Android, asks the user to
-turn Bluetooth on, then lists each device once. Filtering by the heart-rate service (`180D`) keeps the list to
-heart-rate monitors:
+All the code goes in one file, `App.tsx`, with these imports at the top:
 
 ```tsx
-import { FlatList, Pressable, Text } from 'react-native'
-import { useScan } from 'react-native-ble-bonded/hooks'
+import { useEffect, useState } from 'react'
+import { Alert, Button, FlatList, Pressable, Text, View } from 'react-native'
+import { ble, BleError } from 'react-native-ble-bonded'
+import { useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
 
 const HEART_RATE = '180D'
 const MEASUREMENT = '2A37'
+```
 
+## 1. Find the device and connect
+
+`useScan()` scans while the component is mounted. It asks for Bluetooth permission and, on Android, asks the user to
+turn Bluetooth on, then lists each device once. Filtering by the heart-rate service (`180D`) keeps the list to
+heart-rate monitors. `connect()` resolves once the device is connected and its services are discovered, and remembers
+the device, so the app finds it again after a restart:
+
+```tsx
 function Nearby() {
   const { devices, isScanning, error, restart } = useScan({ services: [HEART_RATE], sort: 'signal' })
-  if (error != null) return <Text onPress={restart}>{error.message} Tap to try again.</Text>
+  const [isConnecting, setIsConnecting] = useState(false)
+
+  const connect = async (id: string) => {
+    if (isConnecting) return
+    setIsConnecting(true)
+    try {
+      await ble.device(id).connect()
+    } catch (failure) {
+      Alert.alert("Couldn't connect", failure instanceof BleError ? failure.message : String(failure))
+    } finally {
+      setIsConnecting(false)
+    }
+  }
+
+  if (error != null) {
+    return (
+      <View>
+        <Text>{error.message}</Text>
+        {error.code === 'unauthorized' && <Button title='Open settings' onPress={() => ble.openSettings()} />}
+      </View>
+    )
+  }
   return (
     <FlatList
       data={devices}
       keyExtractor={(device) => device.id}
-      ListEmptyComponent={<Text>{isScanning ? 'Looking for heart-rate monitors…' : 'None found.'}</Text>}
+      ListHeaderComponent={isConnecting ? <Text>Connecting…</Text> : undefined}
+      ListFooterComponent={isScanning ? <Text>Looking for heart-rate monitors…</Text> : <Button title='Scan again' onPress={restart} />}
       renderItem={({ item }) => (
         <Pressable onPress={() => connect(item.id)}>
           <Text>
@@ -39,50 +69,38 @@ function Nearby() {
 }
 ```
 
-`useScan()` never throws: Bluetooth off, a blocked permission or a failure is in `error`, with a message that says
-what to do. The scan stops after 30 seconds; `restart()` scans again.
-
-## 2. Connect
-
-`connect()` resolves once the device is connected and its services are discovered. Bonded remembers the device, so
-the app finds it again after a restart:
-
-```ts
-import { ble, BleError } from 'react-native-ble-bonded'
-
-async function connect(id: string) {
-  try {
-    await ble.device(id).connect()
-  } catch (error) {
-    if (error instanceof BleError) console.warn(error.code, error.message)
-  }
-}
-```
+`useScan()` never throws: when Bluetooth is off, the permission is blocked or the phone has no Bluetooth LE, `error`
+says so, and the scan starts by itself once that's fixed. A blocked permission can only be granted in the app's
+settings, hence the button. The scan stops after 30 seconds; `restart()` scans again.
 
 Every Bluetooth failure is a `BleError`. Its `code`, such as `timeout` or `bluetoothOff`, means the same on iOS and
-Android.
+Android, and its `message` is written for people.
 
-## 3. Show the heart rate
+## 2. Show the heart rate
 
 `useDevice(id)` re-renders when the connection changes. `useNotifications()` subscribes to the measurement
 characteristic once the device is connected, and keeps the subscription while the component is mounted, across
 disconnects:
 
 ```tsx
-import { Pressable, Text, View } from 'react-native'
-import { useDevice, useNotifications } from 'react-native-ble-bonded/hooks'
-
 function Monitor({ id }: { id: string }) {
   const device = useDevice(id)
   const { value, error } = useNotifications(device, HEART_RATE, MEASUREMENT)
+
+  const forget = async () => {
+    try {
+      await device.forget()
+    } catch (failure) {
+      Alert.alert("Couldn't forget the monitor", failure instanceof BleError ? failure.message : String(failure))
+    }
+  }
+
   return (
     <View>
       <Text>{device.connectionState}</Text>
       <Text>{value == null ? '–' : `${heartRate(value)} bpm`}</Text>
       {error != null && <Text>{error.message}</Text>}
-      <Pressable onPress={() => device.forget()}>
-        <Text>Forget this monitor</Text>
-      </Pressable>
+      <Button title='Forget this monitor' onPress={forget} />
     </View>
   )
 }
@@ -96,26 +114,31 @@ function heartRate(value: ArrayBuffer): number {
 ```
 
 When the strap goes out of range, `connectionState` turns `reconnecting`, and Bonded connects again by itself when
-it's back; the heart rate continues without any code of yours.
+it's back; the heart rate continues without any code of yours. `forget()` disconnects, ends the device's
+subscriptions and forgets it, so the app is back at the list.
 
-## 4. Come back on the next launch
+## 3. Come back on the next launch
 
-`useDevice()` without an ID gives the remembered device, so the app shows the monitor straight away once one is
-remembered:
+The app shows the monitor when one is remembered, and the list otherwise. The remembered devices load as the app
+starts, so it waits for them before choosing a screen:
 
 ```tsx
-import { useDevice } from 'react-native-ble-bonded/hooks'
+export default function App() {
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [monitor] = useRememberedDevices() // most recently connected first
 
-export function HeartRateApp() {
-  const device = useDevice() // the remembered device, or undefined
-  return device == null ? <Nearby /> : <Monitor id={device.id} />
+  useEffect(() => {
+    ble.getRememberedDevices().finally(() => setHasLoaded(true))
+  }, [])
+
+  if (!hasLoaded) return null
+  return monitor == null ? <Nearby /> : <Monitor id={monitor.id} />
 }
 ```
 
 A connection the app didn't end continues after a restart: Bonded connects to the device again as the app starts,
-before your code asks. When the app ended it, `ble.connect()` connects to the remembered device again.
-
-`forget()` disconnects, ends the device's subscriptions and forgets it, so the app is back at the list.
+before your code asks. When the app ended it with `disconnect()`, `ble.connect()` connects to the remembered device
+again.
 
 ## Next
 

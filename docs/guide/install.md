@@ -6,7 +6,7 @@
 |---|---|
 | React Native | 0.88, New Architecture (the old architecture isn't supported) |
 | Nitro Modules | `react-native-nitro-modules` and `nitro-core` `1.0.0-alpha.nightly.138.g43e09c161101`, exactly |
-| iOS | 16.0, built with Xcode 26 (Swift 6.2) or newer, through Swift Package Manager (not CocoaPods) |
+| iOS | 16.0, built with Xcode 27 (Swift 6.4) or newer, through Swift Package Manager (not CocoaPods) |
 | Android | 7.0 (API 24); compileSdk 36; JDK 17 |
 | Node | 22.13, React Native 0.88's own minimum |
 | Expo | not supported yet: Expo can't build Nitro v1 modules |

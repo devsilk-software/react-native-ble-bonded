@@ -264,40 +264,62 @@ describe('Connections', () => {
   })
 })
 
+// The store registers its native listener once per app launch; each test starts with a fresh one, as a launch does.
+async function freshConnectionStore() {
+  let store: (typeof import('../connections'))['connectionStore'] | undefined
+  await jest.isolateModulesAsync(async () => {
+    store = (await import('../connections')).connectionStore
+  })
+  return store!
+}
+
 describe('Connection listener registration', () => {
   it('tries again after a failed registration instead of failing for good', async () => {
-    const { connectionStore } = await import('../connections')
-    // Simulate a store whose first registration fails, by replacing its state.
-    const store = connectionStore as unknown as { registration: Promise<void> | undefined }
-    const saved = store.registration
-    store.registration = undefined
+    const connectionStore = await freshConnectionStore()
     native.addListener.mockRejectedValueOnce(new Error('not ready'))
 
     await expect(connectionStore.start()).rejects.toThrow('not ready')
     await expect(connectionStore.start()).resolves.toBeUndefined()
-
-    store.registration = saved
   })
 
   it('reports the known devices as loaded once native code has reported them all', async () => {
-    let connectionStore: (typeof import('../connections'))['connectionStore'] | undefined
-    await jest.isolateModulesAsync(async () => {
-      connectionStore = (await import('../connections')).connectionStore
-    })
+    const connectionStore = await freshConnectionStore()
     let resolveSnapshot: (changes: NativeConnectionChange[]) => void = () => {}
     native.getConnections.mockReturnValueOnce(new Promise((resolve) => (resolveSnapshot = resolve)))
     const onLoaded = jest.fn()
 
-    connectionStore!.onLoaded(onLoaded)
+    connectionStore.onLoaded(onLoaded)
     await new Promise<void>((resolve) => setImmediate(resolve))
 
-    expect(connectionStore!.isLoaded()).toBe(false)
+    expect(connectionStore.isLoaded()).toBe(false)
     expect(onLoaded).not.toHaveBeenCalled()
 
     resolveSnapshot([])
-    await connectionStore!.start()
+    await connectionStore.start()
 
-    expect(connectionStore!.isLoaded()).toBe(true)
+    expect(connectionStore.isLoaded()).toBe(true)
+    expect(onLoaded).toHaveBeenCalledTimes(1)
+  })
+
+  it("reports the known devices as loaded when they can't load, and loads them on a later try", async () => {
+    const connectionStore = await freshConnectionStore()
+    native.addListener.mockClear()
+    native.getConnections.mockRejectedValueOnce(new Error('not ready'))
+    native.getConnections.mockResolvedValueOnce([
+      { id: 'monitor', state: 'disconnected', isRemembered: true, lastConnectedAt: 1 } as NativeConnectionChange,
+    ])
+    const onLoaded = jest.fn()
+    connectionStore.onLoaded(onLoaded)
+
+    await expect(connectionStore.start()).rejects.toThrow('not ready')
+
+    expect(connectionStore.isLoaded()).toBe(true)
+    expect(onLoaded).toHaveBeenCalledTimes(1)
+
+    await connectionStore.start()
+
+    expect(connectionStore.all().map((connection) => connection.id)).toEqual(['monitor'])
+    expect(native.addListener).toHaveBeenCalledTimes(1)
     expect(onLoaded).toHaveBeenCalledTimes(1)
   })
 })

@@ -180,30 +180,41 @@ class ConnectionStore {
   /** Counts each device's `disconnect()` and `forget()` calls, so work in JavaScript can see it was cancelled. */
   private readonly cancellations = new Map<string, number>()
   private registration: Promise<void> | undefined
+  private isListening = false
   private hasLoaded = false
   private readonly loadListeners = new Set<() => void>()
   private list: DeviceConnection[] = []
 
   /**
-   * Starts the native listener once; resolves when it's registered and has reported the current state. A failed
-   * registration isn't kept, so the next call tries again.
+   * Starts the native listener once; resolves when it's registered and has reported the current state. A failure
+   * isn't kept, so the next call tries again.
    */
   start(): Promise<void> {
-    this.registration ??= Connection.addListener((change) => this.apply(change)).then(
-      // The listener's first reports can arrive after its registration resolves; the snapshot can't. A device the
-      // listener already reported is newer than the snapshot, so only the others are taken from it.
-      async () => {
-        const current = await Connection.getConnections()
-        current.filter((change) => !this.devices.has(change.id)).forEach((change) => this.apply(change))
-        this.hasLoaded = true
-        this.loadListeners.forEach((listener) => listener())
-      },
-      (error: unknown) => {
-        this.registration = undefined
-        throw error
-      }
-    )
+    this.registration ??= this.load().catch((error: unknown) => {
+      this.registration = undefined
+      this.markLoaded()
+      throw error
+    })
     return this.registration
+  }
+
+  private async load(): Promise<void> {
+    if (!this.isListening) {
+      await Connection.addListener((change) => this.apply(change))
+      this.isListening = true
+    }
+    // The listener's first reports can arrive after its registration resolves; the snapshot can't. A device the
+    // listener already reported is newer than the snapshot, so only the others are taken from it.
+    const current = await Connection.getConnections()
+    current.filter((change) => !this.devices.has(change.id)).forEach((change) => this.apply(change))
+    this.markLoaded()
+  }
+
+  /** A failed load counts too, so a screen waiting for the devices goes on with none instead of waiting for good. */
+  private markLoaded(): void {
+    if (this.hasLoaded) return
+    this.hasLoaded = true
+    this.loadListeners.forEach((listener) => listener())
   }
 
   /** Starts the listener for a synchronous read; a failure shows up on the next awaited call instead. */
@@ -222,13 +233,13 @@ class ConnectionStore {
     return this.list
   }
 
-  /** Whether native code has reported every known device, remembered ones included, since the app started. */
+  /** Whether loading the known devices, remembered ones included, has finished since the app started. */
   isLoaded(): boolean {
     this.startQuietly()
     return this.hasLoaded
   }
 
-  /** Calls `listener` once the known devices have loaded. */
+  /** Calls `listener` when loading finishes; one added after that isn't called. */
   onLoaded(listener: () => void): { remove(): void } {
     this.startQuietly()
     this.loadListeners.add(listener)

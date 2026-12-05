@@ -123,7 +123,10 @@ declare const __DEV__: boolean | undefined
 export interface RememberedDevicesResult {
   /** Most recently connected first. */
   devices: Device[]
-  /** `false` until the remembered devices have loaded after the app started, so a screen can tell "none yet" from "none". */
+  /**
+   * `false` until the remembered devices have loaded after the app started, so a screen can tell "none yet" from
+   * "none". When they can't load, it turns `true` with no devices, and Bonded tries again later.
+   */
   isLoaded: boolean
 }
 

@@ -618,8 +618,8 @@ function copyToBuffer(view: Uint8Array): ArrayBuffer {
 
 /**
  * A device's Android-only calls, as `device.android`. On iOS the promises reject with `unsupported` and
- * `onBondStateChange` throws it: iOS doesn't let apps see or remove bonds; the user removes a device in Settings ›
- * Bluetooth.
+ * `onBondStateChange` throws it: iOS doesn't let apps see or remove bonds, the user removes a device in Settings ›
+ * Bluetooth, and iOS has no Companion Device Manager.
  */
 export class AndroidDevice {
   constructor(readonly id: string) {}
@@ -643,6 +643,38 @@ export class AndroidDevice {
       await Bonding.removeBond(this.id)
     } catch (error) {
       throw toBleError(error, 'removeBond', this.id)
+    }
+  }
+
+  /**
+   * Shows Android's Companion Device Manager dialog for the device and resolves once the user allowed it; at once when
+   * it's already associated. The device must be nearby and advertising. Associated, it wakes the app when it comes
+   * near, even after the user swiped the app away (Android 12 and later), and Bonded continues the connection.
+   * Rejects with `cancelled` when the user declines. `forget()` ends the association too.
+   */
+  async associate(): Promise<void> {
+    try {
+      await Bonding.associate(this.id)
+    } catch (error) {
+      throw toBleError(error, 'associate', this.id)
+    }
+  }
+
+  /** Whether the app has an association with the device, from `associate()` until `disassociate()` or `forget()`. */
+  async isAssociated(): Promise<boolean> {
+    try {
+      return await Bonding.isAssociated(this.id)
+    } catch (error) {
+      throw toBleError(error, 'isAssociated', this.id)
+    }
+  }
+
+  /** Ends the device's association with the app; resolves at once when there's none. */
+  async disassociate(): Promise<void> {
+    try {
+      await Bonding.disassociate(this.id)
+    } catch (error) {
+      throw toBleError(error, 'disassociate', this.id)
     }
   }
 

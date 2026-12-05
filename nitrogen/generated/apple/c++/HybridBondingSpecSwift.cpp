@@ -71,6 +71,36 @@ namespace margelo::nitro::blebonded {
     }
   }
 
+  Promise<void> HybridBondingSpecSwift::associate(const swift::String& id) {
+    auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridBondingSpec_cxx::associate(id, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  Promise<bool> HybridBondingSpecSwift::isAssociated(const swift::String& id) {
+    auto __result = withCxxResult<Promise<bool>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridBondingSpec_cxx::isAssociated(id, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  Promise<void> HybridBondingSpecSwift::disassociate(const swift::String& id) {
+    auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridBondingSpec_cxx::disassociate(id, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   const std::shared_ptr<const HybridClass>& HybridBondingSpecSwift::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerStaticHybridMethod("createBond", &HybridBondingSpecSwift::createBond);
@@ -78,6 +108,9 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("removeBond", &HybridBondingSpecSwift::removeBond);
       clazz.registerStaticHybridMethod("addBondStateListener", &HybridBondingSpecSwift::addBondStateListener);
       clazz.registerStaticHybridMethod("removeBondStateListener", &HybridBondingSpecSwift::removeBondStateListener);
+      clazz.registerStaticHybridMethod("associate", &HybridBondingSpecSwift::associate);
+      clazz.registerStaticHybridMethod("isAssociated", &HybridBondingSpecSwift::isAssociated);
+      clazz.registerStaticHybridMethod("disassociate", &HybridBondingSpecSwift::disassociate);
     });
     return hybridClass;
   }

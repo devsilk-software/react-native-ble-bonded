@@ -232,6 +232,13 @@ pause before discovery on a bonded device, high connection priority during setup
 asking for a larger MTU. Set them for every connection with `ble.configure({ android })` or for one with
 `connect({ android })` (`AndroidConnectionOptions`, decision A9).
 
+### Association (Android)
+
+The link Android's Companion Device Manager keeps between the app and a device, made with
+`device.android.associate()` after the user allows it in Android's dialog. An associated device wakes the app when
+it comes near, even after the app was swiped away, and Bonded continues its connection. `disassociate()` and
+`forget()` end it (decision 6).
+
 ### `attError`
 
 The name of the [ATT error](#att-error) a device refused an operation with, on a `BleError`.

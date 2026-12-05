@@ -94,6 +94,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - continues the connections the app didn't end when it starts again
 - doesn't continue a connection the app ended before it was restored
 - applies the options of a connect call to a connection that's already up
+- continues a connection after a restart with the priority the app chose — Android only
 - continues a connection after a restart with its own Android workarounds — Android only
 - turns background connections on only when the app declares them — iOS only
 - publishes connection attempts, retries, connections and disconnections

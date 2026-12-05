@@ -67,7 +67,6 @@ final class HybridConnection: HybridConnectionSpec {
     listeners.remove(id)
   }
 
-  /// Android's workarounds don't apply to Core Bluetooth.
   static func requestConnectionPriority(id: String, priority: ConnectionPriority) throws -> any Promise<Void> {
     throw RuntimeError(BleError(
       code: .unsupported,
@@ -77,6 +76,7 @@ final class HybridConnection: HybridConnectionSpec {
     ).jsMessage)
   }
 
+  /// Android's workarounds don't apply to Core Bluetooth.
   static func configureAndroid(options: NativeAndroidConnectionOptions) throws {}
 
   static func start() throws {

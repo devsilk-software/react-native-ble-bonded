@@ -9,4 +9,6 @@ data class ActiveConnection(
   val reconnectTimeoutMs: Long?,
   /** The connection's own workarounds, so it reconnects after a restart as it did after a drop. */
   val android: AndroidConnectionOverrides = AndroidConnectionOverrides(),
+  /** The priority the app chose, applied again when the connection continues. */
+  val priority: ConnectionPriority? = null,
 )

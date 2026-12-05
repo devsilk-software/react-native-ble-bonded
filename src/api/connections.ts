@@ -627,8 +627,9 @@ export class AndroidDevice {
 
   /**
    * Asks Android how often the phone and the device exchange packets: `high` is faster and uses more power, `lowPower`
-   * the opposite, `balanced` is Android's default. Kept through reconnections; a new connection after `disconnect()`
-   * starts at `balanced`. Rejects with `notConnected` while the device isn't connected.
+   * the opposite, `balanced` is Android's default. Kept through reconnections, also after the app restarts; a new
+   * `connect()` starts at `balanced`. Rejects with `notConnected` while the device isn't connected, and with
+   * `unsupported` on iOS.
    */
   async requestConnectionPriority(priority: ConnectionPriority): Promise<void> {
     try {

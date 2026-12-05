@@ -124,8 +124,8 @@ export declare class Connection extends HybridObject {
   static removeListener(id: number): void
 
   /**
-   * Asks Android for a connection priority on a connected device, kept through reconnections until the app
-   * disconnects. Rejects with `notConnected` while it isn't connected; iOS rejects with `unsupported`.
+   * Asks Android for a connection priority on a connected device, kept through reconnections and restarts; a new
+   * `connect()` starts at balanced. Rejects with `notConnected` while it isn't connected; iOS rejects with `unsupported`.
    */
   static requestConnectionPriority(id: string, priority: ConnectionPriority): Promise<void>
 

@@ -300,6 +300,24 @@ class ReconnectionTest : BehaviorSpec({
       active.saved shouldBe emptyList()
     }
 
+    then("continues a connection after a restart with the priority the app chose") {
+      val active = FakeActiveConnectionStore()
+      val first = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val before = coordinator(first, active = active)
+      before.connect(device)
+      before.requestPriority(device, ConnectionPriority.HIGH)
+      active.saved shouldBe listOf(ActiveConnection(device, null, priority = ConnectionPriority.HIGH))
+
+      val source = FakeConnectionSource()
+      val coordinator = coordinator(source, active = FakeActiveConnectionStore(active.saved))
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.restore()
+      eventually { recorder.states.lastOrNull() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      source.priorities shouldBe listOf(ConnectionPriority.HIGH)
+    }
+
     then("continues a connection after a restart with its own Android workarounds") {
       val overrides = AndroidConnectionOverrides(refreshServiceCache = ServiceCacheRefresh.ALWAYS, mtu = 247)
       val source = FakeConnectionSource()

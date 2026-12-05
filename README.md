@@ -26,6 +26,7 @@ react-native-ble-plx.
 - [Using Bonded](https://devsilk-software.github.io/react-native-ble-bonded/guide/usage): a quick tour of the API, errors and diagnostics
 - [In the background](https://devsilk-software.github.io/react-native-ble-bonded/guide/background): what survives the app being killed, and the setup it needs
 - [What's in it](https://devsilk-software.github.io/react-native-ble-bonded/guide/status)
+- [Migrating from react-native-ble-plx](https://devsilk-software.github.io/react-native-ble-bonded/guide/migrating-from-ble-plx): the API side by side
 - [Glossary](https://devsilk-software.github.io/react-native-ble-bonded/glossary), for the Bluetooth terms
 
 ## Requirements

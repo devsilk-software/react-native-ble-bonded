@@ -21,6 +21,7 @@ export default defineConfig({
           { text: 'Using Bonded', link: '/guide/usage' },
           { text: 'In the background', link: '/guide/background' },
           { text: "What's in it", link: '/guide/status' },
+          { text: 'Migrating from ble-plx', link: '/guide/migrating-from-ble-plx' },
         ],
       },
       { text: 'Reference', items: [{ text: 'Glossary', link: '/glossary' }] },

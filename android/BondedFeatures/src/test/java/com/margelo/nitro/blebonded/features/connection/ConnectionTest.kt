@@ -3,11 +3,13 @@ package com.margelo.nitro.blebonded.features.connection
 import com.margelo.nitro.blebonded.features.connection.adapters.androidConnectionSource.AndroidConnectionSource
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
 import com.margelo.nitro.blebonded.features.connection.application.useCases.getServices.GetServices
+import com.margelo.nitro.blebonded.features.connection.application.useCases.requestConnectionPriority.RequestConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.DeviceIdentity
@@ -270,6 +272,39 @@ class ConnectionTest : BehaviorSpec({
     then("refuses to read services while not connected") {
       shouldThrow<BleError> { coordinator(FakeConnectionSource()).services(device) }.code shouldBe BleError.Code.NOT_CONNECTED
     }
+
+    then("refuses to set the connection priority while not connected") {
+      val source = FakeConnectionSource()
+      shouldThrow<BleError> { RequestConnectionPriority(coordinator(source))(device, ConnectionPriority.HIGH) }.code shouldBe
+        BleError.Code.NOT_CONNECTED
+      source.requestedPriorities shouldBe emptyList()
+    }
+  }
+
+  given("a connected device's priority") {
+    then("asks Android for the priority the app chose") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(listOf(heartRateService))))
+      val coordinator = coordinator(source)
+      coordinator.connect(device)
+      RequestConnectionPriority(coordinator)(device, ConnectionPriority.HIGH)
+      RequestConnectionPriority(coordinator)(device, ConnectionPriority.LOW_POWER)
+      source.requestedPriorities shouldBe listOf(ConnectionPriority.HIGH, ConnectionPriority.LOW_POWER)
+    }
+
+    then("reports when Android refuses the priority") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(listOf(heartRateService))))
+      val coordinator = coordinator(source)
+      coordinator.connect(device)
+      source.isRefusingPriority = true
+      shouldThrow<BleError> { RequestConnectionPriority(coordinator)(device, ConnectionPriority.HIGH) }.code shouldBe BleError.Code.GATT_ERROR
+
+      val recorder = ConnectionRecorder(coordinator.changes())
+      source.drop(device, Disconnect(DisconnectReason.OUT_OF_RANGE))
+      eventually { recorder.states.last() == ConnectionState.RECONNECTING }
+      source.add(Result.success(listOf(heartRateService)))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      source.priorities.last() shouldBe null
+    }
   }
 
   given("a device the app connects to") {
@@ -369,15 +404,20 @@ class ConnectionTest : BehaviorSpec({
     then("plans the setup steps from the workarounds and the bond") {
       val defaults = AndroidConnectionOptions()
       setupSteps(defaults, isBonded = false, isBonding = false) shouldBe
-        listOf(SetupStep.HighPriority, SetupStep.RequestMtu(517), SetupStep.DiscoverServices, SetupStep.BalancedPriority)
+        listOf(
+          SetupStep.Priority(ConnectionPriority.HIGH),
+          SetupStep.RequestMtu(517),
+          SetupStep.DiscoverServices,
+          SetupStep.Priority(ConnectionPriority.BALANCED),
+        )
       setupSteps(defaults, isBonded = false, isBonding = true) shouldBe
         listOf(
-          SetupStep.HighPriority,
+          SetupStep.Priority(ConnectionPriority.HIGH),
           SetupStep.RequestMtu(517),
           SetupStep.WaitForBonding,
           SetupStep.Pause(600),
           SetupStep.DiscoverServices,
-          SetupStep.BalancedPriority,
+          SetupStep.Priority(ConnectionPriority.BALANCED),
         )
       val off =
         defaults.with(
@@ -390,6 +430,14 @@ class ConnectionTest : BehaviorSpec({
           ),
         )
       setupSteps(off, isBonded = true, isBonding = true) shouldBe listOf(SetupStep.RefreshServiceCache, SetupStep.DiscoverServices)
+    }
+
+    then("ends the setup on the priority the app chose for the connection") {
+      setupSteps(AndroidConnectionOptions(mtu = 0), isBonded = false, isBonding = false, ConnectionPriority.LOW_POWER) shouldBe
+        listOf(SetupStep.Priority(ConnectionPriority.HIGH), SetupStep.DiscoverServices, SetupStep.Priority(ConnectionPriority.LOW_POWER))
+      val noHighPriority = AndroidConnectionOptions(mtu = 0, highPriorityDuringSetup = false)
+      setupSteps(noHighPriority, isBonded = false, isBonding = false, ConnectionPriority.HIGH) shouldBe
+        listOf(SetupStep.DiscoverServices, SetupStep.Priority(ConnectionPriority.HIGH))
     }
 
     then("applies a connection's own workarounds over the ones set for every connection") {

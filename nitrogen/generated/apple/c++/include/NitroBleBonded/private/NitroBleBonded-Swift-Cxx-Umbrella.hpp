@@ -58,6 +58,7 @@
 #include <NitroBleBonded/private/ServiceCacheRefresh-Swift.hpp>
 #include <NitroBleBonded/private/NativeAndroidConnectionOptions-Swift.hpp>
 #include <NitroBleBonded/private/NativeConnectOptions-Swift.hpp>
+#include <NitroBleBonded/private/ConnectionPriority-Swift.hpp>
 #include <NitroBleBonded/private/HybridDiagnosticsSpec_cxx-Swift.hpp>
 #include <NitroBleBonded/private/DiagnosticEventType-Swift.hpp>
 #include <NitroBleBonded/private/DiagnosticAppState-Swift.hpp>

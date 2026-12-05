@@ -70,6 +70,9 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - keeps waiting for the device while Bluetooth is off
 - refuses to read services while not connected
 - lists descriptors only when asked
+- refuses to set the connection priority while not connected — Android only
+- asks Android for the priority the app chose — Android only
+- reports when Android refuses the priority — Android only
 - connects again by itself after a drop
 - doesn't connect again when the app turned reconnecting off
 - stops reconnecting when disconnect is called
@@ -78,6 +81,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - keeps reconnecting through failures
 - waits for Bluetooth to come back while reconnecting
 - shares the reconnection with a connect call
+- keeps the priority the app chose through a reconnection, and starts a new connection without it — Android only
 - connects again when the link dropped just as it connected
 - keeps the reason of a drop that arrived just as the device connected
 - gives a connect call its own timeout while reconnecting, and keeps reconnecting
@@ -90,6 +94,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - continues the connections the app didn't end when it starts again
 - doesn't continue a connection the app ended before it was restored
 - applies the options of a connect call to a connection that's already up
+- continues a connection after a restart with the priority the app chose — Android only
 - continues a connection after a restart with its own Android workarounds — Android only
 - turns background connections on only when the app declares them — iOS only
 - publishes connection attempts, retries, connections and disconnections
@@ -103,6 +108,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - reads every characteristic's properties
 - plans the setup steps from the workarounds and the bond — Android only
 - applies a connection's own workarounds over the ones set for every connection — Android only
+- ends the setup on the priority the app chose for the connection — Android only
 - retries nothing when retrying transient errors is switched off — Android only
 
 ## background

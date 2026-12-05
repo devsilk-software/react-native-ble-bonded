@@ -200,6 +200,16 @@ public final class HybridConnectionSpec_cxx {
     }
   }
 
+  public class func requestConnectionPriority(id: String, priority: ConnectionPriority, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try HybridConnection.requestConnectionPriority(id: id, priority: priority)
+      __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_void.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public class func configureAndroid(options: NativeAndroidConnectionOptions) -> bridge.Result_void {
     do {
       try HybridConnection.configureAndroid(options: options)

@@ -51,6 +51,8 @@ namespace NitroBleBonded { class ServiceCacheRefresh; }
 namespace NitroBleBonded { class NativeAndroidConnectionOptions; }
 // Forward declaration of `NativeConnectOptions` to properly resolve imports.
 namespace NitroBleBonded { class NativeConnectOptions; }
+// Forward declaration of `ConnectionPriority` to properly resolve imports.
+namespace NitroBleBonded { class ConnectionPriority; }
 // Forward declaration of `HybridDiagnosticsSpec_cxx` to properly resolve imports.
 namespace NitroBleBonded { class HybridDiagnosticsSpec_cxx; }
 // Forward declaration of `SwiftContainer_swift__Array___NitroBleBonded__DiagnosticEvent_` to properly resolve imports.

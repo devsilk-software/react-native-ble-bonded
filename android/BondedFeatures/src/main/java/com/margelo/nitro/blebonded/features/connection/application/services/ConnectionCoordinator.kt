@@ -9,6 +9,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionO
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.DeviceIdentity
@@ -102,6 +103,9 @@ class ConnectionCoordinator(
 
     /** A drop that arrived during the attempt under way, which ignores drops; kept in case the attempt still ends connected. */
     var missedDrop: Disconnect? = null
+
+    /** The priority the app chose, applied again after each reconnection; a new `connect()` starts without one. */
+    var priority: ConnectionPriority? = null
   }
 
   fun configureAndroid(overrides: AndroidConnectionOverrides) {
@@ -142,6 +146,7 @@ class ConnectionCoordinator(
           entry.state = ConnectionState.RECONNECTING
           entry.attempt = reconnection
           entry.options = options
+          entry.priority = connection.priority
           emit(connection.id, entry)
           reconnection
         }
@@ -184,8 +189,8 @@ class ConnectionCoordinator(
     }
   }
 
-  private fun activeConnection(id: DeviceId, options: ConnectOptions) =
-    if (options.autoReconnect) ActiveConnection(id, options.reconnectTimeoutMs, options.android) else null
+  private fun activeConnection(id: DeviceId, options: ConnectOptions, priority: ConnectionPriority?) =
+    if (options.autoReconnect) ActiveConnection(id, options.reconnectTimeoutMs, options.android, priority) else null
 
   /** Every known device's current connection, remembered devices included. */
   suspend fun connections(): List<ConnectionChange> {
@@ -235,7 +240,7 @@ class ConnectionCoordinator(
         if (entry.state == ConnectionState.CONNECTED) {
           // The latest options apply to the connection from now on, as to one continued after a restart.
           entry.options = options
-          markActive(id, activeConnection(id, options))
+          markActive(id, activeConnection(id, options, entry.priority))
           return@withLock null
         }
         isReconnection = entry.state == ConnectionState.RECONNECTING
@@ -323,6 +328,25 @@ class ConnectionCoordinator(
       entry.services
     }
 
+  /**
+   * Asks Android for [priority] on the connection, kept through reconnections and restarts until a new `connect()`.
+   * Throws `notConnected` while it isn't connected, and a [BleError] when Android refuses.
+   */
+  suspend fun requestPriority(id: DeviceId, priority: ConnectionPriority) {
+    lock.withLock {
+      val entry = devices[id]
+      if (entry == null || entry.state != ConnectionState.CONNECTED) {
+        throw BleError(BleError.Code.NOT_CONNECTED, "The device isn't connected", deviceId = id, operation = "requestConnectionPriority")
+      }
+      if (!source.requestPriority(id, priority)) {
+        throw BleError(BleError.Code.GATT_ERROR, "Android refused the connection priority", deviceId = id, operation = "requestConnectionPriority")
+      }
+      entry.priority = priority
+      active[id]?.let { markActive(id, it.copy(priority = priority)) }
+    }
+    saveActive()
+  }
+
   /** The services, with each characteristic's descriptors when [descriptors]. Throws `notConnected` while it isn't connected. */
   suspend fun services(id: DeviceId, descriptors: Boolean): List<GattService> {
     val services = services(id)
@@ -353,10 +377,16 @@ class ConnectionCoordinator(
       bus.publish(DomainEvent(DomainEvent.Kind.RECONNECTING, id))
     }
     val pauseMs = if (isReconnecting) retry.pauseMs(lock.withLock { devices[id]?.quickDrops ?: 0 }) else null
+    val priority =
+      lock.withLock {
+        val entry = devices[id]
+        if (!isReconnecting) entry?.priority = null
+        entry?.priority
+      }
     val work =
       scope.async {
         pauseMs?.let { delay(it) }
-        attempts(id, android, isWaiting = isReconnecting || options.timeoutMs == null, isReconnecting = isReconnecting)
+        attempts(id, android, priority, isWaiting = isReconnecting || options.timeoutMs == null, isReconnecting = isReconnecting)
       }
     lock.withLock {
       val entry = devices[id]
@@ -383,7 +413,7 @@ class ConnectionCoordinator(
         entry.work = null
         entry.options = options
         entry.connectedAt = elapsedNanos()
-        markActive(id, activeConnection(id, options))
+        markActive(id, activeConnection(id, options, entry.priority))
         emit(id, entry)
       }
       // Published before the saves, so a drop during them can't put its events ahead of this one.
@@ -450,6 +480,7 @@ class ConnectionCoordinator(
   private suspend fun attempts(
     id: DeviceId,
     options: AndroidConnectionOptions,
+    priority: ConnectionPriority?,
     isWaiting: Boolean,
     isReconnecting: Boolean = false,
   ): List<GattService> {
@@ -457,7 +488,7 @@ class ConnectionCoordinator(
     while (true) {
       try {
         lock.withLock { devices[id]?.missedDrop = null }
-        return source.attempt(id, retry.mode(attempt), options)
+        return source.attempt(id, retry.mode(attempt), options, priority)
       } catch (error: BleError) {
         if (isWaiting && (error.code == BleError.Code.BLUETOOTH_OFF || (isReconnecting && error.code == BleError.Code.UNAUTHORIZED))) {
           while (source.readiness() != ConnectionReadiness.READY) delay(1_000)

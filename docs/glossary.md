@@ -68,7 +68,9 @@ hold several at once; Android phones typically allow about seven.
 ### Connection priority (Android)
 
 Android's setting for how often the phone and device exchange packets. High priority is faster and uses more power;
-balanced is the default. See [Android connection workarounds](#android-connection-workarounds).
+low power is slower and saves it; balanced is the default. Bonded raises it while it sets a connection up (see
+[Android connection workarounds](#android-connection-workarounds)); `device.android.requestConnectionPriority()` sets
+it for the rest of the connection.
 
 ### Descriptor
 
@@ -304,8 +306,10 @@ changes identifiers after a network reset. Bonded then finds a remembered device
 ### `device.android`
 
 The device's calls that work on Android only: `getBondState()` (`bonded`, `bonding`, `none`), `removeBond()` and
-`onBondStateChange()`. On iOS the first two reject with `unsupported`, and `onBondStateChange()` throws it, because
-iOS doesn't let apps see or remove bonds; the user removes a device in Settings › Bluetooth. Android's settings live under `android` the same way, as in
+`onBondStateChange()`; `associate()`, `isAssociated()` and `disassociate()`; and `requestConnectionPriority()`. On
+iOS they reject with `unsupported`, and `onBondStateChange()` throws it: iOS doesn't let apps see or remove bonds
+(the user removes a device in Settings › Bluetooth), has no Companion Device Manager, and sets the connection
+interval itself. Android's settings live under `android` the same way, as in
 `ble.configure({ android })` (decision 7).
 
 ### Diagnostic event

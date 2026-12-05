@@ -27,6 +27,7 @@ target_sources(NitroBleBonded PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_std__string.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_std__vector_ArrayBuffer_.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCharacteristicProperty.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JConnectionPriority.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JConnectionState.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JDiagnosticAppState.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JDiagnosticEvent.cpp"

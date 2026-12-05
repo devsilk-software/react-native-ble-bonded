@@ -9,6 +9,7 @@ import com.margelo.nitro.core.invoke
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides as Overrides
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions as Options
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange as Change
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority as Priority
 import com.margelo.nitro.blebonded.features.connection.domain.DeviceIdentity as Identity
 import com.margelo.nitro.blebonded.features.connection.domain.GattService as Service
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh as CacheRefresh
@@ -60,6 +61,22 @@ class HybridConnection : HybridConnectionSpec() {
       Promise.async { listeners.add(root().observeConnections()) { change -> onChange(change.toSpec()) } }
 
     override fun removeListener(id: Double) = listeners.remove(id)
+
+    override fun requestConnectionPriority(id: String, priority: ConnectionPriority): Promise<Unit> {
+      val chosen =
+        when (priority) {
+          ConnectionPriority.HIGH -> Priority.HIGH
+          ConnectionPriority.BALANCED -> Priority.BALANCED
+          ConnectionPriority.LOWPOWER -> Priority.LOW_POWER
+        }
+      return Promise.async {
+        try {
+          root().requestConnectionPriority(DeviceId(id), chosen)
+        } catch (error: BleError) {
+          throw Exception(error.jsMessage)
+        }
+      }
+    }
 
     override fun configureAndroid(options: NativeAndroidConnectionOptions) = root().configureConnections(options.toOverrides())
 

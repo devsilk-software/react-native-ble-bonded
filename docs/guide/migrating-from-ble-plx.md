@@ -9,7 +9,6 @@ Bonded has no equivalent for:
 - **Expo:** Expo can't build Nitro v1 modules yet, so an Expo app can't use Bonded.
 - **Cancelling one operation** (`transactionId`, `cancelTransaction()`): each operation has a `timeout` instead, and
   `remove()` ends a subscription.
-- **Setting the connection priority** (`requestConnectionPriority()`): Bonded raises it while it sets a connection up.
 - **Devices connected by the system or other apps** (`connectedDevices()`): Bonded lists its own connections.
 
 ## What you can delete
@@ -63,7 +62,7 @@ Bonded has no equivalent for:
 | `device.writeDescriptorForService(s, c, d, base64)` | `await device.writeDescriptor(s, c, d, bytes)` |
 | `device.requestMTU(mtu)`, `device.mtu` | nothing; `device.getMaxWriteLength()` |
 | `device.readRSSI()` | `await device.readRssi()`; in components `useRssi(device)` |
-| `device.requestConnectionPriority(priority)` (Android) | no equivalent; Bonded raises the priority while it sets a connection up (`android.highPriorityDuringSetup`) |
+| `device.requestConnectionPriority(priority)` (Android) | `await device.android.requestConnectionPriority('high')`, or `'balanced'`, `'lowPower'`; kept through reconnections |
 | no equivalent | `device.createBond({ trigger })`: pairs on both platforms |
 | `manager.setLogLevel(LogLevel.Verbose)` | `ble.configure({ diagnostics: { enabled: true } })`, then `ble.getDiagnostics()` |
 | `new BleManager({ restoreStateIdentifier, restoreStateFunction })` | `bluetooth-central` in `Info.plist` |

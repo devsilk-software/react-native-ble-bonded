@@ -58,15 +58,16 @@ namespace margelo::nitro::blebonded {
     // Properties
     // Methods
     // Static methods
-    static Promise<ArrayBuffer> read(const swift::String& id, const swift::String& service, const swift::String& characteristic, double timeoutMs);
+    static void cancel(double operation);
+    static Promise<ArrayBuffer> read(const swift::String& id, const swift::String& service, const swift::String& characteristic, double timeoutMs, const swift::Optional<double>& operation);
     static Promise<double> subscribe(const swift::String& id, const swift::String& service, const swift::String& characteristic, const Callback<void(const ::NitroBleBonded::SwiftContainer_swift__Array_ArrayBuffer_&)>& onValues, const Callback<void(const swift::String&)>& onError, const Callback<void()>& onEnd);
     static Promise<void> unsubscribe(double subscription);
-    static Promise<void> write(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs);
-    static Promise<void> writeChunked(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs);
+    static Promise<void> write(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs, const swift::Optional<double>& operation);
+    static Promise<void> writeChunked(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs, const swift::Optional<double>& operation);
     static Promise<double> getMaxWriteLength(const swift::String& id);
-    static Promise<double> readRssi(const swift::String& id, double timeoutMs);
-    static Promise<ArrayBuffer> readDescriptor(const swift::String& id, const swift::String& service, const swift::String& characteristic, const swift::String& descriptor, double timeoutMs);
-    static Promise<void> writeDescriptor(const swift::String& id, const swift::String& service, const swift::String& characteristic, const swift::String& descriptor, const ArrayBuffer& value, double timeoutMs);
+    static Promise<double> readRssi(const swift::String& id, double timeoutMs, const swift::Optional<double>& operation);
+    static Promise<ArrayBuffer> readDescriptor(const swift::String& id, const swift::String& service, const swift::String& characteristic, const swift::String& descriptor, double timeoutMs, const swift::Optional<double>& operation);
+    static Promise<void> writeDescriptor(const swift::String& id, const swift::String& service, const swift::String& characteristic, const swift::String& descriptor, const ArrayBuffer& value, double timeoutMs, const swift::Optional<double>& operation);
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

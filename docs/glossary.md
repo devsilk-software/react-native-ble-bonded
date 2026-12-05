@@ -383,7 +383,8 @@ app asks (decisions A11 and A13).
 How long a read or a write waits for the device: 10 seconds by default, set with `{ timeout }`. After a timeout the
 caller stops waiting at once; the device's next operation still waits for the late answer, so no answer reaches the
 wrong caller (decision A11). Connecting and scanning have their own timeouts, 30 seconds by default, where `0`
-means no limit.
+means no limit. An `AbortSignal` passed as `{ signal }` cancels an operation the same way, rejecting with
+`cancelled`; an operation still queued is then never sent.
 
 ### Permission status
 

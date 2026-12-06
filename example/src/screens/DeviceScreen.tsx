@@ -256,21 +256,23 @@ export function DeviceScreen({ id }: { id: string }) {
             <Button
               mode='contained-tonal'
               onPress={run('queuedReads', 'gatt', async () => {
-                // The first read is under way when the second is cancelled, so the second is still waiting its turn.
+                // Each read starts on its own native task, so the pauses set the order. With the peripheral answering
+                // late (the flow asks it to), the first read is still under way when the second is cancelled in the queue.
                 const second = new AbortController()
-                const reads = [
-                  device.read(testService, testRead),
-                  device.read(testService, testRead, { signal: second.signal }),
-                  device.read(testService, testRead),
-                ]
+                const first = device.read(testService, testRead)
+                await pause(300)
+                const reads = [first, device.read(testService, testRead, { signal: second.signal })]
+                await pause(300)
+                reads.push(device.read(testService, testRead))
+                await pause(300)
                 second.abort()
-                const [first, cancelled, third] = await Promise.allSettled(reads)
-                return [first, cancelled, third].map((read, index) => `Read ${index + 1}: ${describeRead(read)}`).join(', ')
+                const results = await Promise.allSettled(reads)
+                return results.map((read, index) => `Read ${index + 1}: ${describeRead(read)}`).join(', ')
               })}
               loading={busy === 'queuedReads'}
               testID='cancel-queued-read'
             >
-              Read three times, cancel the second
+              Read three times, cancel the second while queued
             </Button>
           </ButtonRow>
           <Text variant='bodySmall' style={styles.subtitle}>
@@ -571,6 +573,8 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
     </>
   )
 }
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 function describeRead(read: PromiseSettledResult<ArrayBuffer>): string {
   if (read.status === 'fulfilled') return `"${String.fromCharCode(...new Uint8Array(read.value))}"`

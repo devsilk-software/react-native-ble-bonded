@@ -5,9 +5,10 @@ import Network
 /// behaves. It listens on 127.0.0.1 only, and only when the tool is started with --control-port.
 ///
 ///     GET  /state                   what the peripheral holds, as JSON
-///     POST /reset                   forget what phones sent, advertise, answer writes at once
+///     POST /reset                   forget what phones sent, advertise, answer reads and writes at once
 ///     POST /advertising?on=false    stop or start advertising
 ///     POST /write-delay?ms=300      answer each write with response after this long
+///     POST /read-delay?ms=2000      answer each read after this long
 ///     POST /bluetooth?on=false      turn the Mac's Bluetooth off or on (needs --allow-bluetooth-power)
 ///     POST /wait?ms=2000            answer after this long (at most 30 s): a pause for a test without one
 @MainActor
@@ -89,6 +90,12 @@ final class ControlServer {
         return send(400, ["error": "ms must be 0 to 10000"], on: connection)
       }
       peripheral.setWriteDelay(.milliseconds(ms))
+      send(200, peripheral.state, on: connection)
+    case ("POST", "/read-delay"):
+      guard let ms = query["ms"].flatMap(Int.init), (0...10_000).contains(ms) else {
+        return send(400, ["error": "ms must be 0 to 10000"], on: connection)
+      }
+      peripheral.setReadDelay(.milliseconds(ms))
       send(200, peripheral.state, on: connection)
     case ("POST", "/wait"):
       guard let ms = query["ms"].flatMap(Int.init), (0...30_000).contains(ms) else {

@@ -4,6 +4,11 @@ name: Cancels a read still waiting its turn; the reads around it answer
 - runFlow: ../../helpers/start.yaml
 - runFlow: ../../helpers/connect.yaml
 
+# Reads answered late keep the first one under way while the second waits behind it.
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /read-delay?ms=2000
 - runFlow:
     file: ../../helpers/tap.yaml
     env:
@@ -27,3 +32,7 @@ name: Cancels a read still waiting its turn; the reads around it answer
     env:
       REQUEST: GET /state
 - assertTrue: ${output.peripheral.reads == 2}
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /read-delay?ms=0

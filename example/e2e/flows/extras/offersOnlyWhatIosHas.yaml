@@ -1,0 +1,18 @@
+appId: ${APP_ID}
+name: iOS offers no connection priority and no companion device
+tags:
+  - ios
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/find.yaml
+    env:
+      ID: services
+
+- assertNotVisible:
+    id: priority-high
+- assertNotVisible:
+    id: associate
+- assertNotVisible:
+    id: bond-state

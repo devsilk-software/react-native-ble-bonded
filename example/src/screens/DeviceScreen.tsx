@@ -60,7 +60,11 @@ export function DeviceScreen({ id }: { id: string }) {
           <Chip compact testID='connection-state'>
             {device.connectionState}
           </Chip>
-          {device.isRemembered && <Chip compact>remembered</Chip>}
+          {device.isRemembered && (
+            <Chip compact testID='is-remembered'>
+              remembered
+            </Chip>
+          )}
           {isConnected && <SignalChip id={id} />}
         </View>
         {last != null && (
@@ -364,7 +368,11 @@ export function DeviceScreen({ id }: { id: string }) {
               <Button
                 key={priority}
                 mode='outlined'
-                onPress={run(priority, 'priority', async () => (await device.android.requestConnectionPriority(priority), `${label} priority`))}
+                onPress={run(
+                  priority,
+                  'priority',
+                  async () => (await device.android.requestConnectionPriority(priority), `${label} priority`)
+                )}
                 loading={busy === priority}
                 testID={`priority-${priority}`}
               >
@@ -390,7 +398,7 @@ export function DeviceScreen({ id }: { id: string }) {
           )
         }
       >
-        {outcome?.section === 'services' && <OutcomeCard outcome={outcome.outcome} />}
+        {outcome?.section === 'services' && <OutcomeCard outcome={outcome.outcome} testID='services-outcome' />}
         {(isConnected ? services : undefined)?.map((service) => (
           <View key={service.uuid}>
             <Divider />
@@ -493,7 +501,7 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
           {pausedWhy[device.connectionState] ?? 'Not connected yet'}: notifications resume when the device is connected again.
         </Text>
       )}
-      {error != null && <OutcomeCard outcome={outcomeOf(error)} />}
+      {error != null && <OutcomeCard outcome={outcomeOf(error)} testID='notifications-outcome' />}
     </>
   )
 }

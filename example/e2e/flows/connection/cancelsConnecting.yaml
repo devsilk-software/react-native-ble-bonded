@@ -1,0 +1,37 @@
+appId: ${APP_ID}
+name: Disconnect cancels a connection attempt, and the next one works
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/select.yaml
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /advertising?on=false
+
+- tapOn:
+    id: connect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: connecting
+    timeout: 15000
+
+- tapOn:
+    id: disconnect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: disconnected
+    timeout: 15000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /advertising?on=true
+
+- tapOn:
+    id: connect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: connected
+    timeout: 45000

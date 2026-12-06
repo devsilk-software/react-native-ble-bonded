@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: Forget the first remembered device
+---
+- tapOn:
+    id: 'remembered-.*'
+    index: 0
+- runFlow:
+    file: tap.yaml
+    env:
+      ID: forget
+- runFlow:
+    file: expect.yaml
+    env:
+      ID: connection-outcome-text
+      TEXT: Forgotten
+- tapOn:
+    id: tab-scan

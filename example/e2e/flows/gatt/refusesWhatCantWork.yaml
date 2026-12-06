@@ -1,0 +1,54 @@
+appId: ${APP_ID}
+name: Refuses operations that can't work, each with its own error code
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: write-too-long
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-code
+      TEXT: 'valueTooLong'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: read-write-only
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-code
+      TEXT: 'unsupported'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: write-notification-descriptor
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-code
+      TEXT: 'unsupported'
+
+# The test peripheral keeps this descriptor read-only, so the refusal comes from the device.
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: write-read-only-descriptor
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-code
+      TEXT: 'gattError'
+
+# A refused operation leaves the connection as it was.
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: read
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      TEXT: 'Read "read \d+"'

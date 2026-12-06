@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+name: Writes 2,000 bytes in chunks that arrive in order
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: max-write-length
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      TEXT: 'One write carries at most \d+ bytes'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: write-chunked
+
+- runFlow:
+    file: ../../helpers/find.yaml
+    env:
+      ID: operation-result-text
+- extendedWaitUntil:
+    visible:
+      id: operation-result-text
+      text: 'Wrote 2000 bytes in \d+ chunks of up to \d+'
+    timeout: 60000
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"patternBytes":2000,"isPatternInOrder":true}'

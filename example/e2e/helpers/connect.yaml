@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+name: Find the test peripheral in a scan and connect to it
+---
+- runFlow: select.yaml
+- tapOn:
+    id: connect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: connected
+    timeout: 45000

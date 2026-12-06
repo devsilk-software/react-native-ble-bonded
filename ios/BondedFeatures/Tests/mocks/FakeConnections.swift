@@ -94,7 +94,19 @@ actor FakeConnectionSource: ConnectionSource {
     error.platformCode.map(transientCodes.contains) ?? false
   }
 
-  func name(of id: DeviceId) async -> String? { "Thermo-1" }
+  func name(of id: DeviceId) async -> String? {
+    nameLookups += 1
+    if nameLookups == 1, let firstNamePause { try? await Task.sleep(for: firstNamePause) }
+    return "Thermo-1"
+  }
+
+  private(set) var nameLookups = 0
+  /// How long the first name lookup takes, for tests of what happens meanwhile; later ones answer at once.
+  var firstNamePause: Duration?
+
+  func setFirstNamePause(_ pause: Duration) {
+    firstNamePause = pause
+  }
 
   /// The devices connected to the phone by other apps or the system.
   var systemDevices: [SystemConnectedDevice] = []

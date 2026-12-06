@@ -306,6 +306,22 @@ struct ReconnectionTests {
     #expect(await active.saved.isEmpty)
   }
 
+  @Test("applies the options of a connect call to a connection that came up while it looked up the device's name")
+  func appliesTheOptionsOfAConnectCallToAConnectionThatCameUpWhileItLookedUpTheDevicesName() async throws {
+    let active = FakeActiveConnectionStore()
+    let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
+    await source.setFirstNamePause(.milliseconds(200))
+    let coordinator = coordinator(source, active: active)
+
+    let late = Task { try await coordinator.connect(device, options: ConnectOptions(autoReconnect: false)) }
+    await eventually { await source.nameLookups == 1 }
+    try await coordinator.connect(device)
+    try await late.value
+
+    #expect(await source.attemptCount == 1)
+    #expect(await active.saved.isEmpty)
+  }
+
   @Test("turns background connections on only when the app declares them")
   func turnsBackgroundConnectionsOnOnlyWhenTheAppDeclaresThem() {
     #expect(BluetoothCentral.restoreIdentifier(infoDictionary: ["UIBackgroundModes": ["audio", "bluetooth-central"]]) != nil)

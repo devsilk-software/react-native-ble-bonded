@@ -306,16 +306,18 @@ struct ReconnectionTests {
     #expect(await active.saved.isEmpty)
   }
 
-  @Test("applies the options of a connect call to a connection that came up while it looked up the device's name")
-  func appliesTheOptionsOfAConnectCallToAConnectionThatCameUpWhileItLookedUpTheDevicesName() async throws {
+  @Test("applies a connect call's options when another call connects the device first")
+  func appliesAConnectCallsOptionsWhenAnotherCallConnectsTheDeviceFirst() async throws {
     let active = FakeActiveConnectionStore()
     let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
-    await source.setFirstNamePause(.milliseconds(200))
+    await source.holdFirstNameLookup()
     let coordinator = coordinator(source, active: active)
 
     let late = Task { try await coordinator.connect(device, options: ConnectOptions(autoReconnect: false)) }
     await eventually { await source.nameLookups == 1 }
+    #expect(await source.nameLookups == 1)
     try await coordinator.connect(device)
+    await source.releaseNameLookup()
     try await late.value
 
     #expect(await source.attemptCount == 1)

@@ -96,16 +96,25 @@ actor FakeConnectionSource: ConnectionSource {
 
   func name(of id: DeviceId) async -> String? {
     nameLookups += 1
-    if nameLookups == 1, let firstNamePause { try? await Task.sleep(for: firstNamePause) }
+    if nameLookups == 1, isHoldingFirstNameLookup {
+      await withCheckedContinuation { heldNameLookup = $0 }
+    }
     return "Thermo-1"
   }
 
   private(set) var nameLookups = 0
-  /// How long the first name lookup takes, for tests of what happens meanwhile; later ones answer at once.
-  var firstNamePause: Duration?
+  private var isHoldingFirstNameLookup = false
+  private var heldNameLookup: CheckedContinuation<Void, Never>?
 
-  func setFirstNamePause(_ pause: Duration) {
-    firstNamePause = pause
+  /// The first name lookup waits for `releaseNameLookup()`, for tests of what happens meanwhile; later ones answer
+  /// at once.
+  func holdFirstNameLookup() {
+    isHoldingFirstNameLookup = true
+  }
+
+  func releaseNameLookup() {
+    heldNameLookup?.resume()
+    heldNameLookup = nil
   }
 
   /// The devices connected to the phone by other apps or the system.

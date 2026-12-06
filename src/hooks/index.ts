@@ -1,3 +1,5 @@
+// Installs Nitro, which the specs need: an app may import the hooks before the main entry point.
+import 'react-native-nitro-modules'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ble,

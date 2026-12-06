@@ -38,6 +38,7 @@ final class Peripheral: NSObject, @MainActor CBPeripheralManagerDelegate {
   private var writes: [[UInt8]] = []
   private var isPatternInOrder = true
   private var writeDelay: Duration = .zero
+  private var readDelay: Duration = .zero
   private let notifyCharacteristic = CBMutableCharacteristic(
     type: TestService.notify, properties: [.notify, .read], value: nil, permissions: [.readable]
   )
@@ -126,8 +127,16 @@ final class Peripheral: NSObject, @MainActor CBPeripheralManagerDelegate {
       return
     }
     request.value = value.subdata(in: request.offset..<value.count)
-    manager?.respond(to: request, withResult: .success)
     log("Read \(request.characteristic.uuid): \(String(decoding: value, as: UTF8.self))")
+    guard readDelay > .zero else {
+      manager?.respond(to: request, withResult: .success)
+      return
+    }
+    let delay = readDelay
+    Task {
+      try? await Task.sleep(for: delay)
+      manager?.respond(to: request, withResult: .success)
+    }
   }
 
   private func answerWrites(_ requests: [CBATTRequest]) {
@@ -207,6 +216,7 @@ final class Peripheral: NSObject, @MainActor CBPeripheralManagerDelegate {
       "patternBytes": patternBytes,
       "isPatternInOrder": isPatternInOrder,
       "writeDelayMs": Int(writeDelay / .milliseconds(1)),
+      "readDelayMs": Int(readDelay / .milliseconds(1)),
       "canSwitchBluetooth": canSwitchBluetooth,
     ]
   }
@@ -220,6 +230,7 @@ final class Peripheral: NSObject, @MainActor CBPeripheralManagerDelegate {
     patternBytes = 0
     isPatternInOrder = true
     writeDelay = .zero
+    readDelay = .zero
     if canSwitchBluetooth, manager?.state == .poweredOff { setMacBluetooth(true) }
     setAdvertising(true)
   }
@@ -249,5 +260,11 @@ final class Peripheral: NSObject, @MainActor CBPeripheralManagerDelegate {
   func setWriteDelay(_ delay: Duration) {
     writeDelay = delay
     log("Writes are answered after \(delay)")
+  }
+
+  /// How long a read waits for its answer, so a test can queue operations behind one that's under way.
+  func setReadDelay(_ delay: Duration) {
+    readDelay = delay
+    log("Reads are answered after \(delay)")
   }
 }

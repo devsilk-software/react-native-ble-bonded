@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { Button, Chip, Divider, List, Text } from 'react-native-paper'
-import { ble, type BondState, type ConnectionPriority, type Device, type Service } from 'react-native-ble-bonded'
+import { ble, BleError, type BondState, type ConnectionPriority, type Device, type Service } from 'react-native-ble-bonded'
 import { useDevice, useNotifications, useRssi } from 'react-native-ble-bonded/hooks'
 import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
@@ -253,6 +253,32 @@ export function DeviceScreen({ id }: { id: string }) {
                 Cancel
               </Button>
             )}
+          </ButtonRow>
+          <Text variant='bodySmall' style={styles.subtitle}>
+            Cancelling
+          </Text>
+          <ButtonRow>
+            <Button
+              mode='contained-tonal'
+              onPress={run('queuedReads', 'gatt', async () => {
+                // Each read starts on its own native task, so the pauses set the order. With the peripheral answering
+                // late (the flow asks it to), the first read is still under way when the second is cancelled in the queue.
+                const second = new AbortController()
+                const first = device.read(testService, testRead)
+                await pause(300)
+                const reads = [first, device.read(testService, testRead, { signal: second.signal })]
+                await pause(300)
+                reads.push(device.read(testService, testRead))
+                await pause(300)
+                second.abort()
+                const results = await Promise.allSettled(reads)
+                return results.map((read, index) => `Read ${index + 1}: ${describeRead(read)}`).join(', ')
+              })}
+              loading={busy === 'queuedReads'}
+              testID='cancel-queued-read'
+            >
+              Read three times, cancel the second while queued
+            </Button>
           </ButtonRow>
           <Text variant='bodySmall' style={styles.subtitle}>
             Descriptors
@@ -551,6 +577,13 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
       {error != null && <OutcomeCard outcome={outcomeOf(error)} testID='notifications-outcome' />}
     </>
   )
+}
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+function describeRead(read: PromiseSettledResult<ArrayBuffer>): string {
+  if (read.status === 'fulfilled') return `"${String.fromCharCode(...new Uint8Array(read.value))}"`
+  return read.reason instanceof BleError ? read.reason.code : String(read.reason)
 }
 
 const pausedWhy: Partial<Record<Device['connectionState'], string>> = { disconnected: 'Disconnected', reconnecting: 'Reconnecting' }

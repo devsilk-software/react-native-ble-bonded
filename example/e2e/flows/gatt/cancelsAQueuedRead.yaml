@@ -1,0 +1,38 @@
+appId: ${APP_ID}
+name: Cancels a read still waiting its turn; the reads around it answer
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+
+# Reads answered late keep the first one under way while the second waits behind it.
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /read-delay?ms=2000
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: cancel-queued-read
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      TEXT: 'Read 1: "read 1", Read 2: cancelled, Read 3: "read 2"'
+# The reset in start.yaml counts reads from 1. The cancelled read never went out, so the peripheral answered two.
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"reads":2}'
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 2000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: GET /state
+- assertTrue: ${output.peripheral.reads == 2}
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /read-delay?ms=0

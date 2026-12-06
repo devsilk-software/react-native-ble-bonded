@@ -45,7 +45,7 @@ another and stops the peripheral. Reports, screenshots of failures and the perip
 |---|---|
 | `flows/scan` | a scan finds the peripheral with and without the service filter, and only while it advertises |
 | `flows/connection` | connecting and disconnecting, the remembered device and `ble.connect()` without a scan, waiting for a device that isn't there, cancelling, the timeout |
-| `flows/gatt` | reads, writes with and without response, chunked writes arriving in order, cancelling one, the refusals and their error codes, descriptors and the service list |
+| `flows/gatt` | reads, writes with and without response, chunked writes arriving in order, cancelling one and a queued read, the refusals and their error codes, descriptors and the service list |
 | `flows/notifications` | values arrive every second, stop on unsubscribe, and come back after connecting again |
 | `flows/diagnostics` | the record of a connection and why it ended |
 | `flows/extras` | connection priority on Android, devices the phone has connected, what iOS doesn't offer |

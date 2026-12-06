@@ -24,14 +24,14 @@ tags:
     env:
       ID: connection-outcome-code
       TEXT: 'timeout'
-- assertVisible:
-    id: connection-state
-    text: reconnecting
 - scrollUntilVisible:
     element:
       id: connection-state
     direction: UP
     timeout: 15000
+- assertVisible:
+    id: connection-state
+    text: reconnecting
 - runScript:
     file: ../../scripts/peripheral.js
     env:

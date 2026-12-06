@@ -165,7 +165,12 @@ export function DeviceScreen({ id }: { id: string }) {
               </Button>
               <Button
                 mode='outlined'
-                onPress={run('readWhileReconnecting', 'connection', async () => (await device.read(testService, testRead), undefined))}
+                onPress={run(
+                  'readWhileReconnecting',
+                  'connection',
+                  async () => `Read "${String.fromCharCode(...new Uint8Array(await device.read(testService, testRead)))}"`
+                )}
+                loading={busy === 'readWhileReconnecting'}
                 testID='read-while-reconnecting'
               >
                 Read

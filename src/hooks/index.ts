@@ -95,8 +95,9 @@ function subscribeToConnections(onStoreChange: () => void): () => void {
  * `connectionState`, `lastDisconnect` and `isRemembered` are current, and its methods (`connect()`, `forget()`…)
  * work as on `ble.device(id)`.
  *
- * Without an ID, the one remembered device, connected or not, or `undefined` while none is. With several remembered
- * it can't know which, so it gives `undefined` and warns in development; pass an ID then.
+ * Without an ID, the one remembered device, connected or not, or `undefined` while none is, which includes before the
+ * remembered devices have loaded: `useRememberedDevices().isLoaded` tells the two apart. With several remembered it
+ * can't know which, so it gives `undefined` and warns in development; pass an ID then.
  */
 export function useDevice(id: string): Device
 export function useDevice(): Device | undefined

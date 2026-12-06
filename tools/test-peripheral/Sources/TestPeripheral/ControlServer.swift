@@ -26,13 +26,18 @@ final class ControlServer {
         MainActor.assumeIsolated { self.accept(connection) }
       }
       listener.stateUpdateHandler = { state in
-        if case let .failed(error) = state { log("The control server stopped: \(error.localizedDescription)") }
+        // Without the server a test would talk to whatever else answers on the port, so the tool stops instead.
+        if case let .failed(error) = state {
+          log("The control server stopped: \(error.localizedDescription)")
+          exit(1)
+        }
       }
       listener.start(queue: .main)
       self.listener = listener
       log("Tests control this peripheral at http://127.0.0.1:\(port)")
     } catch {
       log("Couldn't start the control server on port \(port): \(error.localizedDescription)")
+      exit(1)
     }
   }
 
@@ -58,7 +63,7 @@ final class ControlServer {
   }
 
   private func answer(_ request: String, on connection: NWConnection) {
-    let parts = request.prefix { $0 != "\r" }.split(separator: " ")
+    let parts = request.prefix { !$0.isNewline }.split(separator: " ")
     guard parts.count >= 2, let url = URLComponents(string: String(parts[1])) else {
       return send(400, ["error": "not an HTTP request"], on: connection)
     }

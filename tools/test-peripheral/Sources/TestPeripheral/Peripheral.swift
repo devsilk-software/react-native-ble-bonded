@@ -171,7 +171,7 @@ final class Peripheral: NSObject, @MainActor CBPeripheralManagerDelegate {
   }
 
   private func subscribed(_ central: CBCentral) {
-    subscribers.append(central)
+    if !subscribers.contains(where: { $0.identifier == central.identifier }) { subscribers.append(central) }
     log("Phone subscribed to notifications (\(subscribers.count) subscribed)")
     guard ticker == nil else { return }
     ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in

@@ -15,7 +15,7 @@ name: Remembers a device, connects to it without a scan, and forgets it
 - tapOn:
     id: tab-scan
 - assertVisible:
-    id: remembered-Bonded Test
+    id: 'remembered-device-.*'
 # One remembered device: this is ble.connect() without arguments.
 - tapOn:
     id: connect-remembered

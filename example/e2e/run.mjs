@@ -12,7 +12,7 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -36,16 +36,27 @@ mkdirSync(results, { recursive: true })
 
 let peripheral
 let phone
+let flowRun
+// Ctrl-C ends the flows and falls through to the tidying up below, which puts the Mac's Bluetooth back.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    process.exitCode = 130
+    flowRun?.kill(signal)
+  })
+}
 try {
   const device = valueOf('--device') ?? connectedPhone()
   const app = isOn('--no-build') ? undefined : build()
   if (app != null && platform === 'android') run('adb', ['-s', device, 'install', '-r', app])
   peripheral = await startPeripheral()
   phone = platform === 'android' ? controlPhone(device) : undefined
-  process.exitCode = runFlows(device, app)
+  if (process.exitCode == null) {
+    const status = await runFlows(device, app)
+    process.exitCode ??= status
+  }
 } catch (error) {
   console.error(`\n${error.message}`)
-  process.exitCode = 1
+  process.exitCode ??= 1
 } finally {
   phone?.close()
   if (peripheral != null) {
@@ -94,9 +105,13 @@ function iPhones() {
   const list = join(results, 'devices.json')
   read('xcrun', ['devicectl', 'list', 'devices', '--json-output', list])
   const devices = existsSync(list) ? (JSON.parse(readFileSync(list, 'utf8')).result?.devices ?? []) : []
-  return devices
-    .filter((device) => device.hardwareProperties?.reality === 'physical' && device.connectionProperties?.tunnelState !== 'unavailable')
-    .map((device) => device.hardwareProperties.udid)
+  return devices.filter(isCabledIPhone).map((device) => device.hardwareProperties.udid)
+}
+
+// The list also holds watches, and phones this Mac only knows over Wi-Fi.
+function isCabledIPhone(device) {
+  const { reality, deviceType } = device.hardwareProperties ?? {}
+  return reality === 'physical' && ['iPhone', 'iPad'].includes(deviceType) && device.connectionProperties?.transportType === 'wired'
 }
 
 // A release build: its JavaScript is inside the app, so the phone needs no Metro.
@@ -132,20 +147,25 @@ function appId() {
   return (platform === 'ios' ? process.env.E2E_IOS_APP_ID : undefined) ?? 'com.devsilk.bonded.example'
 }
 
+function peripheralState() {
+  return fetch(`http://127.0.0.1:${peripheralPort}/state`).then(
+    (response) => response.json(),
+    () => undefined
+  )
+}
+
 async function startPeripheral() {
+  if ((await peripheralState()) != null) {
+    throw new Error(`Another test peripheral already answers on port ${peripheralPort}. Stop it (pkill TestPeripheral) and run again.`)
+  }
   run('swift', ['build', '-c', 'release'], { cwd: peripheralTool })
   const flags = ['--control-port', String(peripheralPort), ...(isOn('--drops') ? ['--allow-bluetooth-power'] : [])]
-  const tool = spawn(join(peripheralTool, '.build', 'release', 'TestPeripheral'), flags, { stdio: ['pipe', 'pipe', 'pipe'] })
-  const log = createWriteStream(join(results, 'peripheral.log'))
-  tool.stdout.pipe(log)
-  tool.stderr.pipe(log)
-  for (let attempt = 0; attempt < 40; attempt++) {
+  const log = openSync(join(results, 'peripheral.log'), 'w')
+  // In its own process group: Ctrl-C must not end it before it has put the Mac's Bluetooth back.
+  const tool = spawn(join(peripheralTool, '.build', 'release', 'TestPeripheral'), flags, { stdio: ['ignore', log, log], detached: true })
+  for (let attempt = 0; attempt < 40 && tool.exitCode == null; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 500))
-    const state = await fetch(`http://127.0.0.1:${peripheralPort}/state`).then(
-      (response) => response.json(),
-      () => undefined
-    )
-    if (state?.isAdvertising) return tool
+    if ((await peripheralState())?.isAdvertising) return tool
   }
   tool.kill()
   throw new Error(
@@ -210,8 +230,15 @@ function runFlows(device, app) {
           ],
         ]
   console.log(`\n$ ${command} ${commandArgs.join(' ')}`)
-  const { status, error } = spawnSync(command, commandArgs, { stdio: 'inherit', cwd: e2e })
-  if (error?.code === 'ENOENT') throw new Error(`${command} isn't installed, or isn't on the PATH (README.md, "What it needs").`)
-  console.log(`\nResults: ${relative(process.cwd(), results)}`)
-  return status ?? 1
+  // Never spawnSync: the flows call the servers in this script while they run.
+  flowRun = spawn(command, commandArgs, { stdio: 'inherit', cwd: e2e })
+  return new Promise((resolve, reject) => {
+    flowRun.on('error', (error) =>
+      reject(error.code === 'ENOENT' ? new Error(`${command} isn't installed, or isn't on the PATH (README.md, "What it needs").`) : error)
+    )
+    flowRun.on('exit', (status) => {
+      console.log(`\nResults: ${relative(process.cwd(), results)}`)
+      resolve(status ?? 1)
+    })
+  })
 }

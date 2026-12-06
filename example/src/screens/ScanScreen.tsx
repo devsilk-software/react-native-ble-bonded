@@ -72,7 +72,7 @@ function Remembered({ onSelect }: { onSelect: (id: string) => void }) {
             title={device.name ?? device.id}
             description={device.connectionState}
             onPress={() => onSelect(device.id)}
-            testID={`remembered-${device.name ?? device.id}`}
+            testID={`remembered-device-${device.name ?? device.id}`}
             right={() =>
               device.connectionState === 'disconnected' ? (
                 <Button mode='contained' compact onPress={() => connect(device.id)} loading={isConnecting} testID='connect-remembered'>

@@ -1,0 +1,58 @@
+appId: ${APP_ID}
+name: Reconnecting stops at its timeout, and the reason for the drop stays
+tags:
+  - drops
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/select.yaml
+
+- tapOn:
+    id: reconnect-timeout
+- tapOn:
+    id: connect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: connected
+    timeout: 45000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=false
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: reconnecting
+    timeout: 45000
+
+# The example stops after 20 s.
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: disconnected
+    timeout: 40000
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: last-disconnect
+      TEXT: 'Last disconnect: (outOfRange|deviceDisconnected).*'
+- scrollUntilVisible:
+    element:
+      id: connection-state
+    direction: UP
+    timeout: 15000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=true
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"isAdvertising":true}'
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 15000
+- assertVisible:
+    id: connection-state
+    text: disconnected

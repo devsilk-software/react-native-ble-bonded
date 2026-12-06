@@ -50,7 +50,7 @@ another and stops the peripheral. Reports, screenshots of failures and the perip
 | `flows/diagnostics` | the record of a connection and why it ended |
 | `flows/extras` | connection priority on Android, devices the phone has connected, what iOS doesn't offer |
 | `flows/background` | a minute in the background with the connection and its values kept, and what a restart does to a connection the app ended or didn't end |
-| `flows/reconnection` | with `--drops`: a drop reconnects by itself and the values resume, Disconnect stops it, nothing reconnects without `autoReconnect`, diagnostics record it. On Android also the phone's own Bluetooth going off and on |
+| `flows/reconnection` | with `--drops`: a drop reconnects by itself and the values resume, Disconnect stops it, so does `reconnectTimeout`, nothing reconnects without `autoReconnect`, diagnostics record it. On Android also the phone's own Bluetooth going off and on |
 
 Pairing, a second device, walking out of range and anything else that needs hands or other hardware isn't here.
 

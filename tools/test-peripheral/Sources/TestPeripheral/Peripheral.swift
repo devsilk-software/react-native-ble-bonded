@@ -211,14 +211,16 @@ final class Peripheral: NSObject, @MainActor CBPeripheralManagerDelegate {
     ]
   }
 
-  /// Forgets what phones sent and advertises again, so each test starts from the same peripheral. The notify counter
-  /// keeps going: a subscription that outlives the test must still never see it go back.
+  /// Forgets what phones sent and advertises again, so each test starts from the same peripheral, also after a test
+  /// that failed with Bluetooth off. The notify counter keeps going: a subscription that outlives the test must still
+  /// never see it go back.
   func reset() {
     readCount = 0
     writes = []
     patternBytes = 0
     isPatternInOrder = true
     writeDelay = .zero
+    if canSwitchBluetooth, manager?.state == .poweredOff { setMacBluetooth(true) }
     setAdvertising(true)
   }
 

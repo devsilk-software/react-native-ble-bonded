@@ -1,0 +1,47 @@
+appId: ${APP_ID}
+name: Diagnostics record the drop, the reconnecting and the new connection
+tags:
+  - drops
+---
+- runFlow: ../../helpers/start.yaml
+
+- tapOn:
+    id: tab-diagnostics
+- tapOn:
+    id: diagnostics-toggle
+- runFlow: ../../helpers/connect.yaml
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=false
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: reconnecting
+    timeout: 45000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=true
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"isAdvertising":true}'
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: connected
+    timeout: 120000
+
+- tapOn:
+    id: tab-diagnostics
+- scrollUntilVisible:
+    element:
+      text: '(?s)reconnecting.*'
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: '(?s)disconnected.*(outOfRange|deviceDisconnected).*'
+    direction: DOWN
+    timeout: 15000

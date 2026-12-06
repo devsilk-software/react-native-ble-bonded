@@ -5,6 +5,19 @@ name: Start the app with Bluetooth ready, nothing remembered and a fresh test pe
     file: ../scripts/peripheral.js
     env:
       REQUEST: POST /reset
+# A flow that failed half way may have left Bluetooth off, on the Mac or on the phone.
+- runScript:
+    file: ../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"isAdvertising":true}'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runScript:
+          file: ../scripts/phone.js
+          env:
+            ON: 'true'
 - launchApp:
     stopApp: true
     permissions:

@@ -1,0 +1,40 @@
+appId: ${APP_ID}
+name: Disconnect stops reconnecting, and the device coming back changes nothing
+tags:
+  - drops
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=false
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: reconnecting
+    timeout: 45000
+
+- tapOn:
+    id: disconnect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: disconnected
+    timeout: 15000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=true
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"isAdvertising":true}'
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 15000
+
+- assertVisible:
+    id: connection-state
+    text: disconnected

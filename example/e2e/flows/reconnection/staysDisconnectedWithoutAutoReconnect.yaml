@@ -1,0 +1,52 @@
+appId: ${APP_ID}
+name: A connection made without reconnecting stays disconnected after a drop
+tags:
+  - drops
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/select.yaml
+
+- tapOn:
+    id: auto-reconnect
+- tapOn:
+    id: connect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: connected
+    timeout: 45000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=false
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: disconnected
+    timeout: 45000
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: last-disconnect
+      TEXT: 'Last disconnect: (outOfRange|deviceDisconnected).*'
+- scrollUntilVisible:
+    element:
+      id: connection-state
+    direction: UP
+    timeout: 15000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=true
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"isAdvertising":true}'
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 15000
+
+- assertVisible:
+    id: connection-state
+    text: disconnected

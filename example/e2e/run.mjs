@@ -164,8 +164,13 @@ function controlPhone(device) {
       response.writeHead(404).end('{}')
       return
     }
-    const { status } = spawnSync('adb', ['-s', device, 'shell', 'svc', 'bluetooth', on === 'true' ? 'enable' : 'disable'])
-    response.writeHead(status === 0 ? 200 : 500, { 'Content-Type': 'application/json' }).end('{}')
+    const action = on === 'true' ? 'enable' : 'disable'
+    // Which of the two commands a phone has depends on its Android version.
+    const isSwitched = [
+      ['svc', 'bluetooth'],
+      ['cmd', 'bluetooth_manager'],
+    ].some((command) => spawnSync('adb', ['-s', device, 'shell', ...command, action]).status === 0)
+    response.writeHead(isSwitched ? 200 : 500, { 'Content-Type': 'application/json' }).end('{}')
   }).listen(phonePort, '127.0.0.1')
 }
 

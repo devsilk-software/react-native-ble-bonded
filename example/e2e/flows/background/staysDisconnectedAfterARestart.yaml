@@ -1,0 +1,30 @@
+appId: ${APP_ID}
+name: A connection the app ended stays ended after the app starts again
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+
+- tapOn:
+    id: disconnect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: disconnected
+    timeout: 15000
+
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: remembered-Bonded Test
+    timeout: 30000
+- tapOn:
+    id: remembered-Bonded Test
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 15000
+
+- assertVisible:
+    id: connection-state
+    text: disconnected

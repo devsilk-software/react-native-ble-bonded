@@ -1,0 +1,42 @@
+appId: ${APP_ID}
+name: Scanning and listing devices fail with bluetoothOff while the phone's Bluetooth is off
+tags:
+  - android
+---
+- runFlow: ../../helpers/start.yaml
+- runScript:
+    file: ../../scripts/phone.js
+    env:
+      ON: 'false'
+
+- extendedWaitUntil:
+    visible:
+      id: bluetooth-state
+      text: 'Bluetooth: poweredOff'
+    timeout: 20000
+- tapOn:
+    id: list-system-connected
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: list-system-connected-outcome-code
+      TEXT: 'bluetoothOff'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: scan-toggle
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: scan-status-code
+      TEXT: 'bluetoothOff'
+- runScript:
+    file: ../../scripts/phone.js
+    env:
+      ON: 'true'
+
+- extendedWaitUntil:
+    visible:
+      id: bluetooth-state
+      text: 'Bluetooth: poweredOn'
+    timeout: 20000

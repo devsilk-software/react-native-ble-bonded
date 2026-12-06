@@ -148,6 +148,31 @@ export function DeviceScreen({ id }: { id: string }) {
             </Button>
           )}
         </ButtonRow>
+        {/* Each fails on purpose: they show what an app sees when it doesn't wait for the reconnection. */}
+        {device.connectionState === 'reconnecting' && (
+          <>
+            <Text variant='bodySmall' style={styles.subtitle}>
+              While reconnecting
+            </Text>
+            <ButtonRow>
+              <Button
+                mode='outlined'
+                onPress={run('connectWithin', 'connection', async () => (await device.connect({ timeout: 5_000 }), 'Connected'))}
+                loading={busy === 'connectWithin'}
+                testID='connect-within'
+              >
+                Connect within 5 s
+              </Button>
+              <Button
+                mode='outlined'
+                onPress={run('readWhileReconnecting', 'connection', async () => (await device.read(testService, testRead), undefined))}
+                testID='read-while-reconnecting'
+              >
+                Read
+              </Button>
+            </ButtonRow>
+          </>
+        )}
         {outcome?.section === 'connection' && <OutcomeCard outcome={outcome.outcome} testID='connection-outcome' />}
       </Section>
 

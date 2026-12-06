@@ -1,0 +1,47 @@
+appId: ${APP_ID}
+name: A connect call with a timeout gives up while reconnecting, and reconnecting goes on
+tags:
+  - drops
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=false
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: reconnecting
+    timeout: 45000
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: connect-within
+# It joins the reconnection rather than starting another, so only the call gives up.
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: connection-outcome-code
+      TEXT: 'timeout'
+- assertVisible:
+    id: connection-state
+    text: reconnecting
+- scrollUntilVisible:
+    element:
+      id: connection-state
+    direction: UP
+    timeout: 15000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=true
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"isAdvertising":true}'
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: connected
+    timeout: 120000

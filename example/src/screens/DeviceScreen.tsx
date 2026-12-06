@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { Button, Chip, Divider, List, Text } from 'react-native-paper'
-import { ble, type BondState, type ConnectionPriority, type Device, type Service } from 'react-native-ble-bonded'
+import { ble, BleError, type BondState, type ConnectionPriority, type Device, type Service } from 'react-native-ble-bonded'
 import { useDevice, useNotifications, useRssi } from 'react-native-ble-bonded/hooks'
 import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
@@ -248,6 +248,30 @@ export function DeviceScreen({ id }: { id: string }) {
                 Cancel
               </Button>
             )}
+          </ButtonRow>
+          <Text variant='bodySmall' style={styles.subtitle}>
+            Cancelling
+          </Text>
+          <ButtonRow>
+            <Button
+              mode='contained-tonal'
+              onPress={run('queuedReads', 'gatt', async () => {
+                // The first read is under way when the second is cancelled, so the second is still waiting its turn.
+                const second = new AbortController()
+                const reads = [
+                  device.read(testService, testRead),
+                  device.read(testService, testRead, { signal: second.signal }),
+                  device.read(testService, testRead),
+                ]
+                second.abort()
+                const [first, cancelled, third] = await Promise.allSettled(reads)
+                return [first, cancelled, third].map((read, index) => `Read ${index + 1}: ${describeRead(read)}`).join(', ')
+              })}
+              loading={busy === 'queuedReads'}
+              testID='cancel-queued-read'
+            >
+              Read three times, cancel the second
+            </Button>
           </ButtonRow>
           <Text variant='bodySmall' style={styles.subtitle}>
             Descriptors
@@ -546,6 +570,11 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
       {error != null && <OutcomeCard outcome={outcomeOf(error)} testID='notifications-outcome' />}
     </>
   )
+}
+
+function describeRead(read: PromiseSettledResult<ArrayBuffer>): string {
+  if (read.status === 'fulfilled') return `"${String.fromCharCode(...new Uint8Array(read.value))}"`
+  return read.reason instanceof BleError ? read.reason.code : String(read.reason)
 }
 
 const pausedWhy: Partial<Record<Device['connectionState'], string>> = { disconnected: 'Disconnected', reconnecting: 'Reconnecting' }

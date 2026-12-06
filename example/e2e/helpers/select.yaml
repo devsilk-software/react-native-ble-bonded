@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+name: Find the test peripheral in a scan and open it
+---
+- tapOn:
+    id: tab-scan
+- runFlow:
+    file: tap.yaml
+    env:
+      ID: scan-toggle
+- scrollUntilVisible:
+    element:
+      id: device-Bonded Test
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: device-Bonded Test
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: disconnected
+    timeout: 10000

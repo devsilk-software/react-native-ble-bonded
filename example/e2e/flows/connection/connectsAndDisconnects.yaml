@@ -1,0 +1,41 @@
+appId: ${APP_ID}
+name: Connects, shows the signal, and disconnects when asked
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+
+- assertVisible:
+    id: is-remembered
+- extendedWaitUntil:
+    visible:
+      id: rssi
+      text: '-?\d+ dBm'
+    timeout: 10000
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: connection-outcome-text
+      TEXT: 'Connected'
+- scrollUntilVisible:
+    element:
+      id: connection-state
+    direction: UP
+    timeout: 15000
+
+- tapOn:
+    id: disconnect
+- extendedWaitUntil:
+    visible:
+      id: connection-state
+      text: disconnected
+    timeout: 15000
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: last-disconnect
+      TEXT: 'Last disconnect: requested'
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: connection-outcome-text
+      TEXT: 'Disconnected'

@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: Scroll to an element
+# ID: the element's test ID. Looks below first, then above, so it works from anywhere on the screen.
+---
+- scrollUntilVisible:
+    element:
+      id: ${ID}
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: ${ID}
+    direction: UP
+    timeout: 15000

@@ -1,0 +1,38 @@
+appId: ${APP_ID}
+name: Cancels a chunked write under way, and the next operation works at once
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+
+# Each chunk's answer takes a while, so the write is still under way when Cancel is tapped.
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /write-delay?ms=1500
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: write-chunked
+
+- tapOn:
+    id: cancel-chunked
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-code
+      TEXT: 'cancelled'
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /write-delay?ms=0
+
+- assertTrue: ${output.peripheral.patternBytes < 2000}
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: read
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      TEXT: 'Read "read \d+"'

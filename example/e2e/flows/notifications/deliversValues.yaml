@@ -1,0 +1,41 @@
+appId: ${APP_ID}
+name: Subscribes, receives the counter every second, and unsubscribes
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: notifications-toggle
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notified-value
+      TEXT: 'tick \d+'
+
+- copyTextFrom:
+    id: notified-value
+- evalScript: ${output.earlier = maestro.copiedText}
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 3000
+
+- copyTextFrom:
+    id: notified-value
+- assertTrue: ${maestro.copiedText !== output.earlier}
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"subscribers":1}'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: notifications-toggle
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"subscribers":0}'
+
+- assertNotVisible:
+    id: notified-value

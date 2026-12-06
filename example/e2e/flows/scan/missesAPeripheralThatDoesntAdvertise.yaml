@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+name: Scan lists the test peripheral only while it advertises
+---
+- runFlow: ../../helpers/start.yaml
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /advertising?on=false
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: scan-toggle
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 8000
+
+- assertNotVisible:
+    id: device-Bonded Test
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /advertising?on=true
+
+- scrollUntilVisible:
+    element:
+      id: device-Bonded Test
+    direction: DOWN
+    timeout: 30000

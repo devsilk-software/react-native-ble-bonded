@@ -83,7 +83,7 @@ function Remembered({ onSelect }: { onSelect: (id: string) => void }) {
           />
         </View>
       ))}
-      {outcome != null && <OutcomeCard outcome={outcome} />}
+      {outcome != null && <OutcomeCard outcome={outcome} testID='connect-remembered-outcome' />}
     </Section>
   )
 }
@@ -134,7 +134,7 @@ function ConnectedElsewhere({ onSelect }: { onSelect: (id: string) => void }) {
           />
         </View>
       ))}
-      {outcome != null && <OutcomeCard outcome={outcome} />}
+      {outcome != null && <OutcomeCard outcome={outcome} testID='list-system-connected-outcome' />}
     </Section>
   )
 }

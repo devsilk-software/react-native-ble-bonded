@@ -1,0 +1,23 @@
+appId: ${APP_ID}
+name: Connecting gives up after its timeout
+tags:
+  - slow
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/select.yaml
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /advertising?on=false
+
+- tapOn:
+    id: connect
+# The example connects with the default timeout, 30 seconds.
+- extendedWaitUntil:
+    visible:
+      id: connection-outcome-code
+      text: timeout
+    timeout: 50000
+- assertVisible:
+    id: connection-state
+    text: disconnected

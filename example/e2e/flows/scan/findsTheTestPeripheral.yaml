@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: Scan finds the test peripheral, with and without the service filter
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: scan-toggle
+
+- scrollUntilVisible:
+    element:
+      id: device-Bonded Test
+    direction: DOWN
+    timeout: 30000
+# Without the filter the scan starts again and lists every device nearby, the test peripheral among them.
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: scan-test-only
+
+- scrollUntilVisible:
+    element:
+      id: device-Bonded Test
+    direction: DOWN
+    timeout: 30000
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: scan-toggle
+
+- assertVisible: Tap Scan to look for devices.

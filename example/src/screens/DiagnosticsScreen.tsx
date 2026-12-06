@@ -42,7 +42,7 @@ export function DiagnosticsScreen({
           <>
             <View style={styles.setting}>
               <Text variant='bodyMedium'>Record reads and writes too</Text>
-              <Toggle value={isGatt} onValueChange={toggleGatt} />
+              <Toggle value={isGatt} onValueChange={toggleGatt} testID='diagnostics-gatt-toggle' />
             </View>
             {/* Only once something is recorded: there's nothing to share or clear before. */}
             {events.length > 0 && (

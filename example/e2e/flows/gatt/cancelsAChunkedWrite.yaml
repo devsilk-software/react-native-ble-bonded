@@ -8,7 +8,7 @@ name: Cancels a chunked write under way, and the next operation works at once
 - runScript:
     file: ../../scripts/peripheral.js
     env:
-      REQUEST: POST /write-delay?ms=1500
+      REQUEST: POST /write-delay?ms=3000
 - runFlow:
     file: ../../helpers/tap.yaml
     env:

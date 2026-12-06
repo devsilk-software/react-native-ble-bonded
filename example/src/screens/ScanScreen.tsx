@@ -40,7 +40,7 @@ export function ScanScreen({ onSelect }: { onSelect: (id: string) => void }) {
 
 // ble.connect() without arguments: what a one-device app calls at startup.
 function Remembered({ onSelect }: { onSelect: (id: string) => void }) {
-  const remembered = useRememberedDevices()
+  const { devices: remembered, isLoaded } = useRememberedDevices()
   const [isConnecting, setIsConnecting] = useState(false)
   const [outcome, setOutcome] = useState<Outcome>()
 
@@ -60,7 +60,7 @@ function Remembered({ onSelect }: { onSelect: (id: string) => void }) {
 
   return (
     <Section title='Remembered'>
-      {remembered.length === 0 && (
+      {isLoaded && remembered.length === 0 && (
         <Text variant='bodyMedium' testID='remembered-count'>
           None yet: a device is remembered once it connects.
         </Text>

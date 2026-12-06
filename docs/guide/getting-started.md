@@ -10,7 +10,7 @@ Install Bonded first: [Install](./install.md).
 All the code goes in one file, `App.tsx`, with these imports at the top:
 
 ```tsx
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Alert, Button, FlatList, Pressable, Text, View } from 'react-native'
 import { ble, BleError } from 'react-native-ble-bonded'
 import { useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
@@ -124,16 +124,10 @@ starts, so it waits for them before choosing a screen:
 
 ```tsx
 export default function App() {
-  const [hasLoaded, setHasLoaded] = useState(false)
-  const [monitor] = useRememberedDevices() // most recently connected first
+  const { devices, isLoaded } = useRememberedDevices()
+  const monitor = devices[0] // most recently connected first
 
-  useEffect(() => {
-    const done = () => setHasLoaded(true)
-    // When they can't load, the app starts at the list.
-    ble.getRememberedDevices().then(done, done)
-  }, [])
-
-  if (!hasLoaded) return null
+  if (!isLoaded) return null
   return monitor == null ? <Nearby /> : <Monitor id={monitor.id} />
 }
 ```

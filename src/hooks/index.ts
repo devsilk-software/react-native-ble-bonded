@@ -1,3 +1,5 @@
+// Each entry point starts Bonded itself: an app may import only one of them.
+import '../api/start'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ble,

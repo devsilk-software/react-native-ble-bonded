@@ -11,6 +11,9 @@ import { testNotify, testRead, testSecure, testService, testWrite } from '../tes
 
 const ascii = (text: string) => Uint8Array.from(text, (character) => character.charCodeAt(0))
 
+// Long enough to tell a limit from no limit, short enough to wait for in a test.
+const reconnectLimit = 20_000
+
 // 0, 1, 2, … 255, 0, …: the test peripheral checks that the chunks arrive in this order.
 const countingPattern = Uint8Array.from({ length: 2_000 }, (_, index) => index % 256)
 
@@ -23,6 +26,7 @@ export function DeviceScreen({ id }: { id: string }) {
   const chunkedWrite = useRef<AbortController>(undefined)
   // Reconnecting after a drop is Bonded's default; the switch is here to try a connection without it.
   const [isReconnectOn, setIsReconnectOn] = useState(true)
+  const [isReconnectLimited, setIsReconnectLimited] = useState(false)
   const [isAssociated, setIsAssociated] = useState(false)
   useEffect(() => {
     if (Platform.OS !== 'android') return
@@ -87,12 +91,25 @@ export function DeviceScreen({ id }: { id: string }) {
             <Toggle value={isReconnectOn} onValueChange={setIsReconnectOn} testID='auto-reconnect' />
           </View>
         )}
+        {device.connectionState === 'disconnected' && isReconnectOn && (
+          <View style={styles.setting}>
+            <Text variant='bodyMedium'>Stop reconnecting after {reconnectLimit / 1000} s</Text>
+            <Toggle value={isReconnectLimited} onValueChange={setIsReconnectLimited} testID='reconnect-timeout' />
+          </View>
+        )}
         {/* Only the actions that can work now: no Connect while connected, no Disconnect while disconnected. */}
         <ButtonRow>
           {device.connectionState === 'disconnected' && (
             <Button
               mode='contained'
-              onPress={run('connect', 'connection', async () => (await device.connect({ autoReconnect: isReconnectOn }), 'Connected'))}
+              onPress={run(
+                'connect',
+                'connection',
+                async () => (
+                  await device.connect({ autoReconnect: isReconnectOn, reconnectTimeout: isReconnectLimited ? reconnectLimit : undefined }),
+                  'Connected'
+                )
+              )}
               testID='connect'
             >
               Connect

@@ -363,7 +363,8 @@ export const ble = {
   /**
    * A handle for the device with this ID. Cheap: create one wherever it's needed. Without an ID, the one
    * remembered device, or `undefined` when none is; throws when several are, since it can't know which. Read
-   * without an ID once remembered devices have loaded, for example after `await ble.getRememberedDevices()`.
+   * without an ID once remembered devices have loaded: after `await ble.getRememberedDevices()`, or in a component
+   * once `useRememberedDevices()` says `isLoaded`.
    */
   device: deviceHandle,
 

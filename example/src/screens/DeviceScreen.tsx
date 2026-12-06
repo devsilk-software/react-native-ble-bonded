@@ -106,7 +106,7 @@ export function DeviceScreen({ id }: { id: string }) {
                 'connect',
                 'connection',
                 async () => (
-                  await device.connect({ autoReconnect: isReconnectOn, reconnectTimeout: isReconnectLimited ? reconnectLimit : 0 }),
+                  await device.connect({ autoReconnect: isReconnectOn, reconnectTimeout: isReconnectLimited ? reconnectLimit : undefined }),
                   'Connected'
                 )
               )}

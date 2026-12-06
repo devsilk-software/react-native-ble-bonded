@@ -21,6 +21,25 @@ waits for the device, quit, tap Connect on the phone, then start the tool again.
 | Secure | `b0ed0006-0000-4000-8000-00000000b0ed` | needs an encrypted connection; reads `bonded` once paired. It shows `device.createBond()` failing with `pairingRequired`, not pairing: see below |
 | Notify | `b0ed0004-0000-4000-8000-00000000b0ed` | every second while subscribed, the seconds since the tool started; it never resets. Its user description descriptor (`2901`) reads `Counter` and is read-only |
 
+## Driven by tests
+
+Started with `--control-port`, the tool also listens on `127.0.0.1` for the end-to-end tests ([`example/e2e`](../../example/e2e)),
+which reset it, read what the phone sent and change how it behaves:
+
+```sh
+swift run TestPeripheral --control-port 8737
+curl http://127.0.0.1:8737/state
+```
+
+| Request | Does |
+|---|---|
+| `GET /state` | what the peripheral holds, as JSON: whether it advertises, how many phones are subscribed, the counter, the reads and writes it got (`lastWrite` is the latest as text), how much of the counting pattern arrived in order |
+| `POST /reset` | forgets the reads and writes, advertises again, answers writes at once |
+| `POST /advertising?on=false` | stops advertising, so a phone that isn't connected can't find it; `on=true` starts again |
+| `POST /write-delay?ms=300` | answers each write with response after this long, so a test can cancel a long write |
+| `POST /bluetooth?on=false` | turns the Mac's Bluetooth off, which ends the link as a device going out of range does; `on=true` turns it on again. Refused unless the tool was started with `--allow-bluetooth-power`, because it disconnects everything else the Mac has on Bluetooth too |
+| `POST /wait?ms=2000` | answers after this long, at most 30 s: a pause for a test that has none of its own |
+
 ## Not for bonding
 
 This tool can't test pairing or bonding. Use a peripheral that pairs for that: an nRF52 board, or an Android phone

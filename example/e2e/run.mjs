@@ -37,6 +37,7 @@ mkdirSync(results, { recursive: true })
 let peripheral
 let phone
 let flowRun
+let isPhoneBluetoothOff = false
 // Ctrl-C ends the flows and falls through to the tidying up below, which puts the Mac's Bluetooth back.
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
@@ -44,8 +45,9 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     flowRun?.kill(signal)
   })
 }
+let device
 try {
-  const device = valueOf('--device') ?? connectedPhone()
+  device = valueOf('--device') ?? connectedPhone()
   const app = isOn('--no-build') ? undefined : build()
   if (app != null && platform === 'android') run('adb', ['-s', device, 'install', '-r', app])
   peripheral = await startPeripheral()
@@ -59,8 +61,9 @@ try {
   process.exitCode ??= 1
 } finally {
   phone?.close()
+  // A flow that failed half way may have left Bluetooth off, on the phone or on the Mac.
+  if (isPhoneBluetoothOff) switchPhoneBluetooth(device, true)
   if (peripheral != null) {
-    // A flow that failed half way may have left the Mac's Bluetooth off.
     if (isOn('--drops')) await fetch(`http://127.0.0.1:${peripheralPort}/bluetooth?on=true`, { method: 'POST' }).catch(() => {})
     peripheral.kill()
   }
@@ -184,14 +187,19 @@ function controlPhone(device) {
       response.writeHead(404).end('{}')
       return
     }
-    const action = on === 'true' ? 'enable' : 'disable'
-    // Which of the two commands a phone has depends on its Android version.
-    const isSwitched = [
-      ['svc', 'bluetooth'],
-      ['cmd', 'bluetooth_manager'],
-    ].some((command) => spawnSync('adb', ['-s', device, 'shell', ...command, action]).status === 0)
-    response.writeHead(isSwitched ? 200 : 500, { 'Content-Type': 'application/json' }).end('{}')
+    response.writeHead(switchPhoneBluetooth(device, on === 'true') ? 200 : 500, { 'Content-Type': 'application/json' }).end('{}')
   }).listen(phonePort, '127.0.0.1')
+}
+
+function switchPhoneBluetooth(device, isOn) {
+  const action = isOn ? 'enable' : 'disable'
+  // Which of the two commands a phone has depends on its Android version.
+  const isSwitched = [
+    ['svc', 'bluetooth'],
+    ['cmd', 'bluetooth_manager'],
+  ].some((command) => spawnSync('adb', ['-s', device, 'shell', ...command, action]).status === 0)
+  if (isSwitched) isPhoneBluetoothOff = !isOn
+  return isSwitched
 }
 
 function flowFiles(path) {

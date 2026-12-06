@@ -8,10 +8,10 @@ name: A connection the app didn't end continues after the app starts again
     stopApp: true
 - extendedWaitUntil:
     visible:
-      id: remembered-Bonded Test
+      id: 'remembered-device-.*'
     timeout: 30000
 - tapOn:
-    id: remembered-Bonded Test
+    id: 'remembered-device-.*'
 # Nobody taps Connect: Bonded brings the connection back as the app starts.
 - extendedWaitUntil:
     visible:

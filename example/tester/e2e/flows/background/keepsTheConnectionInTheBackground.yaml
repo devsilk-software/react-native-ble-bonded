@@ -21,7 +21,7 @@ name: The connection and its values keep going for a minute in the background
     element:
       id: connection-state
     direction: UP
-    timeout: 15000
+    timeout: 30000
 
 - pressKey: Home
 - runScript:

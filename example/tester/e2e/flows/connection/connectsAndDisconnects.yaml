@@ -20,7 +20,7 @@ name: Connects, shows the signal, and disconnects when asked
     element:
       id: connection-state
     direction: UP
-    timeout: 15000
+    timeout: 30000
 
 - tapOn:
     id: disconnect

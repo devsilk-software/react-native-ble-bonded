@@ -8,12 +8,15 @@ name: Cancels a chunked write under way, and the next operation works at once
 - runScript:
     file: ../../scripts/peripheral.js
     env:
-      REQUEST: POST /write-delay?ms=3000
+      REQUEST: POST /write-delay?ms=5000
 - runFlow:
-    file: ../../helpers/tap.yaml
+    file: ../../helpers/find.yaml
     env:
       ID: write-chunked
-
+# The button's spinner never settles while the write runs, so Maestro mustn't wait for the screen to.
+- tapOn:
+    id: write-chunked
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: cancel-chunked
 - runFlow:

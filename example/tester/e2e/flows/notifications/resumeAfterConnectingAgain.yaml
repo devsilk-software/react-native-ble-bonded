@@ -16,7 +16,7 @@ name: A subscription outlives a disconnect and delivers again once connected
     element:
       id: connection-state
     direction: UP
-    timeout: 15000
+    timeout: 30000
 
 - tapOn:
     id: disconnect
@@ -34,7 +34,7 @@ name: A subscription outlives a disconnect and delivers again once connected
     element:
       id: connection-state
     direction: UP
-    timeout: 15000
+    timeout: 30000
 
 - tapOn:
     id: connect

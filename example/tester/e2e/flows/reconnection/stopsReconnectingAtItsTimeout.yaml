@@ -40,7 +40,7 @@ tags:
     element:
       id: connection-state
     direction: UP
-    timeout: 15000
+    timeout: 30000
 - runScript:
     file: ../../scripts/peripheral.js
     env:

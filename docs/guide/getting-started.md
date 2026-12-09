@@ -11,10 +11,9 @@ Install Bonded first: [Install](./install.md). The finished app is the repositor
 All the code goes in one file, `App.tsx`, with these imports at the top:
 
 ```tsx
-import { useState } from 'react'
 import { Alert, Button, FlatList, Pressable, Text, View } from 'react-native'
 import { ble, BleError } from 'react-native-ble-bonded'
-import { useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
+import { useConnectedDevices, useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
 
 const HEART_RATE = '180D'
 const MEASUREMENT = '2A37'
@@ -25,22 +24,19 @@ const MEASUREMENT = '2A37'
 `useScan()` scans while the component is mounted. It asks for Bluetooth permission and, on Android, asks the user to
 turn Bluetooth on, then lists each device once. Filtering by the heart-rate service (`180D`) keeps the list to
 heart-rate monitors. `connect()` resolves once the device is connected and its services are discovered, and remembers
-the device, so the app finds it again after a restart:
+the device, so the app finds it again after a restart. `useConnectedDevices()` says whether one is connecting:
 
 ```tsx
 function Nearby() {
   const { devices, isScanning, error, restart } = useScan({ services: [HEART_RATE], sort: 'signal' })
-  const [isConnecting, setIsConnecting] = useState(false)
+  const isConnecting = useConnectedDevices().some((device) => device.connectionState === 'connecting')
 
   const connect = async (id: string) => {
     if (isConnecting) return
-    setIsConnecting(true)
     try {
       await ble.device(id).connect()
     } catch (failure) {
       Alert.alert("Couldn't connect", failure instanceof BleError ? failure.message : String(failure))
-    } finally {
-      setIsConnecting(false)
     }
   }
 

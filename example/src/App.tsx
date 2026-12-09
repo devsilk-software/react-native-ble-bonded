@@ -1,25 +1,21 @@
 // The app the getting-started guide builds (docs/guide/getting-started.md), block for block.
-import { useState } from 'react'
 import { Alert, Button, FlatList, Pressable, Text, View } from 'react-native'
 import { ble, BleError } from 'react-native-ble-bonded'
-import { useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
+import { useConnectedDevices, useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
 
 const HEART_RATE = '180D'
 const MEASUREMENT = '2A37'
 
 function Nearby() {
   const { devices, isScanning, error, restart } = useScan({ services: [HEART_RATE], sort: 'signal' })
-  const [isConnecting, setIsConnecting] = useState(false)
+  const isConnecting = useConnectedDevices().some((device) => device.connectionState === 'connecting')
 
   const connect = async (id: string) => {
     if (isConnecting) return
-    setIsConnecting(true)
     try {
       await ble.device(id).connect()
     } catch (failure) {
       Alert.alert("Couldn't connect", failure instanceof BleError ? failure.message : String(failure))
-    } finally {
-      setIsConnecting(false)
     }
   }
 

@@ -5,15 +5,15 @@ back to it on the next launch. Any Bluetooth LE heart-rate strap or watch works 
 service: a strap while it's worn, a watch while it broadcasts heart rate. nRF Connect's GATT server on an Android phone
 works too, with the Heart Rate service in its advertisement.
 
-Install Bonded first: [Install](./install.md).
+Install Bonded first: [Install](./install.md). The finished app is the repository's example,
+[`example/src/App.tsx`](https://github.com/devsilk-software/react-native-ble-bonded/blob/master/example/src/App.tsx).
 
 All the code goes in one file, `App.tsx`, with these imports at the top:
 
 ```tsx
-import { useState } from 'react'
 import { Alert, Button, FlatList, Pressable, Text, View } from 'react-native'
 import { ble, BleError } from 'react-native-ble-bonded'
-import { useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
+import { useConnectedDevices, useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
 
 const HEART_RATE = '180D'
 const MEASUREMENT = '2A37'
@@ -24,22 +24,20 @@ const MEASUREMENT = '2A37'
 `useScan()` scans while the component is mounted. It asks for Bluetooth permission and, on Android, asks the user to
 turn Bluetooth on, then lists each device once. Filtering by the heart-rate service (`180D`) keeps the list to
 heart-rate monitors. `connect()` resolves once the device is connected and its services are discovered, and remembers
-the device, so the app finds it again after a restart:
+the device, so the app finds it again after a restart. `useConnectedDevices()` says whether one is connecting:
 
 ```tsx
 function Nearby() {
   const { devices, isScanning, error, restart } = useScan({ services: [HEART_RATE], sort: 'signal' })
-  const [isConnecting, setIsConnecting] = useState(false)
+  const connectedDevices = useConnectedDevices()
+  const isConnecting = connectedDevices.some((device) => device.connectionState === 'connecting')
 
   const connect = async (id: string) => {
     if (isConnecting) return
-    setIsConnecting(true)
     try {
       await ble.device(id).connect()
     } catch (failure) {
       Alert.alert("Couldn't connect", failure instanceof BleError ? failure.message : String(failure))
-    } finally {
-      setIsConnecting(false)
     }
   }
 

@@ -25,6 +25,7 @@ jobs:
       - run: yarn lint-ci
       - run: yarn test --ci
       - run: yarn check:behaviours
+      - run: yarn check:example
       - name: The example and the tester compile and bundle
         run: |
           yarn build

@@ -3,7 +3,7 @@ import Foundation
 
 // A test peripheral for Bonded's tester app (README.md). Run with `swift run` from tools/test-peripheral.
 //
-// It advertises the name "Bonded Test" (or --name) and one service with four characteristics:
+// It advertises the name "Bonded" (or --name) and one service with four characteristics:
 // - read:   a counter that grows on every read, as text
 // - write:  accepts writes with and without response and prints them; checks that the counting pattern the tester's
 //           chunked write sends (0, 1, 2, …) arrives in order

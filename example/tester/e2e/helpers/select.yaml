@@ -9,11 +9,11 @@ name: Find the test peripheral in a scan and open it
       ID: scan-toggle
 - scrollUntilVisible:
     element:
-      id: device-Bonded Test
+      id: device-Bonded
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: device-Bonded Test
+    id: device-Bonded
 - extendedWaitUntil:
     visible:
       id: connection-state

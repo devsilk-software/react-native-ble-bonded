@@ -16,7 +16,7 @@ name: Scan lists the test peripheral only while it advertises
       MS: 8000
 
 - assertNotVisible:
-    id: device-Bonded Test
+    id: device-Bonded
 - runScript:
     file: ../../scripts/peripheral.js
     env:
@@ -24,6 +24,6 @@ name: Scan lists the test peripheral only while it advertises
 
 - scrollUntilVisible:
     element:
-      id: device-Bonded Test
+      id: device-Bonded
     direction: DOWN
     timeout: 30000

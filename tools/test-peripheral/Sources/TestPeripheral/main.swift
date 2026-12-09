@@ -7,7 +7,7 @@ func log(_ message: String) {
 }
 
 let arguments = CommandLine.arguments
-let name = arguments.firstIndex(of: "--name").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "Bonded Test"
+let name = arguments.firstIndex(of: "--name").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "Bonded"
 let peripheral = Peripheral(name: name, canSwitchBluetooth: arguments.contains("--allow-bluetooth-power"))
 let controlPort = arguments.firstIndex(of: "--control-port").flatMap { arguments.indices.contains($0 + 1) ? UInt16(arguments[$0 + 1]) : nil }
 let control = controlPort.map { ControlServer(port: $0, peripheral: peripheral) }

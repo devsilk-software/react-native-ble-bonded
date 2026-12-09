@@ -45,6 +45,7 @@
     "test:ios": "swift test --package-path ios/BondedFeatures",
     "test:android": "cd android/BondedFeatures && ./gradlew test",
     "check:behaviours": "node scripts/check-behaviours.mjs",
+    "check:example": "node scripts/check-example.mjs",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",

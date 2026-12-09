@@ -5,7 +5,8 @@ back to it on the next launch. Any Bluetooth LE heart-rate strap or watch works 
 service: a strap while it's worn, a watch while it broadcasts heart rate. nRF Connect's GATT server on an Android phone
 works too, with the Heart Rate service in its advertisement.
 
-Install Bonded first: [Install](./install.md).
+Install Bonded first: [Install](./install.md). The finished app is the repository's example,
+[`example/src/App.tsx`](https://github.com/devsilk-software/react-native-ble-bonded/blob/master/example/src/App.tsx).
 
 All the code goes in one file, `App.tsx`, with these imports at the top:
 

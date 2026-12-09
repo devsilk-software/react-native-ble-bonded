@@ -25,6 +25,7 @@ jobs:
       - run: yarn lint-ci
       - run: yarn test --ci
       - run: yarn check:behaviours
+      - run: yarn check:example
       - name: Generated Nitro code is up to date
         run: yarn nitrogen && git diff --exit-code -- nitrogen Package.swift
 

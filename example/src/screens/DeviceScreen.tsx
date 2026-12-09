@@ -7,18 +7,19 @@ import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
 import { Section } from '../components/Section'
 import { Toggle } from '../components/Toggle'
-import { testNotify, testRead, testSecure, testService, testWrite } from '../testPeripheral'
+import { findTestPeripheral, macPeripheral, testPeripheralOf, type TestPeripheral } from '../testPeripheral'
 
 const ascii = (text: string) => Uint8Array.from(text, (character) => character.charCodeAt(0))
 
 // Long enough to tell a limit from no limit, short enough to wait for in a test.
 const reconnectLimit = 20_000
 
-// 0, 1, 2, … 255, 0, …: the test peripheral checks that the chunks arrive in this order.
+// 0, 1, 2, … 255, 0, …: the Mac test peripheral checks that the chunks arrive in this order.
 const countingPattern = Uint8Array.from({ length: 2_000 }, (_, index) => index % 256)
 
 export function DeviceScreen({ id }: { id: string }) {
   const device = useDevice(id)
+  const peripheral = useTestPeripheral(id)
   const [services, setServices] = useState<Service[]>()
   // Where the last action's outcome shows: next to the buttons that caused it.
   const [outcome, setOutcome] = useState<{ section: Area; outcome: Outcome }>()
@@ -168,7 +169,7 @@ export function DeviceScreen({ id }: { id: string }) {
                 onPress={run(
                   'readWhileReconnecting',
                   'connection',
-                  async () => `Read "${String.fromCharCode(...new Uint8Array(await device.read(testService, testRead)))}"`
+                  async () => `Read "${String.fromCharCode(...new Uint8Array(await device.read(peripheral.service, peripheral.readable)))}"`
                 )}
                 loading={busy === 'readWhileReconnecting'}
                 testID='read-while-reconnecting'
@@ -184,7 +185,7 @@ export function DeviceScreen({ id }: { id: string }) {
       {isConnected && (
         <Section title='Read and write'>
           <Text variant='bodySmall' style={styles.hint}>
-            Against the Mac test peripheral.
+            Against the {peripheral.name}.
           </Text>
           <ButtonRow>
             <Button
@@ -192,7 +193,7 @@ export function DeviceScreen({ id }: { id: string }) {
               onPress={run(
                 'read',
                 'gatt',
-                async () => `Read "${String.fromCharCode(...new Uint8Array(await device.read(testService, testRead)))}"`
+                async () => `Read "${String.fromCharCode(...new Uint8Array(await device.read(peripheral.service, peripheral.readable)))}"`
               )}
               loading={busy === 'read'}
               testID='read'
@@ -201,7 +202,11 @@ export function DeviceScreen({ id }: { id: string }) {
             </Button>
             <Button
               mode='contained-tonal'
-              onPress={run('write', 'gatt', async () => (await device.write(testService, testWrite, ascii('hello')), 'Wrote "hello"'))}
+              onPress={run(
+                'write',
+                'gatt',
+                async () => (await device.write(peripheral.service, peripheral.writable, ascii('hello')), 'Wrote "hello"')
+              )}
               loading={busy === 'write'}
               testID='write'
             >
@@ -213,7 +218,7 @@ export function DeviceScreen({ id }: { id: string }) {
                 'writeNoResponse',
                 'gatt',
                 async () => (
-                  await device.write(testService, testWrite, ascii('no response'), { withoutResponse: true }),
+                  await device.write(peripheral.service, peripheral.writable, ascii('no response'), { withoutResponse: true }),
                   'Wrote "no response" without response'
                 )
               )}
@@ -240,7 +245,7 @@ export function DeviceScreen({ id }: { id: string }) {
               onPress={run('chunked', 'gatt', async () => {
                 chunkedWrite.current = new AbortController()
                 const size = await device.getMaxWriteLength()
-                await device.writeChunked(testService, testWrite, countingPattern, { signal: chunkedWrite.current.signal })
+                await device.writeChunked(peripheral.service, peripheral.writable, countingPattern, { signal: chunkedWrite.current.signal })
                 return `Wrote ${countingPattern.length} bytes in ${Math.ceil(countingPattern.length / size)} chunks of up to ${size}`
               })}
               loading={busy === 'chunked'}
@@ -254,32 +259,37 @@ export function DeviceScreen({ id }: { id: string }) {
               </Button>
             )}
           </ButtonRow>
-          <Text variant='bodySmall' style={styles.subtitle}>
-            Cancelling
-          </Text>
-          <ButtonRow>
-            <Button
-              mode='contained-tonal'
-              onPress={run('queuedReads', 'gatt', async () => {
-                // Each read starts on its own native task, so the pauses set the order. With the peripheral answering
-                // late (the flow asks it to), the first read is still under way when the second is cancelled in the queue.
-                const second = new AbortController()
-                const first = device.read(testService, testRead)
-                await pause(300)
-                const reads = [first, device.read(testService, testRead, { signal: second.signal })]
-                await pause(300)
-                reads.push(device.read(testService, testRead))
-                await pause(300)
-                second.abort()
-                const results = await Promise.allSettled(reads)
-                return results.map((read, index) => `Read ${index + 1}: ${describeRead(read)}`).join(', ')
-              })}
-              loading={busy === 'queuedReads'}
-              testID='cancel-queued-read'
-            >
-              Read three times, cancel the second while queued
-            </Button>
-          </ButtonRow>
+          {/* Only the Mac test peripheral can answer late, which keeps the second read waiting long enough to cancel. */}
+          {peripheral === macPeripheral && (
+            <>
+              <Text variant='bodySmall' style={styles.subtitle}>
+                Cancelling
+              </Text>
+              <ButtonRow>
+                <Button
+                  mode='contained-tonal'
+                  onPress={run('queuedReads', 'gatt', async () => {
+                    // Each read starts on its own native task, so the pauses set the order. With the peripheral answering
+                    // late (the flow asks it to), the first read is still under way when the second is cancelled in the queue.
+                    const second = new AbortController()
+                    const first = device.read(peripheral.service, peripheral.readable)
+                    await pause(300)
+                    const reads = [first, device.read(peripheral.service, peripheral.readable, { signal: second.signal })]
+                    await pause(300)
+                    reads.push(device.read(peripheral.service, peripheral.readable))
+                    await pause(300)
+                    second.abort()
+                    const results = await Promise.allSettled(reads)
+                    return results.map((read, index) => `Read ${index + 1}: ${describeRead(read)}`).join(', ')
+                  })}
+                  loading={busy === 'queuedReads'}
+                  testID='cancel-queued-read'
+                >
+                  Read three times, cancel the second while queued
+                </Button>
+              </ButtonRow>
+            </>
+          )}
           <Text variant='bodySmall' style={styles.subtitle}>
             Descriptors
           </Text>
@@ -290,7 +300,7 @@ export function DeviceScreen({ id }: { id: string }) {
                 'readDescriptor',
                 'gatt',
                 async () =>
-                  `Read the counter's description: "${String.fromCharCode(...new Uint8Array(await device.readDescriptor(testService, testNotify, '2901')))}"`
+                  `Read the counter's description: "${String.fromCharCode(...new Uint8Array(await device.readDescriptor(peripheral.service, peripheral.counter, '2901')))}"`
               )}
               loading={busy === 'readDescriptor'}
               testID='read-descriptor'
@@ -307,7 +317,10 @@ export function DeviceScreen({ id }: { id: string }) {
               onPress={run(
                 'tooLong',
                 'gatt',
-                async () => (await device.write(testService, testWrite, new Uint8Array(600), { withoutResponse: true }), undefined)
+                async () => (
+                  await device.write(peripheral.service, peripheral.writable, new Uint8Array(600), { withoutResponse: true }),
+                  undefined
+                )
               )}
               testID='write-too-long'
             >
@@ -315,7 +328,7 @@ export function DeviceScreen({ id }: { id: string }) {
             </Button>
             <Button
               mode='outlined'
-              onPress={run('wrongOp', 'gatt', async () => (await device.read(testService, testWrite), undefined))}
+              onPress={run('wrongOp', 'gatt', async () => (await device.read(peripheral.service, peripheral.writeOnly), undefined))}
               testID='read-write-only'
             >
               Read a write-only characteristic
@@ -325,7 +338,10 @@ export function DeviceScreen({ id }: { id: string }) {
               onPress={run(
                 'writeCccd',
                 'gatt',
-                async () => (await device.writeDescriptor(testService, testNotify, '2902', new Uint8Array([1, 0])), undefined)
+                async () => (
+                  await device.writeDescriptor(peripheral.service, peripheral.counter, '2902', new Uint8Array([1, 0])),
+                  undefined
+                )
               )}
               testID='write-notification-descriptor'
             >
@@ -336,7 +352,7 @@ export function DeviceScreen({ id }: { id: string }) {
               onPress={run(
                 'writeReadOnly',
                 'gatt',
-                async () => (await device.writeDescriptor(testService, testNotify, '2901', ascii('Count')), undefined)
+                async () => (await device.writeDescriptor(peripheral.service, peripheral.counter, '2901', ascii('Count')), undefined)
               )}
               testID='write-read-only-descriptor'
             >
@@ -371,7 +387,7 @@ export function DeviceScreen({ id }: { id: string }) {
                   'pair',
                   'bonding',
                   async () => (
-                    await device.createBond({ trigger: { service: testService, characteristic: testSecure } }),
+                    await device.createBond({ trigger: { service: peripheral.service, characteristic: peripheral.secure } }),
                     'Paired: encrypted reads work'
                   )
                 )}
@@ -520,10 +536,11 @@ function useBondState(id: string): BondState | undefined {
   return state
 }
 
-// The Mac test peripheral's counter, live. The subscription outlives disconnects while this stays on, and ends
+// The test peripheral's counter, live. The subscription outlives disconnects while this stays on, and ends
 // when the device is forgotten.
 function Notifications({ id, isConnected }: { id: string; isConnected: boolean }) {
   const [isOn, setIsOn] = useState(false)
+  const peripheral = useTestPeripheral(id)
   // Subscribe is offered only while connected; once on, it stays on across disconnects until Stop or Forget.
   if (!isOn && !isConnected) return null
   return (
@@ -532,7 +549,7 @@ function Notifications({ id, isConnected }: { id: string; isConnected: boolean }
         <LiveValue id={id} onEnd={() => setIsOn(false)} />
       ) : (
         <Text variant='bodySmall' style={styles.hint}>
-          The Mac test peripheral counts up every second.
+          The {peripheral.name} counts up every second.
         </Text>
       )}
       <ButtonRow>
@@ -557,7 +574,8 @@ function SignalChip({ id }: { id: string }) {
 
 function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
   const device = useDevice(id)
-  const { isSubscribed, value, error } = useNotifications(device, testService, testNotify)
+  const peripheral = useTestPeripheral(id)
+  const { isSubscribed, value, error } = useNotifications(device, peripheral.service, peripheral.counter)
   // The subscription ended without Stop: the device was forgotten.
   const wasSubscribed = useRef(false)
   useEffect(() => {
@@ -567,7 +585,7 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
   return (
     <>
       <Text variant='headlineSmall' testID='notified-value'>
-        {value == null ? 'Waiting for a value…' : String.fromCharCode(...new Uint8Array(value))}
+        {value == null ? 'Waiting for a value…' : peripheral.counterText(value)}
       </Text>
       {device.connectionState !== 'connected' && (
         <Text variant='bodySmall' style={styles.hint} testID='notifications-paused'>
@@ -577,6 +595,25 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
       {error != null && <OutcomeCard outcome={outcomeOf(error)} testID='notifications-outcome' />}
     </>
   )
+}
+
+// The peripheral this device is, from its services once it has connected.
+function useTestPeripheral(id: string): TestPeripheral {
+  const device = useDevice(id)
+  const isConnected = device.connectionState === 'connected'
+  const [, setFound] = useState<TestPeripheral>()
+  useEffect(() => {
+    if (!isConnected) return
+    let isCurrent = true
+    findTestPeripheral(id, ble.device(id).name).then(
+      (peripheral) => isCurrent && setFound(peripheral),
+      () => {}
+    )
+    return () => {
+      isCurrent = false
+    }
+  }, [id, isConnected])
+  return testPeripheralOf(id, device.name)
 }
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

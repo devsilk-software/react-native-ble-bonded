@@ -8,7 +8,8 @@ const MEASUREMENT = '2A37'
 
 function Nearby() {
   const { devices, isScanning, error, restart } = useScan({ services: [HEART_RATE], sort: 'signal' })
-  const isConnecting = useConnectedDevices().some((device) => device.connectionState === 'connecting')
+  const connected = useConnectedDevices()
+  const isConnecting = connected.some((device) => device.connectionState === 'connecting')
 
   const connect = async (id: string) => {
     if (isConnecting) return

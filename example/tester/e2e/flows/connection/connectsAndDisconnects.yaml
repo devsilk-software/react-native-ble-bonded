@@ -5,11 +5,11 @@ name: Connects, shows the signal, and disconnects when asked
 - runFlow: ../../helpers/connect.yaml
 
 - assertVisible:
-    id: is-remembered
+    id: '^is-remembered$'
 - extendedWaitUntil:
     visible:
-      id: rssi
-      text: '-?\d+ dBm'
+      id: '^rssi$'
+      text: '^(?:-?\d+ dBm)$'
     timeout: 10000
 - runFlow:
     file: ../../helpers/expect.yaml
@@ -18,16 +18,17 @@ name: Connects, shows the signal, and disconnects when asked
       TEXT: 'Connected'
 - scrollUntilVisible:
     element:
-      id: connection-state
+      id: '^connection-state$'
     direction: UP
     timeout: 30000
+    centerElement: true
 
 - tapOn:
-    id: disconnect
+    id: '^disconnect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: disconnected
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
     timeout: 15000
 - runFlow:
     file: ../../helpers/expect.yaml

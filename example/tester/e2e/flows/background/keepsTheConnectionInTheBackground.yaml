@@ -4,9 +4,9 @@ name: The connection and its values keep going for a minute in the background
 - runFlow: ../../helpers/start.yaml
 
 - tapOn:
-    id: tab-diagnostics
+    id: '^tab-diagnostics$'
 - tapOn:
-    id: diagnostics-toggle
+    id: '^diagnostics-toggle$'
 - runFlow: ../../helpers/connect.yaml
 - runFlow:
     file: ../../helpers/tap.yaml
@@ -19,9 +19,10 @@ name: The connection and its values keep going for a minute in the background
       TEXT: 'tick \d+'
 - scrollUntilVisible:
     element:
-      id: connection-state
+      id: '^connection-state$'
     direction: UP
     timeout: 30000
+    centerElement: true
 
 - pressKey: Home
 - runScript:
@@ -34,8 +35,8 @@ name: The connection and its values keep going for a minute in the background
     stopApp: false
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: connected
+      id: '^connection-state$'
+      text: '^(?:connected)$'
     timeout: 15000
 - runScript:
     file: ../../scripts/peripheralUntil.js
@@ -48,7 +49,7 @@ name: The connection and its values keep going for a minute in the background
 
 # The peripheral's counter is the seconds since it started, so the value on screen says how fresh it is.
 - copyTextFrom:
-    id: notified-value
+    id: '^notified-value$'
 - runScript:
     file: ../../scripts/peripheral.js
     env:
@@ -57,5 +58,5 @@ name: The connection and its values keep going for a minute in the background
 - assertTrue: ${Math.abs(parseInt(maestro.copiedText.replace('tick ', ''), 10) - output.peripheral.counter) <= 3}
 
 - tapOn:
-    id: tab-diagnostics
+    id: '^tab-diagnostics$'
 - assertNotVisible: '(?s)reconnecting.*'

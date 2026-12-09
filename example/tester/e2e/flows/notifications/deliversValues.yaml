@@ -14,7 +14,7 @@ name: Subscribes, receives the counter every second, and unsubscribes
       TEXT: 'tick \d+'
 
 - copyTextFrom:
-    id: notified-value
+    id: '^notified-value$'
 - evalScript: ${output.earlier = maestro.copiedText}
 - runScript:
     file: ../../scripts/wait.js
@@ -22,7 +22,7 @@ name: Subscribes, receives the counter every second, and unsubscribes
       MS: 3000
 
 - copyTextFrom:
-    id: notified-value
+    id: '^notified-value$'
 - assertTrue: ${maestro.copiedText !== output.earlier}
 - runScript:
     file: ../../scripts/peripheralUntil.js
@@ -38,4 +38,4 @@ name: Subscribes, receives the counter every second, and unsubscribes
       EXPECT: '{"subscribers":0}'
 
 - assertNotVisible:
-    id: notified-value
+    id: '^notified-value$'

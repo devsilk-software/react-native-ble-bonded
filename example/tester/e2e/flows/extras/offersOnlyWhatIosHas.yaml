@@ -11,8 +11,8 @@ tags:
       ID: services
 
 - assertNotVisible:
-    id: priority-high
+    id: '^priority-high$'
 - assertNotVisible:
-    id: associate
+    id: '^associate$'
 - assertNotVisible:
-    id: bond-state
+    id: '^bond-state$'

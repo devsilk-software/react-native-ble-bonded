@@ -15,10 +15,10 @@ name: Cancels a chunked write under way, and the next operation works at once
       ID: write-chunked
 # The button's spinner never settles while the write runs, so Maestro mustn't wait for the screen to.
 - tapOn:
-    id: write-chunked
+    id: '^write-chunked$'
     waitToSettleTimeoutMs: 500
 - tapOn:
-    id: cancel-chunked
+    id: '^cancel-chunked$'
 - runFlow:
     file: ../../helpers/expect.yaml
     env:

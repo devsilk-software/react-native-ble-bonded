@@ -20,8 +20,9 @@ name: Reads a descriptor and lists the device's services
 
 - scrollUntilVisible:
     element:
-      text: '(?is).*b0ed0004-0000-4000-8000-00000000b0ed.*'
+      text: '^(?:(?is).*b0ed0004-0000-4000-8000-00000000b0ed.*)$'
     direction: DOWN
     timeout: 45000
+    centerElement: true
 - assertVisible: '(?is).*descriptor [0-9a-f-]*2901.*'
 - assertVisible: '(?is).*descriptor [0-9a-f-]*2902.*'

@@ -5,24 +5,24 @@ name: Remembers a device, connects to it without a scan, and forgets it
 - runFlow: ../../helpers/connect.yaml
 
 - tapOn:
-    id: disconnect
+    id: '^disconnect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: disconnected
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
     timeout: 15000
 
 - tapOn:
-    id: tab-scan
+    id: '^tab-scan$'
 - assertVisible:
-    id: 'remembered-device-.*'
+    id: '^remembered-device-.*$'
 # One remembered device: this is ble.connect() without arguments.
 - tapOn:
-    id: connect-remembered
+    id: '^connect-remembered$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: connected
+      id: '^connection-state$'
+      text: '^(?:connected)$'
     timeout: 45000
 - runFlow:
     file: ../../helpers/tap.yaml
@@ -35,13 +35,13 @@ name: Remembers a device, connects to it without a scan, and forgets it
       TEXT: 'Forgotten'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: disconnected
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
     timeout: 15000
 
 - assertNotVisible:
-    id: is-remembered
+    id: '^is-remembered$'
 - tapOn:
-    id: tab-scan
+    id: '^tab-scan$'
 - assertVisible:
-    id: remembered-count
+    id: '^remembered-count$'

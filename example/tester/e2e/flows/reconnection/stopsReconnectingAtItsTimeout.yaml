@@ -7,13 +7,13 @@ tags:
 - runFlow: ../../helpers/select.yaml
 
 - tapOn:
-    id: reconnect-timeout
+    id: '^reconnect-timeout$'
 - tapOn:
-    id: connect
+    id: '^connect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: connected
+      id: '^connection-state$'
+      text: '^(?:connected)$'
     timeout: 45000
 - runScript:
     file: ../../scripts/peripheral.js
@@ -21,15 +21,15 @@ tags:
       REQUEST: POST /bluetooth?on=false
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: reconnecting
+      id: '^connection-state$'
+      text: '^(?:reconnecting)$'
     timeout: 45000
 
 # The example stops after 20 s.
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: disconnected
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
     timeout: 40000
 - runFlow:
     file: ../../helpers/expect.yaml
@@ -38,9 +38,10 @@ tags:
       TEXT: 'Last disconnect: (outOfRange|deviceDisconnected).*'
 - scrollUntilVisible:
     element:
-      id: connection-state
+      id: '^connection-state$'
     direction: UP
     timeout: 30000
+    centerElement: true
 - runScript:
     file: ../../scripts/peripheral.js
     env:
@@ -54,5 +55,5 @@ tags:
     env:
       MS: 15000
 - assertVisible:
-    id: connection-state
-    text: disconnected
+    id: '^connection-state$'
+    text: '^(?:disconnected)$'

@@ -4,12 +4,15 @@ name: Scroll to an element
 ---
 - scrollUntilVisible:
     element:
-      id: ${ID}
+      id: '^${ID}$'
     direction: DOWN
     timeout: 30000
+    # In the middle of the screen, never under the fixed header, where a tap lands on the header.
+    centerElement: true
     optional: true
 - scrollUntilVisible:
     element:
-      id: ${ID}
+      id: '^${ID}$'
     direction: UP
     timeout: 30000
+    centerElement: true

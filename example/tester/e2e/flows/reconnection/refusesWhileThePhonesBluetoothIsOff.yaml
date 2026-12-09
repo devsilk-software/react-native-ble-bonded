@@ -11,14 +11,14 @@ tags:
 
 - extendedWaitUntil:
     visible:
-      id: bluetooth-state
-      text: 'Bluetooth: poweredOff'
+      id: '^bluetooth-state$'
+      text: '^(?:Bluetooth: poweredOff)$'
     timeout: 20000
 - tapOn:
-    id: list-system-connected
+    id: '^list-system-connected$'
 # Bonded first asks to turn Bluetooth on, in Android's own dialog; the answer here is no.
 - tapOn:
-    text: "(?i)deny|don.t allow|ablehnen|nicht zulassen"
+    text: '^(?:(?i)deny|don.t allow|ablehnen|nicht zulassen)$'
     optional: true
 - runFlow:
     file: ../../helpers/expect.yaml
@@ -31,7 +31,7 @@ tags:
       ID: scan-toggle
 # Bonded first asks to turn Bluetooth on, in Android's own dialog; the answer here is no.
 - tapOn:
-    text: "(?i)deny|don.t allow|ablehnen|nicht zulassen"
+    text: '^(?:(?i)deny|don.t allow|ablehnen|nicht zulassen)$'
     optional: true
 - runFlow:
     file: ../../helpers/expect.yaml
@@ -45,6 +45,6 @@ tags:
 
 - extendedWaitUntil:
     visible:
-      id: bluetooth-state
-      text: 'Bluetooth: poweredOn'
+      id: '^bluetooth-state$'
+      text: '^(?:Bluetooth: poweredOn)$'
     timeout: 20000

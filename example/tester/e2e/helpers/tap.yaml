@@ -7,4 +7,4 @@ name: Scroll to an element and tap it
     env:
       ID: ${ID}
 - tapOn:
-    id: ${ID}
+    id: '^${ID}$'

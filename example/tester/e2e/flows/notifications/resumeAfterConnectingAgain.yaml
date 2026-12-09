@@ -14,16 +14,17 @@ name: A subscription outlives a disconnect and delivers again once connected
       TEXT: 'tick \d+'
 - scrollUntilVisible:
     element:
-      id: connection-state
+      id: '^connection-state$'
     direction: UP
     timeout: 30000
+    centerElement: true
 
 - tapOn:
-    id: disconnect
+    id: '^disconnect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: disconnected
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
     timeout: 15000
 - runFlow:
     file: ../../helpers/expect.yaml
@@ -32,16 +33,17 @@ name: A subscription outlives a disconnect and delivers again once connected
       TEXT: '(?s)Disconnected: .*'
 - scrollUntilVisible:
     element:
-      id: connection-state
+      id: '^connection-state$'
     direction: UP
     timeout: 30000
+    centerElement: true
 
 - tapOn:
-    id: connect
+    id: '^connect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: connected
+      id: '^connection-state$'
+      text: '^(?:connected)$'
     timeout: 45000
 
 # Nobody subscribes again: the values come back by themselves.
@@ -51,7 +53,7 @@ name: A subscription outlives a disconnect and delivers again once connected
       ID: notified-value
 
 - copyTextFrom:
-    id: notified-value
+    id: '^notified-value$'
 - evalScript: ${output.earlier = maestro.copiedText}
 - runScript:
     file: ../../scripts/wait.js
@@ -59,8 +61,8 @@ name: A subscription outlives a disconnect and delivers again once connected
       MS: 3000
 
 - copyTextFrom:
-    id: notified-value
+    id: '^notified-value$'
 - assertTrue: ${maestro.copiedText !== output.earlier}
 
 - assertNotVisible:
-    id: notifications-paused
+    id: '^notifications-paused$'

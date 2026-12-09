@@ -11,8 +11,8 @@ tags:
       REQUEST: POST /bluetooth?on=false
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: reconnecting
+      id: '^connection-state$'
+      text: '^(?:reconnecting)$'
     timeout: 45000
 - runFlow:
     file: ../../helpers/tap.yaml
@@ -26,12 +26,13 @@ tags:
       TEXT: 'timeout'
 - scrollUntilVisible:
     element:
-      id: connection-state
+      id: '^connection-state$'
     direction: UP
     timeout: 30000
+    centerElement: true
 - assertVisible:
-    id: connection-state
-    text: reconnecting
+    id: '^connection-state$'
+    text: '^(?:reconnecting)$'
 - runScript:
     file: ../../scripts/peripheral.js
     env:
@@ -42,6 +43,6 @@ tags:
       EXPECT: '{"isAdvertising":true}'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: connected
+      id: '^connection-state$'
+      text: '^(?:connected)$'
     timeout: 120000

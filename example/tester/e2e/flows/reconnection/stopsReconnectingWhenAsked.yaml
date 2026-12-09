@@ -11,16 +11,16 @@ tags:
       REQUEST: POST /bluetooth?on=false
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: reconnecting
+      id: '^connection-state$'
+      text: '^(?:reconnecting)$'
     timeout: 45000
 
 - tapOn:
-    id: disconnect
+    id: '^disconnect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: disconnected
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
     timeout: 15000
 - runScript:
     file: ../../scripts/peripheral.js
@@ -36,5 +36,5 @@ tags:
       MS: 15000
 
 - assertVisible:
-    id: connection-state
-    text: disconnected
+    id: '^connection-state$'
+    text: '^(?:disconnected)$'

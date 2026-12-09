@@ -141,6 +141,10 @@ function build() {
   return join(derivedData, 'Build', 'Products', 'Release-iphoneos', 'BondedExample.app')
 }
 
+function isPassingReport(junit) {
+  return junit.includes('<testsuite') && !/(failures|errors)="[1-9]/.test(junit)
+}
+
 function teamId() {
   const team = process.env.E2E_TEAM_ID ?? process.env.DEVELOPMENT_TEAM
   if (team == null) throw new Error('Set E2E_TEAM_ID to your Apple development team: an iPhone only runs an app signed by one.')
@@ -242,23 +246,24 @@ function runFlows(device, app) {
   // Never spawnSync: the flows call the servers in this script while they run.
   flowRun = spawn(command, commandArgs, { stdio: 'inherit', cwd: e2e })
   // Maestro sometimes keeps running after it has written its report and printed the results: stop it a minute later.
-  // A run whose log stays still for 5 minutes is stuck, since no flow waits that long: stop it and fail.
+  // A run whose log stays still for 5 minutes is stuck, since no flow waits that long: stop it and fail. Android only:
+  // maestro-runner hasn't hung so far.
   const report = join(results, 'junit.xml')
   const log = join(results, 'maestro.log')
-  let isStoppedAfterReport = false
-  let isStuck = false
+  let isStopped = false
   let stopLater
+  let killLater
+  const stop = () => {
+    if (isStopped) return
+    isStopped = true
+    flowRun.kill()
+    // A Maestro that ignores the request to stop is ended outright.
+    killLater = setTimeout(() => flowRun.kill('SIGKILL'), 10_000)
+  }
   const reportCheck = setInterval(() => {
-    if (platform !== 'android') return
-    if (existsSync(log) && Date.now() - statSync(log).mtimeMs > 5 * 60_000) {
-      isStuck = true
-      flowRun.kill()
-    }
-    if (stopLater != null || !existsSync(report)) return
-    stopLater = setTimeout(() => {
-      isStoppedAfterReport = true
-      flowRun.kill()
-    }, 60_000)
+    if (platform !== 'android' || isStopped) return
+    if (existsSync(log) && Date.now() - statSync(log).mtimeMs > 5 * 60_000) stop()
+    if (stopLater == null && existsSync(report)) stopLater = setTimeout(stop, 60_000)
   }, 5_000)
   return new Promise((resolve, reject) => {
     flowRun.on('error', (error) =>
@@ -267,10 +272,11 @@ function runFlows(device, app) {
     flowRun.on('exit', (status) => {
       clearInterval(reportCheck)
       clearTimeout(stopLater)
+      clearTimeout(killLater)
       console.log(`\nResults: ${relative(process.cwd(), results)}`)
-      if (isStuck) reject(new Error("Maestro's log hasn't changed for 5 minutes, so the run was stopped. See maestro.log."))
-      else if (isStoppedAfterReport) resolve(/failures="[1-9]/.test(readFileSync(report, 'utf8')) ? 1 : 0)
-      else resolve(status ?? 1)
+      if (!isStopped) resolve(status ?? 1)
+      else if (existsSync(report)) resolve(isPassingReport(readFileSync(report, 'utf8')) ? 0 : 1)
+      else reject(new Error("Maestro's log hasn't changed for 5 minutes, so the run was stopped. See maestro.log."))
     })
   })
 }

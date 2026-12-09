@@ -30,8 +30,9 @@ yarn e2e:ios flows/gatt/readsAndWrites.yaml --no-build
 ```
 
 The script builds the tester in release mode and installs it, starts the test peripheral, runs the flows one after
-another and stops the peripheral. Reports, screenshots of failures and the peripheral's log land in `tester/e2e/results/`. The script stops Maestro when it
-hangs: a minute after it has written its report, or when its log hasn't changed for 5 minutes.
+another and stops the peripheral. Reports, screenshots of failures and the peripheral's log land in
+`tester/e2e/results/`. On Android the script stops Maestro when it hangs: a minute after it has written its report, or
+when its log hasn't changed for 5 minutes.
 
 | Flag | Does |
 |---|---|

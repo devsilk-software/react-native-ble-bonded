@@ -7,7 +7,7 @@ import { useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
 import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
 import { Section } from '../components/Section'
-import { testService } from '../testPeripheral'
+import { testServices } from '../testPeripheral'
 
 export function ScanScreen({ onSelect }: { onSelect: (id: string) => void }) {
   const [isScanning, setIsScanning] = useState(false)
@@ -18,7 +18,7 @@ export function ScanScreen({ onSelect }: { onSelect: (id: string) => void }) {
       <ConnectedElsewhere onSelect={onSelect} />
       <Section title='Scan'>
         <View style={styles.setting}>
-          <Text variant='bodyMedium'>Mac test peripheral only</Text>
+          <Text variant='bodyMedium'>Test peripherals only</Text>
           <Toggle value={isTestOnly} onValueChange={setIsTestOnly} testID='scan-test-only' />
         </View>
         <ButtonRow>
@@ -28,7 +28,7 @@ export function ScanScreen({ onSelect }: { onSelect: (id: string) => void }) {
         </ButtonRow>
       </Section>
       {isScanning ? (
-        <Devices onSelect={onSelect} services={isTestOnly ? [testService] : []} />
+        <Devices onSelect={onSelect} services={isTestOnly ? testServices : []} />
       ) : (
         <Text variant='bodyMedium' style={styles.hint}>
           Tap Scan to look for devices.
@@ -88,8 +88,8 @@ function Remembered({ onSelect }: { onSelect: (id: string) => void }) {
   )
 }
 
-// iOS lists only devices with one of these services: the test peripheral's, and a few common ones.
-const systemServices = [testService, '180A', '180D', '180F']
+// iOS lists only devices with one of these services: the test peripherals', and a few common ones.
+const systemServices = [...testServices, '180A', '180D', '180F']
 
 function ConnectedElsewhere({ onSelect }: { onSelect: (id: string) => void }) {
   const [devices, setDevices] = useState<Device[]>()

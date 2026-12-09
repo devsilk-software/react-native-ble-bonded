@@ -25,7 +25,14 @@ jobs:
       - run: yarn lint-ci
       - run: yarn test --ci
       - run: yarn check:behaviours
-      - run: yarn check:example
+      - name: The example and the tester compile and bundle
+        run: |
+          yarn build
+          cd example
+          yarn tsc --noEmit -p .
+          for entry in index index.tester; do
+            npx react-native bundle --entry-file "$entry.js" --platform android --dev false --bundle-output "$RUNNER_TEMP/$entry.bundle"
+          done
       - name: Generated Nitro code is up to date
         run: yarn nitrogen && git diff --exit-code -- nitrogen Package.swift
 

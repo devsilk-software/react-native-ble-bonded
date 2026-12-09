@@ -29,6 +29,16 @@ struct ChunkedWriteTests {
     #expect(await source.writes.allSatisfy { !$0.withResponse })
   }
 
+  @Test("never writes more than 512 bytes at once, even when the connection allows more")
+  func neverWritesMoreThan512BytesAtOnce() async throws {
+    let source = source()
+    await source.set(maxLength: 514) // an MTU of 517
+
+    #expect(try await GetMaxWriteLength(source: source)(on: device) == 512)
+    try await WriteChunked(source: source, bus: EventBus())([UInt8](repeating: 0, count: 1030), to: testCharacteristic, on: device, withResponse: true)
+    #expect(await source.writes.map(\.value.count) == [512, 512, 6])
+  }
+
   @Test("stops at the chunk that failed and says which one and how many bytes were sent before it")
   func stopsAtTheChunkThatFailed() async {
     let source = source()

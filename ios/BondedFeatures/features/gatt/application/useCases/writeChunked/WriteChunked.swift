@@ -26,7 +26,7 @@ public struct WriteChunked: Sendable {
         throw failure
       }
       guard !data.isEmpty else { return }
-      let size = try await source.maxWriteLength(on: id)
+      let size = cappedToAttributeLength(try await source.maxWriteLength(on: id))
       let chunks = Chunks.split(data, size: size)
       do {
         try await source.write(pieces: chunks, to: address, on: id, withResponse: withResponse, timeout: timeout)

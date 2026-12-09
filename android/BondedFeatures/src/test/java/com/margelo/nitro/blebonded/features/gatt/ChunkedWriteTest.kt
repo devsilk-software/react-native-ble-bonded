@@ -41,6 +41,14 @@ class ChunkedWriteTest : BehaviorSpec({
       source.writes.map { it.second }.toSet() shouldBe setOf(false)
     }
 
+    then("never writes more than 512 bytes at once, even when the connection allows more") {
+      val source = source()
+      source.maxLength = 514 // an MTU of 517, which Android asks for
+      GetMaxWriteLength(source)(device) shouldBe 512
+      WriteChunked(source, EventBus())(ByteArray(1030), testCharacteristic, device, withResponse = true)
+      source.writes.map { it.first.size } shouldBe listOf(512, 512, 6)
+    }
+
     then("stops at the chunk that failed and says which one and how many bytes were sent before it") {
       val source = source()
       source.failingPiece = 1 to BleError(BleError.Code.GATT_ERROR, "The device refused it", 14, attError = "unlikelyError")

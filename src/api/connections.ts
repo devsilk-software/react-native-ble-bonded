@@ -585,7 +585,8 @@ export class Device {
   }
 
   /**
-   * The most one write carries without being split, in bytes: the connection's MTU minus 3. The phone and the device
+   * The most one write carries without being split, in bytes: the connection's MTU minus 3, and never more
+   * than 512, the longest value Bluetooth allows. The phone and the device
    * agree on it each time they connect, so it differs between devices and phones; read it while connected. A write
    * with response still takes up to 512 bytes as a long write. Rejects with `notConnected` while the device isn't
    * connected.

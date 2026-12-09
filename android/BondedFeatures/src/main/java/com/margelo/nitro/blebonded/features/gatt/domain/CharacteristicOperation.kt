@@ -22,6 +22,12 @@ enum class CharacteristicOperation(val publicName: String, val properties: List<
 /** The longest value a write with response may carry: Bluetooth's limit for a characteristic's value. */
 const val MAX_ATTRIBUTE_LENGTH = 512
 
+/**
+ * The most one write may carry on a connection whose MTU allows [linkLength] bytes. Bluetooth caps a value at 512
+ * bytes, and an MTU of 517 allows 514: a longer write breaks the rule and some devices drop the connection over it.
+ */
+fun cappedToAttributeLength(linkLength: Int): Int = minOf(linkLength, MAX_ATTRIBUTE_LENGTH)
+
 /** The checks before anything is sent. Each failure names the problem, the values involved and what to do. */
 object OperationCheck {
   /** [properties] is null when the device has no such characteristic. */

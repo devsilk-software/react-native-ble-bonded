@@ -1,6 +1,6 @@
 # Test peripheral
 
-A Bluetooth Low Energy peripheral on the Mac, for trying Bonded's example app on a phone without other hardware.
+A Bluetooth Low Energy peripheral on the Mac, for trying Bonded's tester app (`example/tester`) on a phone without other hardware.
 
 ```sh
 cd tools/test-peripheral
@@ -17,13 +17,13 @@ waits for the device, quit, tap Connect on the phone, then start the tool again.
 |---|---|---|
 | Service | `b0ed0001-0000-4000-8000-00000000b0ed` | advertised, so a scan can filter on it |
 | Read | `b0ed0002-0000-4000-8000-00000000b0ed` | a counter that grows on every read |
-| Write | `b0ed0003-0000-4000-8000-00000000b0ed` | prints every write, with or without response; for the example app's chunked write (0, 1, 2, …) it prints how many bytes arrived in order, or `OUT OF ORDER` |
+| Write | `b0ed0003-0000-4000-8000-00000000b0ed` | prints every write, with or without response; for the tester's chunked write (0, 1, 2, …) it prints how many bytes arrived in order, or `OUT OF ORDER` |
 | Secure | `b0ed0006-0000-4000-8000-00000000b0ed` | needs an encrypted connection; reads `bonded` once paired. It shows `device.createBond()` failing with `pairingRequired`, not pairing: see below |
 | Notify | `b0ed0004-0000-4000-8000-00000000b0ed` | every second while subscribed, the seconds since the tool started; it never resets. Its user description descriptor (`2901`) reads `Counter` and is read-only |
 
 ## Driven by tests
 
-Started with `--control-port`, the tool also listens on `127.0.0.1` for the end-to-end tests ([`example/e2e`](../../example/e2e)),
+Started with `--control-port`, the tool also listens on `127.0.0.1` for the end-to-end tests ([`example/tester/e2e`](../../example/tester/e2e)),
 which reset it, read what the phone sent and change how it behaves:
 
 ```sh

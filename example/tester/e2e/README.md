@@ -1,7 +1,7 @@
 # End-to-end tests
 
-[Maestro](https://maestro.dev) flows that drive the example app on a real phone against the
-[Mac test peripheral](../../tools/test-peripheral). Bluetooth needs real radios, so they run on a phone connected to
+[Maestro](https://maestro.dev) flows that drive the tester app on a real phone against the
+[Mac test peripheral](../../../tools/test-peripheral). Bluetooth needs real radios, so they run on a phone connected to
 the Mac, never on a simulator or an emulator, and never in CI.
 
 Each flow taps through the app as a person would and checks both ends: what the app shows, and what the peripheral
@@ -29,12 +29,12 @@ yarn e2e:ios flows/gatt                           # one folder
 yarn e2e:ios flows/gatt/readsAndWrites.yaml --no-build
 ```
 
-The script builds the app in release mode and installs it, starts the test peripheral, runs the flows one after
-another and stops the peripheral. Reports, screenshots of failures and the peripheral's log land in `e2e/results/`.
+The script builds the tester in release mode and installs it, starts the test peripheral, runs the flows one after
+another and stops the peripheral. Reports, screenshots of failures and the peripheral's log land in `tester/e2e/results/`.
 
 | Flag | Does |
 |---|---|
-| `--no-build` | uses the app that's already on the phone |
+| `--no-build` | uses the app that's already on the phone, which must be the tester: `yarn ios` or `yarn android` installs the example in its place |
 | `--device <id>` | picks the phone when several are connected |
 | `--slow` | includes the flows that wait for a timeout |
 | `--drops` | includes the flows that switch the **Mac's** Bluetooth off and on to drop the connection. Everything else the Mac has on Bluetooth disconnects for a few seconds each time |

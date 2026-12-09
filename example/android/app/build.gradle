@@ -2,6 +2,9 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+// index, or index.tester for the tester: ./gradlew assembleDebug -PjsEntry=index.tester
+def jsEntry = findProperty("jsEntry") ?: "index"
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -20,6 +23,7 @@ react {
     // debuggableVariants = ["liteDebug", "liteDebugOptimized", "prodDebug", "prodDebugOptimized"]
 
     /* Bundling */
+    entryFile = file("../../${jsEntry}.js")
     //   A list containing the node command and its flags. Default is just 'node'.
     // nodeExecutableAndArgs = ["node"]
     //
@@ -82,6 +86,10 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        buildConfigField "String", "JS_ENTRY", "\"${jsEntry}\""
+    }
+    buildFeatures {
+        buildConfig true
     }
     signingConfigs {
         debug {

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Runs the end-to-end flows on a phone connected to this Mac, against the Mac test peripheral (README.md).
 //
-//   node e2e/run.mjs android                      every flow for Android
-//   node e2e/run.mjs ios flows/gatt               the flows in one folder
-//   node e2e/run.mjs ios flows/gatt/readsAndWrites.yaml --no-build
+//   node tester/e2e/run.mjs android                      every flow for Android
+//   node tester/e2e/run.mjs ios flows/gatt               the flows in one folder
+//   node tester/e2e/run.mjs ios flows/gatt/readsAndWrites.yaml --no-build
 //
 // --no-build       use the app that's already installed
 // --device <id>    the phone to use, when more than one is connected
@@ -17,7 +17,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const e2e = dirname(fileURLToPath(import.meta.url))
-const example = resolve(e2e, '..')
+const example = resolve(e2e, '..', '..')
 const peripheralTool = resolve(example, '..', 'tools', 'test-peripheral')
 const peripheralPort = 8737
 const phonePort = 8738
@@ -28,7 +28,7 @@ const isOn = (flag) => args.includes(flag)
 const valueOf = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined)
 const chosen = args.filter((arg, index) => !arg.startsWith('--') && arg !== platform && args[index - 1] !== '--device')
 
-if (platform == null) fail('Say which phone: node e2e/run.mjs ios, or node e2e/run.mjs android')
+if (platform == null) fail('Say which phone: node tester/e2e/run.mjs ios, or node tester/e2e/run.mjs android')
 
 const results = join(e2e, 'results', platform)
 rmSync(results, { recursive: true, force: true })
@@ -120,7 +120,7 @@ function isCabledIPhone(device) {
 // A release build: its JavaScript is inside the app, so the phone needs no Metro.
 function build() {
   if (platform === 'android') {
-    run('./gradlew', ['assembleRelease', '-PreactNativeArchitectures=arm64-v8a', '--console=plain', '-q'], {
+    run('./gradlew', ['assembleRelease', '-PreactNativeArchitectures=arm64-v8a', '-PjsEntry=index.tester', '--console=plain', '-q'], {
       cwd: join(example, 'android'),
     })
     return join(example, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk')
@@ -131,6 +131,7 @@ function build() {
     [
       ...['-project', 'BondedExample.xcodeproj', '-scheme', 'BondedExample', '-configuration', 'Release'],
       ...['-destination', 'generic/platform=iOS', '-derivedDataPath', derivedData, '-allowProvisioningUpdates', '-quiet'],
+      'JS_ENTRY=index.tester',
       `DEVELOPMENT_TEAM=${teamId()}`,
       `PRODUCT_BUNDLE_IDENTIFIER=${appId()}`,
       'build',

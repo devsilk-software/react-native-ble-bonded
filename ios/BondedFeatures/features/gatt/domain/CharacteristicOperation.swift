@@ -94,7 +94,8 @@ public enum OperationCheck {
     case .writeWithoutResponse where length > maxWriteLength:
       return BleError(
         code: .valueTooLong,
-        message: "Value is \(length) bytes; a write without response to this device allows at most \(maxWriteLength). Split it into pieces your firmware puts back together, or write with response (up to \(maxAttributeLength) bytes).",
+        message: "Value is \(length) bytes; a write without response to this device allows at most \(maxWriteLength). Split it into pieces your firmware puts back together"
+          + (maxWriteLength < maxAttributeLength ? ", or write with response (up to \(maxAttributeLength) bytes)." : "."),
         deviceId: id,
         operation: operation.name,
         length: length,

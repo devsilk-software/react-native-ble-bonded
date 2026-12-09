@@ -70,7 +70,8 @@ object OperationCheck {
       operation == CharacteristicOperation.WRITE_WITHOUT_RESPONSE && length > maxWriteLength ->
         BleError(
           BleError.Code.VALUE_TOO_LONG,
-          "Value is $length bytes; a write without response to this device allows at most $maxWriteLength. Split it into pieces your firmware puts back together, or write with response (up to $MAX_ATTRIBUTE_LENGTH bytes).",
+          "Value is $length bytes; a write without response to this device allows at most $maxWriteLength. Split it into pieces your firmware puts back together" +
+            if (maxWriteLength < MAX_ATTRIBUTE_LENGTH) ", or write with response (up to $MAX_ATTRIBUTE_LENGTH bytes)." else ".",
           deviceId = id,
           operation = operation.publicName,
           length = length,

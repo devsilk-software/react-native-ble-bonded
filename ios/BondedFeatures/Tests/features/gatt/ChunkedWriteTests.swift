@@ -37,6 +37,12 @@ struct ChunkedWriteTests {
     #expect(try await GetMaxWriteLength(source: source)(on: device) == 512)
     try await WriteChunked(source: source, bus: EventBus())([UInt8](repeating: 0, count: 1030), to: testCharacteristic, on: device, withResponse: true)
     #expect(await source.writes.map(\.value.count) == [512, 512, 6])
+    await #expect {
+      try await WriteCharacteristic(source: source, bus: EventBus())(Array(repeating: 0, count: 513), to: testCharacteristic, on: device, withResponse: false)
+    } throws: {
+      let error = $0 as? BleError
+      return error?.maxLength == 512 && error?.message.contains("write with response") == false
+    }
   }
 
   @Test("stops at the chunk that failed and says which one and how many bytes were sent before it")

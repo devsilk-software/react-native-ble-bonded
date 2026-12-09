@@ -372,8 +372,8 @@ events.
 
 ### Maximum write length
 
-The most one write carries without being split: MTU − 3 bytes, agreed each time the phone and the device connect,
-so it differs between devices and phones. `device.getMaxWriteLength()` reads it. A `write` with response still
+The most one write carries without being split: MTU − 3 bytes, and never more than 512, Bluetooth's limit. The MTU
+is agreed each time the phone and the device connect, so the length differs between devices and phones. `device.getMaxWriteLength()` reads it. A `write` with response still
 takes up to 512 bytes, Bluetooth's limit, as a long write; a `write` without response longer than this rejects with
 `valueTooLong`, giving both lengths. `write` never splits a value; [`writeChunked`](#chunked-write) does, when the
 app asks (decisions A11 and A13).

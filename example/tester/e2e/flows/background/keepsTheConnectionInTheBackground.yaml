@@ -59,4 +59,4 @@ name: The connection and its values keep going for a minute in the background
 
 - tapOn:
     id: '^tab-diagnostics$'
-- assertNotVisible: '(?s)reconnecting.*'
+- assertNotVisible: '^(?:(?s)reconnecting.*)$'

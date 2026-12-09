@@ -29,9 +29,9 @@ name: Start the app with Bluetooth ready, nothing remembered and a fresh test pe
 # iOS asks once after an install; Android's permissions are granted at launch.
 - runFlow:
     when:
-      visible: 'Allow|OK|Erlauben'
+      visible: '^(?:Allow|OK|Erlauben)$'
     commands:
-      - tapOn: 'Allow|OK|Erlauben'
+      - tapOn: '^(?:Allow|OK|Erlauben)$'
 - extendedWaitUntil:
     visible:
       id: '^bluetooth-state$'

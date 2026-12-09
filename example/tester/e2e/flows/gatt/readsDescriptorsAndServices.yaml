@@ -24,5 +24,5 @@ name: Reads a descriptor and lists the device's services
     direction: DOWN
     timeout: 45000
     centerElement: true
-- assertVisible: '(?is).*descriptor [0-9a-f-]*2901.*'
-- assertVisible: '(?is).*descriptor [0-9a-f-]*2902.*'
+- assertVisible: '^(?:(?is).*descriptor [0-9a-f-]*2901.*)$'
+- assertVisible: '^(?:(?is).*descriptor [0-9a-f-]*2902.*)$'

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import { ble, type Subscription } from 'react-native-ble-bonded'
-import { testPeripheralNamed } from './testPeripheral'
+import { findTestPeripheral } from './testPeripheral'
 
 // What the background task received. JavaScript keeps it until the app quits, so opening the app shows it.
 let log: string[] = []
@@ -29,9 +29,8 @@ export async function logCounterInBackground(): Promise<void> {
   const connections: Subscription = ble.onConnectionStateChange((id, { state }) => {
     if (state !== 'connected' || subscriptions.has(id)) return
     const device = ble.device(id)
-    const peripheral = testPeripheralNamed(device.name)
-    const subscribing = device
-      .subscribe(peripheral.service, peripheral.counter, (value) => record(peripheral.counterText(value)))
+    const subscribing = findTestPeripheral(id, device.name)
+      .then((peripheral) => device.subscribe(peripheral.service, peripheral.counter, (value) => record(peripheral.counterText(value))))
       .catch(() => {
         subscriptions.delete(id)
         return undefined

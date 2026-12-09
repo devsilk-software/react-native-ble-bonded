@@ -7,7 +7,7 @@ import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
 import { Section } from '../components/Section'
 import { Toggle } from '../components/Toggle'
-import { testPeripheralNamed } from '../testPeripheral'
+import { findTestPeripheral, macPeripheral, testPeripheralOf, type TestPeripheral } from '../testPeripheral'
 
 const ascii = (text: string) => Uint8Array.from(text, (character) => character.charCodeAt(0))
 
@@ -19,7 +19,7 @@ const countingPattern = Uint8Array.from({ length: 2_000 }, (_, index) => index %
 
 export function DeviceScreen({ id }: { id: string }) {
   const device = useDevice(id)
-  const peripheral = testPeripheralNamed(device.name)
+  const peripheral = useTestPeripheral(id)
   const [services, setServices] = useState<Service[]>()
   // Where the last action's outcome shows: next to the buttons that caused it.
   const [outcome, setOutcome] = useState<{ section: Area; outcome: Outcome }>()
@@ -259,32 +259,37 @@ export function DeviceScreen({ id }: { id: string }) {
               </Button>
             )}
           </ButtonRow>
-          <Text variant='bodySmall' style={styles.subtitle}>
-            Cancelling
-          </Text>
-          <ButtonRow>
-            <Button
-              mode='contained-tonal'
-              onPress={run('queuedReads', 'gatt', async () => {
-                // Each read starts on its own native task, so the pauses set the order. With the peripheral answering
-                // late (the flow asks it to), the first read is still under way when the second is cancelled in the queue.
-                const second = new AbortController()
-                const first = device.read(peripheral.service, peripheral.readable)
-                await pause(300)
-                const reads = [first, device.read(peripheral.service, peripheral.readable, { signal: second.signal })]
-                await pause(300)
-                reads.push(device.read(peripheral.service, peripheral.readable))
-                await pause(300)
-                second.abort()
-                const results = await Promise.allSettled(reads)
-                return results.map((read, index) => `Read ${index + 1}: ${describeRead(read)}`).join(', ')
-              })}
-              loading={busy === 'queuedReads'}
-              testID='cancel-queued-read'
-            >
-              Read three times, cancel the second while queued
-            </Button>
-          </ButtonRow>
+          {/* Only the Mac test peripheral can answer late, which keeps the second read waiting long enough to cancel. */}
+          {peripheral === macPeripheral && (
+            <>
+              <Text variant='bodySmall' style={styles.subtitle}>
+                Cancelling
+              </Text>
+              <ButtonRow>
+                <Button
+                  mode='contained-tonal'
+                  onPress={run('queuedReads', 'gatt', async () => {
+                    // Each read starts on its own native task, so the pauses set the order. With the peripheral answering
+                    // late (the flow asks it to), the first read is still under way when the second is cancelled in the queue.
+                    const second = new AbortController()
+                    const first = device.read(peripheral.service, peripheral.readable)
+                    await pause(300)
+                    const reads = [first, device.read(peripheral.service, peripheral.readable, { signal: second.signal })]
+                    await pause(300)
+                    reads.push(device.read(peripheral.service, peripheral.readable))
+                    await pause(300)
+                    second.abort()
+                    const results = await Promise.allSettled(reads)
+                    return results.map((read, index) => `Read ${index + 1}: ${describeRead(read)}`).join(', ')
+                  })}
+                  loading={busy === 'queuedReads'}
+                  testID='cancel-queued-read'
+                >
+                  Read three times, cancel the second while queued
+                </Button>
+              </ButtonRow>
+            </>
+          )}
           <Text variant='bodySmall' style={styles.subtitle}>
             Descriptors
           </Text>
@@ -535,7 +540,7 @@ function useBondState(id: string): BondState | undefined {
 // when the device is forgotten.
 function Notifications({ id, isConnected }: { id: string; isConnected: boolean }) {
   const [isOn, setIsOn] = useState(false)
-  const peripheral = testPeripheralNamed(useDevice(id).name)
+  const peripheral = useTestPeripheral(id)
   // Subscribe is offered only while connected; once on, it stays on across disconnects until Stop or Forget.
   if (!isOn && !isConnected) return null
   return (
@@ -569,7 +574,7 @@ function SignalChip({ id }: { id: string }) {
 
 function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
   const device = useDevice(id)
-  const peripheral = testPeripheralNamed(device.name)
+  const peripheral = useTestPeripheral(id)
   const { isSubscribed, value, error } = useNotifications(device, peripheral.service, peripheral.counter)
   // The subscription ended without Stop: the device was forgotten.
   const wasSubscribed = useRef(false)
@@ -590,6 +595,25 @@ function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
       {error != null && <OutcomeCard outcome={outcomeOf(error)} testID='notifications-outcome' />}
     </>
   )
+}
+
+// The peripheral this device is, from its services once it has connected.
+function useTestPeripheral(id: string): TestPeripheral {
+  const device = useDevice(id)
+  const isConnected = device.connectionState === 'connected'
+  const [, setFound] = useState<TestPeripheral>()
+  useEffect(() => {
+    if (!isConnected) return
+    let isCurrent = true
+    findTestPeripheral(id, ble.device(id).name).then(
+      (peripheral) => isCurrent && setFound(peripheral),
+      () => {}
+    )
+    return () => {
+      isCurrent = false
+    }
+  }, [id, isConnected])
+  return testPeripheralOf(id, device.name)
 }
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

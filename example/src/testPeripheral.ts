@@ -1,3 +1,5 @@
+import { ble } from 'react-native-ble-bonded'
+
 // The two peripherals the example tests against, and which characteristic of each does what.
 export interface TestPeripheral {
   name: string
@@ -28,7 +30,7 @@ export const developmentKit: TestPeripheral = {
   service: '8e7f0001-3a1c-4b6d-9c2e-5d1f0a7b4c10',
   readable: '8e7f0002-3a1c-4b6d-9c2e-5d1f0a7b4c10',
   writable: '8e7f0002-3a1c-4b6d-9c2e-5d1f0a7b4c10',
-  // Writing to it drops the connection; the example only reads it, which fails.
+  // Its commands drop the connection or erase the bonds, so the example only reads it, which fails.
   writeOnly: '8e7f0005-3a1c-4b6d-9c2e-5d1f0a7b4c10',
   counter: '8e7f0003-3a1c-4b6d-9c2e-5d1f0a7b4c10',
   secure: '8e7f0006-3a1c-4b6d-9c2e-5d1f0a7b4c10',
@@ -39,7 +41,17 @@ export const developmentKit: TestPeripheral = {
 
 export const testServices = [macPeripheral.service, developmentKit.service]
 
-// By name, because a screen needs it before the device has ever connected, when its services aren't known yet.
-export function testPeripheralNamed(name: string | undefined): TestPeripheral {
-  return name === 'Bonded DK' ? developmentKit : macPeripheral
+// What each device turned out to be once connected; the name can be missing or stale, its services can't.
+const found = new Map<string, TestPeripheral>()
+
+// Before the device's first connection only its name can tell; afterwards its services do.
+export function testPeripheralOf(id: string, name: string | undefined): TestPeripheral {
+  return found.get(id) ?? (name === 'Bonded DK' ? developmentKit : macPeripheral)
+}
+
+export async function findTestPeripheral(id: string, name: string | undefined): Promise<TestPeripheral> {
+  const services = (await ble.device(id).getServices()).map((service) => service.uuid)
+  const peripheral = [developmentKit, macPeripheral].find((candidate) => services.includes(candidate.service))
+  if (peripheral != null) found.set(id, peripheral)
+  return testPeripheralOf(id, name)
 }

@@ -169,7 +169,7 @@ export function DeviceScreen({ id }: { id: string }) {
                 onPress={run(
                   'readWhileReconnecting',
                   'connection',
-                  async () => `Read "${String.fromCharCode(...new Uint8Array(await device.read(peripheral.service, peripheral.readable)))}"`
+                  async () => `Read "${printable(await device.read(peripheral.service, peripheral.readable))}"`
                 )}
                 loading={busy === 'readWhileReconnecting'}
                 testID='read-while-reconnecting'
@@ -190,11 +190,7 @@ export function DeviceScreen({ id }: { id: string }) {
           <ButtonRow>
             <Button
               mode='contained-tonal'
-              onPress={run(
-                'read',
-                'gatt',
-                async () => `Read "${String.fromCharCode(...new Uint8Array(await device.read(peripheral.service, peripheral.readable)))}"`
-              )}
+              onPress={run('read', 'gatt', async () => `Read "${printable(await device.read(peripheral.service, peripheral.readable))}"`)}
               loading={busy === 'read'}
               testID='read'
             >
@@ -300,7 +296,7 @@ export function DeviceScreen({ id }: { id: string }) {
                 'readDescriptor',
                 'gatt',
                 async () =>
-                  `Read the counter's description: "${String.fromCharCode(...new Uint8Array(await device.readDescriptor(peripheral.service, peripheral.counter, '2901')))}"`
+                  `Read the counter's description: "${printable(await device.readDescriptor(peripheral.service, peripheral.counter, '2901'))}"`
               )}
               loading={busy === 'readDescriptor'}
               testID='read-descriptor'
@@ -619,7 +615,7 @@ function useTestPeripheral(id: string): TestPeripheral {
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 function describeRead(read: PromiseSettledResult<ArrayBuffer>): string {
-  if (read.status === 'fulfilled') return `"${String.fromCharCode(...new Uint8Array(read.value))}"`
+  if (read.status === 'fulfilled') return `"${printable(read.value)}"`
   return read.reason instanceof BleError ? read.reason.code : String(read.reason)
 }
 
@@ -635,3 +631,12 @@ const styles = StyleSheet.create({
   mono: { fontFamily: 'Menlo', fontSize: 12 },
   characteristic: { paddingLeft: 16 },
 })
+
+// Bytes as text, with control bytes such as a trailing zero shown as \x00: the screen shows what arrived, and
+// Maestro can't read a screen that holds a zero character.
+function printable(value: ArrayBuffer): string {
+  return String.fromCharCode(...new Uint8Array(value)).replace(
+    /[\x00-\x1f\x7f]/g,
+    (char) => `\\x${char.charCodeAt(0).toString(16).padStart(2, '0')}`
+  )
+}

@@ -48,9 +48,11 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
 
   override func bundleURL() -> URL? {
     #if DEBUG
-    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
+    // index, or index.tester for the tester (the JS_ENTRY build setting).
+    let entry = Bundle.main.object(forInfoDictionaryKey: "JSEntry") as? String ?? "index"
+    return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: entry)
     #else
-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+    return Bundle.main.url(forResource: "main", withExtension: "jsbundle")
     #endif
   }
 }

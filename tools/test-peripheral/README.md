@@ -23,7 +23,7 @@ waits for the device, quit, tap Connect on the phone, then start the tool again.
 
 ## Driven by tests
 
-Started with `--control-port`, the tool also listens on `127.0.0.1` for the end-to-end tests ([`example/e2e`](../../example/e2e)),
+Started with `--control-port`, the tool also listens on `127.0.0.1` for the end-to-end tests ([`example/tester/e2e`](../../example/tester/e2e)),
 which reset it, read what the phone sent and change how it behaves:
 
 ```sh

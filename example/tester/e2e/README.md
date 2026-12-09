@@ -34,7 +34,7 @@ another and stops the peripheral. Reports, screenshots of failures and the perip
 
 | Flag | Does |
 |---|---|
-| `--no-build` | uses the app that's already on the phone |
+| `--no-build` | uses the app that's already on the phone, which must be the tester: `yarn ios` or `yarn android` installs the example in its place |
 | `--device <id>` | picks the phone when several are connected |
 | `--slow` | includes the flows that wait for a timeout |
 | `--drops` | includes the flows that switch the **Mac's** Bluetooth off and on to drop the connection. Everything else the Mac has on Bluetooth disconnects for a few seconds each time |

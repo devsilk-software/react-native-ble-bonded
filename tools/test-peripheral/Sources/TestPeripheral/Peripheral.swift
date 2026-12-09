@@ -1,12 +1,12 @@
 import CoreBluetooth
 import Foundation
 
-// A test peripheral for Bonded's example app (README.md). Run with `swift run` from tools/test-peripheral.
+// A test peripheral for Bonded's tester app (README.md). Run with `swift run` from tools/test-peripheral.
 //
 // It advertises the name "Bonded Test" (or --name) and one service with four characteristics:
 // - read:   a counter that grows on every read, as text
-// - write:  accepts writes with and without response and prints them; checks that the counting pattern the example
-//           app's chunked write sends (0, 1, 2, …) arrives in order
+// - write:  accepts writes with and without response and prints them; checks that the counting pattern the tester's
+//           chunked write sends (0, 1, 2, …) arrives in order
 // - secure: needs an encrypted connection; reads "bonded" once paired. It shows Bonded's pairing error, not pairing:
 //           this tool can't test bonding (README.md, "Not for bonding")
 // - notify: sends a counter every second while a phone is subscribed; its user description (2901) reads "Counter"

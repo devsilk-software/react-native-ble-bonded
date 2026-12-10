@@ -2,10 +2,13 @@ package com.margelo.nitro.blebonded.features.gatt.application.services
 
 import com.margelo.nitro.blebonded.features.gatt.application.interfaces.CharacteristicNotification
 import com.margelo.nitro.blebonded.features.gatt.application.interfaces.CharacteristicSource
+import com.margelo.nitro.blebonded.features.gatt.application.interfaces.SubscriptionStore
 import com.margelo.nitro.blebonded.features.gatt.domain.CharacteristicAddress
 import com.margelo.nitro.blebonded.features.gatt.domain.CharacteristicOperation
 import com.margelo.nitro.blebonded.features.gatt.domain.OperationCheck
+import com.margelo.nitro.blebonded.features.gatt.domain.SavedSubscription
 import com.margelo.nitro.blebonded.features.gatt.domain.SubscriptionEvent
+import com.margelo.nitro.blebonded.features.gatt.domain.ValueBuffer
 import com.margelo.nitro.blebonded.shared.application.EventBus
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
@@ -23,18 +26,62 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 
 /**
- * The app's subscriptions: one per characteristic, kept until removed, across disconnects. Switches notifications
- * back on after each reconnect, which the `connection` feature announces on the event bus, and drops a device's
- * subscriptions when the app forgets it.
+ * The app's subscriptions: one per characteristic, kept until removed, across disconnects and across launches.
+ * Switches notifications back on after each reconnect, which the `connection` feature announces on the event bus, and
+ * drops a device's subscriptions when the app forgets it. A subscription nothing in the app listens to, as after the
+ * app started again, keeps every value it receives until the app subscribes again (decision A12).
  */
-class SubscriptionRegistry(private val source: CharacteristicSource, private val bus: EventBus, private val scope: CoroutineScope) {
+class SubscriptionRegistry(
+  private val source: CharacteristicSource,
+  private val bus: EventBus,
+  private val scope: CoroutineScope,
+  private val store: SubscriptionStore,
+  private val bufferLimit: Int = ValueBuffer.DEFAULT_LIMIT,
+) {
   private val lock = Mutex()
   private var nextId = 1
   private val entries = HashMap<Int, SubscriptionEntry>()
   private var isListening = false
 
-  private class SubscriptionEntry(val device: DeviceId, val address: CharacteristicAddress, val isIndication: Boolean) {
-    val events = Channel<SubscriptionEvent>(Channel.UNLIMITED)
+  /** Held through each save, which writes the list as it is then, so saves never land out of order. */
+  private val saving = Mutex()
+
+  /** Held through the load of the saved subscriptions, so every caller waits for it and nothing saves before it. */
+  private val loading = Mutex()
+  private var hasLoaded = false
+
+  private class SubscriptionEntry(val device: DeviceId, val address: CharacteristicAddress, val isIndication: Boolean, bufferLimit: Int) {
+    /** Where values go; null while nothing in the app listens, when they wait in [buffer]. */
+    var events: Channel<SubscriptionEvent>? = null
+    var buffer = ValueBuffer(bufferLimit)
+
+    /** Why notifications couldn't be switched back on while nothing listened, told to the app when it subscribes. */
+    var failure: BleError? = null
+  }
+
+  /**
+   * Takes back the subscriptions the app made and didn't remove before it last stopped. Nothing listens to them until
+   * the app subscribes again; their values wait meanwhile. Call once, when the app starts, before the `connection`
+   * feature restores the connections.
+   */
+  suspend fun restore() {
+    listen()
+    loadSaved()
+  }
+
+  private suspend fun loadSaved() {
+    loading.withLock {
+      if (lock.withLock { hasLoaded }) return
+      val saved = store.load()
+      lock.withLock {
+        for (subscription in saved) {
+          val (device, address) = subscription.target ?: continue
+          if (isSubscribed(address, device)) continue
+          entries[nextId++] = SubscriptionEntry(device, address, subscription.isIndication, bufferLimit)
+        }
+        hasLoaded = true
+      }
+    }
   }
 
   /** A running subscription: its ID, for removing it, and what it reports. */
@@ -46,25 +93,72 @@ class SubscriptionRegistry(private val source: CharacteristicSource, private val
    */
   suspend fun subscribe(address: CharacteristicAddress, id: DeviceId): Subscription {
     listen()
-    if (lock.withLock { isSubscribed(address, id) }) throw alreadySubscribed(address, id)
+    loadSaved()
+    lock.withLock {
+      val existing = entries.entries.firstOrNull { (_, entry) -> entry.device == id && entry.address == address }
+      if (existing != null) {
+        if (existing.value.events != null) throw alreadySubscribed(address, id)
+        return attach(existing.key, existing.value)
+      }
+    }
     val properties = source.properties(address, id)
     OperationCheck.failure(CharacteristicOperation.SUBSCRIBE, address, id, properties)?.let { throw it }
     val isIndication = properties?.contains(CharacteristicProperty.NOTIFY) != true
     switch(true, isIndication, address, id)
-    return lock.withLock {
-      // Another call may have subscribed while this one waited for the device.
-      if (isSubscribed(address, id)) throw alreadySubscribed(address, id)
-      val entry = SubscriptionEntry(id, address, isIndication)
-      val subscription = nextId++
-      entries[subscription] = entry
-      Subscription(subscription, entry.events.receiveAsFlow())
+    val subscription =
+      lock.withLock {
+        // Another call may have subscribed while this one waited for the device.
+        if (isSubscribed(address, id)) throw alreadySubscribed(address, id)
+        val entry = SubscriptionEntry(id, address, isIndication, bufferLimit)
+        val events = Channel<SubscriptionEvent>(Channel.UNLIMITED).also { entry.events = it }
+        val subscription = nextId++
+        entries[subscription] = entry
+        Subscription(subscription, events.receiveAsFlow())
+      }
+    persist()
+    return subscription
+  }
+
+  /**
+   * Starts listening to a subscription that kept running without a listener, with the lock held: what it received
+   * meanwhile comes first, in order, then each new value. When it received more than it keeps, an error says how many
+   * of the oldest were dropped. Notifications are already on, so the device isn't asked again.
+   */
+  private fun attach(subscription: Int, entry: SubscriptionEntry): Subscription {
+    val events = Channel<SubscriptionEvent>(Channel.UNLIMITED)
+    val buffer = entry.buffer
+    if (buffer.dropped > 0) {
+      events.trySend(
+        SubscriptionEvent.Failed(
+          BleError(
+            BleError.Code.VALUES_DROPPED,
+            "${buffer.dropped} values of characteristic ${entry.address.characteristic} arrived while nothing in the app listened, more than the ${buffer.limit / 1024} KB Bonded keeps; the oldest were dropped. The values after them are complete.",
+            deviceId = entry.device,
+            operation = "subscribe",
+          ),
+        ),
+      )
+    }
+    buffer.values.forEach { events.trySend(SubscriptionEvent.Value(it)) }
+    entry.failure?.let { events.trySend(SubscriptionEvent.Failed(it)) }
+    entry.failure = null
+    entry.buffer = ValueBuffer(bufferLimit)
+    entry.events = events
+    return Subscription(subscription, events.receiveAsFlow())
+  }
+
+  /** Saves the subscriptions as they are once the previous save has finished. */
+  private suspend fun persist() {
+    saving.withLock {
+      store.save(lock.withLock { entries.entries.sortedBy { it.key }.map { (_, entry) -> SavedSubscription(entry.device, entry.address, entry.isIndication) } })
     }
   }
 
   /** Removes the subscription and switches notifications off when the device is connected. */
   suspend fun remove(subscription: Int) {
     val entry = lock.withLock { entries.remove(subscription) } ?: return
-    entry.events.close()
+    entry.events?.close()
+    persist()
     runCatching { switch(false, entry.isIndication, entry.address, entry.device) }
   }
 
@@ -97,7 +191,7 @@ class SubscriptionRegistry(private val source: CharacteristicSource, private val
     lock.withLock {
       entries.values
         .filter { it.device == notification.id && it.address == notification.address }
-        .forEach { it.events.trySend(SubscriptionEvent.Value(notification.value)) }
+        .forEach { entry -> entry.events?.trySend(SubscriptionEvent.Value(notification.value)) ?: entry.buffer.append(notification.value) }
     }
   }
 
@@ -111,23 +205,28 @@ class SubscriptionRegistry(private val source: CharacteristicSource, private val
           if (lock.withLock { entry !in entries.values }) continue
           try {
             switch(true, entry.isIndication, entry.address, device)
+            lock.withLock { entry.failure = null }
           } catch (failure: BleError) {
             // A disconnect isn't an error: the next reconnect switches notifications on again.
-            if (failure.code != BleError.Code.NOT_CONNECTED) entry.events.trySend(SubscriptionEvent.Failed(failure))
+            if (failure.code != BleError.Code.NOT_CONNECTED) {
+              lock.withLock { entry.events?.trySend(SubscriptionEvent.Failed(failure)) ?: run { entry.failure = failure } }
+            }
           }
         }
       }
-      DomainEvent.Kind.FORGOTTEN ->
+      DomainEvent.Kind.FORGOTTEN -> {
         lock.withLock {
           entries.entries.removeAll { (_, entry) ->
             (entry.device == device).also {
               if (it) {
-                entry.events.trySend(SubscriptionEvent.Ended)
-                entry.events.close()
+                entry.events?.trySend(SubscriptionEvent.Ended)
+                entry.events?.close()
               }
             }
           }
         }
+        persist()
+      }
       else -> Unit
     }
   }

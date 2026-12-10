@@ -51,6 +51,11 @@ namespace margelo::nitro::blebonded {
           static const auto instance_DISCONNECTING = jni::make_global(clazz->getStaticFieldValue(field_DISCONNECTING));
           return instance_DISCONNECTING;
         }
+        case 4: {
+          static const auto field_RECONNECTING = clazz->getStaticField<JConnectionState>("RECONNECTING");
+          static const auto instance_RECONNECTING = jni::make_global(clazz->getStaticFieldValue(field_RECONNECTING));
+          return instance_RECONNECTING;
+        }
         default: [[unlikely]]
           throw std::invalid_argument("Invalid ConnectionState value: " + std::to_string(value));
       }

@@ -12,7 +12,9 @@ import { Scanner } from '../specs/Scanner.nitro'
 import { Connection } from '../specs/Connection.nitro'
 import {
   connectionStore,
+  checkedReconnectTimeout,
   defaultConnectTimeout,
+  reconnectDefaults,
   Device,
   toNativeAndroid,
   type DeviceConnection,
@@ -32,6 +34,7 @@ import {
   type Service,
   type ServiceCacheRefresh,
 } from './connections'
+import { setBackgroundTask } from './background'
 import { prepare } from './prepare'
 import { BleError, toBleError, type BleErrorCode } from './BleError'
 import { maxCapacity, notifyDiagnosticsReset, subscribeToDiagnostics } from './diagnostics'
@@ -49,6 +52,7 @@ import {
 } from './scanning'
 
 export type { BluetoothAdapterState, BluetoothPermission, DiagnosticAppState, DiagnosticEvent, DiagnosticEventType, DiagnosticsConfig }
+export type { BackgroundTask } from './background'
 export type { BleErrorDetails } from './BleError'
 export type { OperationOptions, SubscribeOptions, WriteOptions } from './connections'
 export type { BleErrorCode, ManufacturerData, Scan, ScanNameFilter, ScannedDevice, ScanOptions, ScanStop, ScanStopReason }
@@ -77,6 +81,13 @@ export interface BleConfig {
   diagnostics?: DiagnosticsConfig
   /** Android's connection workarounds for every connection, all on by default. iOS ignores them. */
   android?: AndroidConnectionOptions
+  /** Whether connections made from now on reconnect by themselves after a drop. Default `true`. */
+  autoReconnect?: boolean
+  /**
+   * For connections made from now on, how many milliseconds after a drop reconnecting stops; `0`, the default, keeps
+   * trying.
+   */
+  reconnectTimeout?: number
 }
 
 /** A listener registration. Call `remove()` to stop receiving updates. */
@@ -294,7 +305,10 @@ export const ble = {
   /** Changes Bonded's settings. Turning diagnostics off also deletes the recorded events. */
   async configure(config: BleConfig): Promise<void> {
     const android = toNativeAndroid(config.android)
+    const reconnectTimeout = config.reconnectTimeout == null ? undefined : checkedReconnectTimeout(config.reconnectTimeout)
     if (android != null) Connection.configureAndroid(android)
+    if (config.autoReconnect != null) reconnectDefaults.autoReconnect = config.autoReconnect
+    if (reconnectTimeout != null) reconnectDefaults.reconnectTimeout = reconnectTimeout
     const diagnostics = config.diagnostics
     if (diagnostics == null) return
     const capacity = diagnostics.capacity
@@ -380,7 +394,7 @@ export const ble = {
     return rememberedConnections().map((connection) => new Device(connection.id))
   },
 
-  /** The devices that are connected, connecting or disconnecting. */
+  /** The devices that are connected, connecting, reconnecting or disconnecting: every device that isn't disconnected. */
   async getConnectedDevices(): Promise<Device[]> {
     await connectionStore.start()
     return connectionStore
@@ -399,6 +413,23 @@ export const ble = {
     )
     return subscription(() => listener.remove())
   },
+
+  /**
+   * Sets the code Bonded runs when the app starts in the background, without a screen; `null` removes it. Call it in
+   * `index.js`, next to `AppRegistry.registerComponent()`, so the task is set before Bonded needs it.
+   *
+   * - Android: when a device the app associated (`device.android.associate()`) comes near while no screen is open,
+   *   after a swipe for example, Bonded runs the task, starting JavaScript without a screen (Headless JS) when it
+   *   isn't running. Not again while the task runs.
+   * - iOS: the task runs when iOS launches the app in the background: to restore a connection, and for any other
+   *   background launch.
+   *
+   * The connections the app didn't end come back by themselves. Subscribe in the task once a device is `connected`:
+   * the values received while JavaScript wasn't running arrive first. The task runs as long as the app does: on
+   * Android while a device is connected (the foreground service keeps the app running), on iOS while iOS lets it run,
+   * waking it for each Bluetooth event. Without a task, values wait natively until the app subscribes.
+   */
+  setBackgroundTask,
 
   /** Opens the app's system settings, where a `blocked` permission can be granted. */
   openSettings(): Promise<void> {

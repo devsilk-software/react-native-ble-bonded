@@ -2,6 +2,7 @@ package com.margelo.nitro.blebonded
 
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
+import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.invoke
@@ -27,6 +28,8 @@ class HybridConnection : HybridConnectionSpec() {
           android = options.android?.toOverrides() ?: Overrides(),
           remember = options.remember,
           identity = options.identity?.let { Identity(it.name, it.services.toList(), it.companyId?.toInt()) },
+          autoReconnect = options.autoReconnect,
+          reconnectTimeoutMs = if (options.reconnectTimeoutMs > 0) options.reconnectTimeoutMs.toLong() else null,
         )
       return Promise.async {
         try {
@@ -59,6 +62,18 @@ class HybridConnection : HybridConnectionSpec() {
     override fun removeListener(id: Double) = listeners.remove(id)
 
     override fun configureAndroid(options: NativeAndroidConnectionOptions) = root().configureConnections(options.toOverrides())
+
+    /** Creating the root restores what the app left connected and subscribed. */
+    override fun start() {
+      root()
+    }
+
+    override fun setHasBackgroundTask(hasTask: Boolean) {
+      val context = NitroModules.applicationContext ?: return
+      HeadlessBackgroundTask.setHasTask(context, hasTask)
+    }
+
+    override fun isLaunchedInBackground(): Promise<Boolean> = Promise.resolved(false)
 
     private fun NativeAndroidConnectionOptions.toOverrides() =
       Overrides(

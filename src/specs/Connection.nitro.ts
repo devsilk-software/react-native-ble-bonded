@@ -2,8 +2,11 @@ import { Android, Apple, type HybridObject } from 'nitro-core'
 
 export * from '#nitro/Connection'
 
-/** Where a device's connection stands. `connected` means ready: its services are discovered. */
-export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'disconnecting'
+/**
+ * Where a device's connection stands. `connected` means ready: its services are discovered. `reconnecting` means the
+ * connection dropped without the app asking and Bonded is connecting again by itself.
+ */
+export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'disconnecting' | 'reconnecting'
 
 /**
  * Why a device disconnected: the app asked, it went out of range, the device ended the connection, Bluetooth
@@ -40,6 +43,10 @@ export interface NativeConnectOptions {
   timeoutMs: number
   /** Remember the device once connected. */
   remember: boolean
+  /** Connect again by itself after a drop the app didn't ask for. */
+  autoReconnect: boolean
+  /** Milliseconds after a drop until reconnecting stops; 0 to keep trying. */
+  reconnectTimeoutMs: number
   identity?: NativeDeviceIdentity
   android?: NativeAndroidConnectionOptions
 }
@@ -115,4 +122,23 @@ export declare class Connection extends HybridObject {
 
   /** Changes Android's connection workarounds for every connection; does nothing on iOS. */
   static configureAndroid(options: NativeAndroidConnectionOptions): void
+
+  /**
+   * Starts Bonded's native side, which continues what the app left connected and subscribed when it last stopped
+   * (decision R4). Called when the JavaScript module loads, a background relaunch included; calling it again does
+   * nothing.
+   */
+  static start(): void
+
+  /**
+   * Records whether the app set a background task, so that Android can start JavaScript for it when an associated
+   * device wakes the app (decision R5). Kept until changed. iOS ignores it.
+   */
+  static setHasBackgroundTask(hasTask: boolean): void
+
+  /**
+   * Whether iOS launched the app in the background, for example to restore a connection: the app is in the background
+   * as JavaScript starts. Android resolves `false`: Bonded starts its background task through Headless JS instead.
+   */
+  static isLaunchedInBackground(): Promise<boolean>
 }

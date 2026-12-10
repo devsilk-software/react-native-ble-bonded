@@ -64,6 +64,16 @@ describe('Read and write', () => {
     expect(native.write).not.toHaveBeenCalled()
   })
 
+  it('rejects at once while the device is reconnecting, saying to wait', async () => {
+    report({ id: 'A', state: 'reconnecting' })
+
+    await expect(ble.device('A').read(service, '2a37')).rejects.toMatchObject({
+      code: 'notConnected',
+      message: "The device is reconnecting; wait until it's connected again before you read.",
+    })
+    expect(native.read).not.toHaveBeenCalled()
+  })
+
   it('writes with response unless told otherwise, sending only the bytes a view covers', async () => {
     native.write.mockResolvedValue(undefined)
     const larger = new Uint8Array([9, 1, 2, 9])

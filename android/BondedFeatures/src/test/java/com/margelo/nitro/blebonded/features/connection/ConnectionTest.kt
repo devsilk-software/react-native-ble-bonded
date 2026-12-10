@@ -1,34 +1,35 @@
 package com.margelo.nitro.blebonded.features.connection
 
-import com.margelo.nitro.blebonded.shared.domain.DescriptorUuid
-import com.margelo.nitro.blebonded.features.connection.application.useCases.getServices.GetServices
 import com.margelo.nitro.blebonded.features.connection.adapters.androidConnectionSource.AndroidConnectionSource
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
+import com.margelo.nitro.blebonded.features.connection.application.useCases.getServices.GetServices
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
-import com.margelo.nitro.blebonded.shared.application.EventBus
-import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
-import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.DeviceIdentity
-import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.DisconnectReason
+import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.RetryPolicy
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.features.connection.domain.SetupStep
 import com.margelo.nitro.blebonded.features.connection.domain.disconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.setupSteps
 import com.margelo.nitro.blebonded.mocks.ConnectionRecorder
-import com.margelo.nitro.blebonded.mocks.FakeRememberedDeviceStore
+import com.margelo.nitro.blebonded.mocks.FakeActiveConnectionStore
 import com.margelo.nitro.blebonded.mocks.FakeConnectionSource
+import com.margelo.nitro.blebonded.mocks.FakeRememberedDeviceStore
 import com.margelo.nitro.blebonded.mocks.eventually
 import com.margelo.nitro.blebonded.mocks.heartRateService
 import com.margelo.nitro.blebonded.mocks.transientFailure
+import com.margelo.nitro.blebonded.shared.application.EventBus
 import com.margelo.nitro.blebonded.shared.domain.BleError
+import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
+import com.margelo.nitro.blebonded.shared.domain.DescriptorUuid
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
 import com.margelo.nitro.blebonded.shared.domain.DomainEvent
 import io.kotest.assertions.throwables.shouldThrow
@@ -50,7 +51,14 @@ private fun coordinator(
   source: FakeConnectionSource,
   bus: EventBus = EventBus(),
   store: FakeRememberedDeviceStore = FakeRememberedDeviceStore(),
-) = ConnectionCoordinator(source, bus, CoroutineScope(SupervisorJob() + Dispatchers.Default), store, RetryPolicy(directAttempts = 2)) { 5_000 }
+) = ConnectionCoordinator(
+  source,
+  bus,
+  CoroutineScope(SupervisorJob() + Dispatchers.Default),
+  store,
+  FakeActiveConnectionStore(),
+  RetryPolicy(directAttempts = 2),
+) { 5_000 }
 
 private fun background() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -136,7 +144,7 @@ class ConnectionTest : BehaviorSpec({
         val source = FakeConnectionSource(outcomes = listOf(Result.success(listOf(heartRateService))))
         val coordinator = coordinator(source)
         val recorder = ConnectionRecorder(coordinator.changes())
-        coordinator.connect(device)
+        coordinator.connect(device, ConnectOptions(autoReconnect = false))
         val lost = Disconnect(DisconnectReason.OUT_OF_RANGE, BleError(BleError.Code.DISCONNECTED, "Out of range", 8))
         source.drop(device, lost)
         eventually { recorder.states.last() == ConnectionState.DISCONNECTED }

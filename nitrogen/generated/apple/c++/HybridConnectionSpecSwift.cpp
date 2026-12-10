@@ -98,6 +98,30 @@ namespace margelo::nitro::blebonded {
     }
   }
 
+  void HybridConnectionSpecSwift::start() {
+    auto __result = ::NitroBleBonded::HybridConnectionSpec_cxx::start();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridConnectionSpecSwift::setHasBackgroundTask(bool hasTask) {
+    auto __result = ::NitroBleBonded::HybridConnectionSpec_cxx::setHasBackgroundTask(hasTask);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  Promise<bool> HybridConnectionSpecSwift::isLaunchedInBackground() {
+    auto __result = withCxxResult<Promise<bool>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridConnectionSpec_cxx::isLaunchedInBackground(__outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   const std::shared_ptr<const HybridClass>& HybridConnectionSpecSwift::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerStaticHybridMethod("connect", &HybridConnectionSpecSwift::connect);
@@ -108,6 +132,9 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("addListener", &HybridConnectionSpecSwift::addListener);
       clazz.registerStaticHybridMethod("removeListener", &HybridConnectionSpecSwift::removeListener);
       clazz.registerStaticHybridMethod("configureAndroid", &HybridConnectionSpecSwift::configureAndroid);
+      clazz.registerStaticHybridMethod("start", &HybridConnectionSpecSwift::start);
+      clazz.registerStaticHybridMethod("setHasBackgroundTask", &HybridConnectionSpecSwift::setHasBackgroundTask);
+      clazz.registerStaticHybridMethod("isLaunchedInBackground", &HybridConnectionSpecSwift::isLaunchedInBackground);
     });
     return hybridClass;
   }

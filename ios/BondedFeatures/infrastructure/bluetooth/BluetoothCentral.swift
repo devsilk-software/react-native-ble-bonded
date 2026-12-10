@@ -50,7 +50,20 @@ public actor BluetoothCentral {
   private var pieceProgress: [UUID: Int] = [:]
   private var notificationObservers: [UUID: AsyncStream<CentralNotification>.Continuation] = [:]
 
-  public init() {}
+  /// Set when the app may stay connected in the background: the manager is then created with it, so iOS can
+  /// relaunch the app and hand its connections back.
+  private let restoreIdentifier: String?
+
+  public init(restoreIdentifier: String? = nil) {
+    self.restoreIdentifier = restoreIdentifier
+  }
+
+  /// The restore identifier to use when the app's `Info.plist` declares the `bluetooth-central` background mode;
+  /// `nil` when it doesn't, so Bonded stays a foreground client.
+  public static func restoreIdentifier(infoDictionary: [String: Any]?) -> String? {
+    let modes = infoDictionary?["UIBackgroundModes"] as? [String] ?? []
+    return modes.contains("bluetooth-central") ? "com.devsilk.bonded.central" : nil
+  }
 
   /// Whether the app may use Bluetooth, read without creating the manager, so it never prompts.
   public nonisolated var authorization: CBManagerAuthorization {
@@ -207,6 +220,11 @@ public actor BluetoothCentral {
     return stream
   }
 
+  /// Whether the peripheral is connected right now.
+  public func isConnected(_ identifier: UUID) -> Bool {
+    peripherals[identifier]?.state == .connected
+  }
+
   /// The peripheral's name as Core Bluetooth last saw it.
   public func peripheralName(_ identifier: UUID) -> String? {
     peripherals[identifier]?.name ?? manager?.retrievePeripherals(withIdentifiers: [identifier]).first?.name
@@ -234,6 +252,16 @@ public actor BluetoothCentral {
 
   private func handleConnection(_ event: CentralEvent) {
     switch event {
+    case let .restored(identifiers):
+      // iOS relaunched the app and handed back these peripherals, some still connected: they're known again, so
+      // connecting to one that's connected returns at once.
+      for peripheral in manager?.retrievePeripherals(withIdentifiers: identifiers) ?? [] {
+        peripherals[peripheral.identifier] = peripheral
+        peripheral.delegate = delegate
+        if peripheral.state == .connected || peripheral.state == .connecting {
+          connections.insert(peripheral.identifier)
+        }
+      }
     case let .connected(identifier):
       connectWaiters.removeValue(forKey: identifier)?.resume()
     case let .failedToConnect(identifier, error):
@@ -809,10 +837,14 @@ public actor BluetoothCentral {
     let (events, continuation) = AsyncStream<CentralEvent>.makeStream()
     let delegate = CentralDelegate(events: continuation)
     self.delegate = delegate
+    var options: [String: Any] = [CBCentralManagerOptionShowPowerAlertKey: false]
+    if let restoreIdentifier {
+      options[CBCentralManagerOptionRestoreIdentifierKey] = restoreIdentifier
+    }
     manager = CBCentralManager(
       delegate: delegate,
       queue: DispatchQueue(label: "com.devsilk.bonded.bluetooth"),
-      options: [CBCentralManagerOptionShowPowerAlertKey: false]
+      options: options
     )
     Task { [weak self] in
       for await event in events {
@@ -822,6 +854,14 @@ public actor BluetoothCentral {
   }
 
   /// Creates the manager when it can no longer prompt, so the real power state becomes available.
+  /// Starts Core Bluetooth to take back the connections iOS kept for the app, when the app declared background
+  /// connections and the user has allowed Bluetooth; otherwise does nothing, so it never prompts.
+  public func activateForRestoring() {
+    if restoreIdentifier != nil {
+      activateIfAuthorized()
+    }
+  }
+
   private func activateIfAuthorized() {
     if authorization == .allowedAlways {
       activate()
@@ -832,7 +872,7 @@ public actor BluetoothCentral {
     switch event {
     case let .discovered(discovery):
       discoveries?.yield(discovery)
-    case .connected, .failedToConnect, .disconnected, .servicesDiscovered, .characteristicsDiscovered:
+    case .connected, .failedToConnect, .disconnected, .servicesDiscovered, .characteristicsDiscovered, .restored:
       handleConnection(event)
     case .valueUpdated, .wrote, .readyToWrite, .notificationStateUpdated, .rssiRead, .descriptorsDiscovered, .descriptorUpdated,
       .descriptorWrote:
@@ -924,6 +964,8 @@ enum CentralEvent: Sendable {
   case stateChanged(CBManagerState)
   case discovered(Discovery)
   case connected(UUID)
+  /// iOS handed back the app's peripherals after relaunching it.
+  case restored([UUID])
   case failedToConnect(UUID, PlatformErrorInfo)
   case disconnected(UUID, PlatformErrorInfo?)
   case servicesDiscovered(UUID, PlatformErrorInfo?)
@@ -1045,6 +1087,13 @@ private final class CentralDelegate: NSObject, CBCentralManagerDelegate, CBPerip
 
   func centralManagerDidUpdateState(_ central: CBCentralManager) {
     events.yield(.stateChanged(central.state))
+  }
+
+  func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+    let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+    // Their callbacks come here from now on, before the actor has taken them back.
+    peripherals.forEach { $0.delegate = self }
+    events.yield(.restored(peripherals.map(\.identifier)))
   }
 
   func centralManager(

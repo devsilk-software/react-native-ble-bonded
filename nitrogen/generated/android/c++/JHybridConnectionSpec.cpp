@@ -71,6 +71,22 @@ namespace margelo::nitro::blebonded {
     __method(JHybridConnectionSpec::JavaPart::javaClassStatic(), options);
   }
 
+  void JHybridConnectionSpec::start() {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<void()>("start_cxx");
+    __method(JHybridConnectionSpec::JavaPart::javaClassStatic());
+  }
+
+  void JHybridConnectionSpec::setHasBackgroundTask(jboolean hasTask) {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<void(jboolean /* hasTask */)>("setHasBackgroundTask_cxx");
+    __method(JHybridConnectionSpec::JavaPart::javaClassStatic(), hasTask);
+  }
+
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> JHybridConnectionSpec::isLaunchedInBackground() {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>>()>("isLaunchedInBackground_cxx");
+    auto __result = __method(JHybridConnectionSpec::JavaPart::javaClassStatic());
+    return __result;
+  }
+
   const std::shared_ptr<const HybridClass>& JHybridConnectionSpec::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerStaticHybridMethod("connect", &JHybridConnectionSpec::connect);
@@ -81,6 +97,9 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("addListener", &JHybridConnectionSpec::addListener);
       clazz.registerStaticHybridMethod("removeListener", &JHybridConnectionSpec::removeListener);
       clazz.registerStaticHybridMethod("configureAndroid", &JHybridConnectionSpec::configureAndroid);
+      clazz.registerStaticHybridMethod("start", &JHybridConnectionSpec::start);
+      clazz.registerStaticHybridMethod("setHasBackgroundTask", &JHybridConnectionSpec::setHasBackgroundTask);
+      clazz.registerStaticHybridMethod("isLaunchedInBackground", &JHybridConnectionSpec::isLaunchedInBackground);
     });
     return hybridClass;
   }

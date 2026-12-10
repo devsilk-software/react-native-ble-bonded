@@ -80,6 +80,9 @@ namespace margelo::nitro::blebonded {
     static jni::local_ref<JTypedPromise<void>> removeBond(const jni::local_ref<jni::JString>& id);
     static jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> addBondStateListener(const jni::local_ref<jni::JString>& id, const jni::local_ref<JCallback<margelo::nitro::blebonded::JCallback_void_BondState::JavaPart>>& onChange);
     static void removeBondStateListener(jdouble listener);
+    static jni::local_ref<JTypedPromise<void>> associate(const jni::local_ref<jni::JString>& id);
+    static jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> isAssociated(const jni::local_ref<jni::JString>& id);
+    static jni::local_ref<JTypedPromise<void>> disassociate(const jni::local_ref<jni::JString>& id);
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

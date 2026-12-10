@@ -15,6 +15,7 @@ export type DiagnosticEventType =
   | 'gattOperation'
   | 'forgotten'
   | 'bondStateChanged'
+  | 'reconnecting'
 
 /** Whether the app was in the foreground or the background when the event happened. */
 export type DiagnosticAppState = 'foreground' | 'background'

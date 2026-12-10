@@ -16,6 +16,7 @@ public enum ConnectionState: Int32, CaseIterable, Sendable, CustomStringConverti
   case `connecting` = 1
   case `connected` = 2
   case `disconnecting` = 3
+  case `reconnecting` = 4
 
   public static func fromRawValue(_ value: Int32) -> Self {
     return Self(rawValue: value)!
@@ -37,6 +38,8 @@ public extension ConnectionState {
         self = .connected
       case "disconnecting":
         self = .disconnecting
+      case "reconnecting":
+        self = .reconnecting
       default:
         return nil
     }
@@ -55,6 +58,8 @@ public extension ConnectionState {
         return "connected"
       case .disconnecting:
         return "disconnecting"
+      case .reconnecting:
+        return "reconnecting"
     }
   }
 

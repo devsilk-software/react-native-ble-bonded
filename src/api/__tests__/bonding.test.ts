@@ -85,6 +85,15 @@ describe('Bonding', () => {
     expect(native.removeBond).toHaveBeenCalledWith('A')
   })
 
+  it('disconnects before removing the bond even when the device looks disconnected, as a restore may still connect it', async () => {
+    report({ id: 'A', state: 'disconnected' })
+    native.removeBond.mockResolvedValue(undefined)
+
+    await ble.device('A').android.removeBond()
+
+    expect(Connection.disconnect).toHaveBeenCalledWith('A')
+  })
+
   it('ends the connection before removing the bond, so the link Android drops is no drop to reconnect from', async () => {
     const order: string[] = []
     jest.mocked(Connection.disconnect).mockImplementation(async () => void order.push('disconnect'))

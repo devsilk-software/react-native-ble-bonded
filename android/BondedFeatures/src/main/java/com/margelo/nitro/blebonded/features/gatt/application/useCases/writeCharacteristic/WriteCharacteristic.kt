@@ -5,6 +5,7 @@ import com.margelo.nitro.blebonded.features.gatt.domain.CharacteristicAddress
 import com.margelo.nitro.blebonded.features.gatt.domain.CharacteristicOperation
 import com.margelo.nitro.blebonded.features.gatt.domain.MAX_ATTRIBUTE_LENGTH
 import com.margelo.nitro.blebonded.features.gatt.domain.OperationCheck
+import com.margelo.nitro.blebonded.features.gatt.domain.cappedToAttributeLength
 import com.margelo.nitro.blebonded.shared.application.EventBus
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
@@ -23,7 +24,7 @@ class WriteCharacteristic(private val source: CharacteristicSource, private val 
     val started = System.currentTimeMillis()
     try {
       val properties = source.properties(address, id)
-      val maxWriteLength = if (withResponse) MAX_ATTRIBUTE_LENGTH else source.maxWriteLength(id)
+      val maxWriteLength = if (withResponse) MAX_ATTRIBUTE_LENGTH else cappedToAttributeLength(source.maxWriteLength(id))
       OperationCheck.failure(operation, address, id, properties, value.size, maxWriteLength)?.let { throw it }
       try {
         withTimeout(timeoutMs) { source.write(value, address, id, withResponse) }

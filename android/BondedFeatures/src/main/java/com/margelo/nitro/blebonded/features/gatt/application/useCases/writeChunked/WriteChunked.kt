@@ -6,6 +6,7 @@ import com.margelo.nitro.blebonded.features.gatt.domain.CharacteristicAddress
 import com.margelo.nitro.blebonded.features.gatt.domain.CharacteristicOperation
 import com.margelo.nitro.blebonded.features.gatt.domain.Chunks
 import com.margelo.nitro.blebonded.features.gatt.domain.OperationCheck
+import com.margelo.nitro.blebonded.features.gatt.domain.cappedToAttributeLength
 import com.margelo.nitro.blebonded.shared.application.EventBus
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
@@ -24,7 +25,7 @@ class WriteChunked(private val source: CharacteristicSource, private val bus: Ev
     try {
       OperationCheck.failure(operation, address, id, source.properties(address, id))?.let { throw it }
       if (data.isEmpty()) return
-      val size = source.maxWriteLength(id)
+      val size = cappedToAttributeLength(source.maxWriteLength(id))
       val chunks = Chunks.split(data, size)
       try {
         source.write(chunks, address, id, withResponse, timeoutMs)

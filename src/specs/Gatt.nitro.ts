@@ -75,7 +75,7 @@ export declare class Gatt extends HybridObject {
     operation?: number
   ): Promise<void>
 
-  /** The most one write carries without being split: the connection's MTU minus 3. Rejects with `notConnected`. */
+  /** The most one write carries without being split: the connection's MTU minus 3, at most 512. Rejects with `notConnected`. */
   static getMaxWriteLength(id: string): Promise<number>
 
   /** The connected device's signal strength in dBm. Rejects with a `BleError` message. */

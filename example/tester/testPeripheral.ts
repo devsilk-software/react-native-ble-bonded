@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { ble } from 'react-native-ble-bonded'
+import { useDevice } from 'react-native-ble-bonded/hooks'
 
 // The two peripherals the example tests against, and which characteristic of each does what.
 export interface TestPeripheral {
@@ -54,4 +56,23 @@ export async function findTestPeripheral(id: string, name: string | undefined): 
   const peripheral = [developmentKit, macPeripheral].find((candidate) => services.includes(candidate.service))
   if (peripheral != null) found.set(id, peripheral)
   return testPeripheralOf(id, name)
+}
+
+// The peripheral this device is, from its services once it has connected.
+export function useTestPeripheral(id: string): TestPeripheral {
+  const device = useDevice(id)
+  const isConnected = device.connectionState === 'connected'
+  const [, setFound] = useState<TestPeripheral>()
+  useEffect(() => {
+    if (!isConnected) return
+    let isCurrent = true
+    findTestPeripheral(id, ble.device(id).name).then(
+      (peripheral) => isCurrent && setFound(peripheral),
+      () => {}
+    )
+    return () => {
+      isCurrent = false
+    }
+  }, [id, isConnected])
+  return testPeripheralOf(id, device.name)
 }

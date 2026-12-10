@@ -76,8 +76,15 @@ function CounterSubscription({ id, onEnd }: { id: string; onEnd: () => void }) {
   const onEndRef = useRef(onEnd)
   onEndRef.current = onEnd
 
+  // A subscription that failed, as when the device dropped meanwhile, is tried again on the next connection.
+  const [attempt, setAttempt] = useState(0)
+  const hasFailed = useRef(false)
   useEffect(() => {
     if (!isConnected) last.current = undefined
+    else if (hasFailed.current) {
+      hasFailed.current = false
+      setAttempt((count) => count + 1)
+    }
   }, [isConnected])
 
   useEffect(() => {
@@ -118,13 +125,17 @@ function CounterSubscription({ id, onEnd }: { id: string; onEnd: () => void }) {
             started.remove()
           }
         },
-        (error: unknown) => isActive && update({ error: error instanceof BleError ? error : undefined })
+        (error: unknown) => {
+          if (!isActive) return
+          hasFailed.current = true
+          update({ error: error instanceof BleError ? error : undefined })
+        }
       )
     return () => {
       isActive = false
       subscription?.remove()
       publish(id, undefined)
     }
-  }, [id, service, counter, counterNumber])
+  }, [id, service, counter, counterNumber, attempt])
   return null
 }

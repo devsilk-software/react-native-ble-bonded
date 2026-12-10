@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { BleError } from 'react-native-ble-bonded'
-import { useDevice, useNotifications } from 'react-native-ble-bonded/hooks'
+import { ble, BleError } from 'react-native-ble-bonded'
+import { useDevice } from 'react-native-ble-bonded/hooks'
 import { useTestPeripheral } from './testPeripheral'
 
 // One device's counter as the app receives it. Skipped and repeated values are counted within each connection only:
@@ -66,43 +66,65 @@ export function useCounter(id: string): Counter | undefined {
   return useSyncExternalStore(listen, () => counters.get(id))
 }
 
+// Subscribes itself rather than through useNotifications: values arrive in batches, and React would render only the
+// last of each, so the ones before it would count as skipped.
 function CounterSubscription({ id, onEnd }: { id: string; onEnd: () => void }) {
   const device = useDevice(id)
-  const peripheral = useTestPeripheral(id)
-  const { isSubscribed, value, error } = useNotifications(device, peripheral.service, peripheral.counter)
+  const { service, counter, counterNumber } = useTestPeripheral(id)
   const isConnected = device.connectionState === 'connected'
-  const counts = useRef<{ value?: ArrayBuffer; last?: number; skipped: number; repeated: number }>({ skipped: 0, repeated: 0 })
+  const last = useRef<number>(undefined)
+  const onEndRef = useRef(onEnd)
+  onEndRef.current = onEnd
 
   useEffect(() => {
-    if (!isConnected) counts.current.last = undefined
+    if (!isConnected) last.current = undefined
   }, [isConnected])
 
   useEffect(() => {
-    const current = counts.current
-    // Each notification is a new buffer; the effect also runs for the other values, which must not count.
-    const next = value == null || value === current.value ? undefined : counterNumber(peripheral.counterText(value))
-    current.value = value
-    if (next != null) {
-      if (current.last != null && next === current.last) current.repeated += 1
-      else if (current.last != null && next > current.last + 1) current.skipped += next - current.last - 1
-      current.last = next
+    let isActive = true
+    let subscription: { remove(): void } | undefined
+    let current: Counter = { isSubscribed: false, skipped: 0, repeated: 0 }
+    const update = (change: Partial<Counter>) => {
+      current = { ...current, ...change }
+      publish(id, current)
     }
-    publish(id, { isSubscribed, value, error, skipped: current.skipped, repeated: current.repeated })
-  }, [id, isSubscribed, value, error, peripheral])
-
-  useEffect(() => () => publish(id, undefined), [id])
-
-  // The subscription ended without Stop: the device was forgotten.
-  const wasSubscribed = useRef(false)
-  useEffect(() => {
-    if (isSubscribed) wasSubscribed.current = true
-    else if (wasSubscribed.current) onEnd()
-  }, [isSubscribed, onEnd])
+    const onValue = (value: ArrayBuffer) => {
+      if (!isActive) return
+      const next = counterNumber(value)
+      const { skipped, repeated } = current
+      const previous = last.current
+      last.current = next
+      update({
+        value,
+        error: undefined,
+        repeated: previous != null && next === previous ? repeated + 1 : repeated,
+        skipped: previous != null && next != null && next > previous + 1 ? skipped + next - previous - 1 : skipped,
+      })
+    }
+    publish(id, current)
+    ble
+      .device(id)
+      .subscribe(service, counter, onValue, {
+        onError: (error) => isActive && update({ error }),
+        // Ended without Stop: the device was forgotten.
+        onEnd: () => isActive && onEndRef.current(),
+      })
+      .then(
+        (started) => {
+          if (isActive) {
+            subscription = started
+            update({ isSubscribed: true })
+          } else {
+            started.remove()
+          }
+        },
+        (error: unknown) => isActive && update({ error: error instanceof BleError ? error : undefined })
+      )
+    return () => {
+      isActive = false
+      subscription?.remove()
+      publish(id, undefined)
+    }
+  }, [id, service, counter, counterNumber])
   return null
-}
-
-// Both test peripherals' counter texts start with the count: "tick 12", "#12 (20 bytes)".
-function counterNumber(text: string): number | undefined {
-  const digits = text.match(/\d+/)?.[0]
-  return digits == null ? undefined : Number(digits)
 }

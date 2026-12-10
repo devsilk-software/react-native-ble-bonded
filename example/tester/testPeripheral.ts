@@ -12,6 +12,7 @@ export interface TestPeripheral {
   counter: string
   secure: string
   counterText: (value: ArrayBuffer) => string
+  counterNumber: (value: ArrayBuffer) => number | undefined
 }
 
 // tools/test-peripheral, on this Mac.
@@ -24,6 +25,10 @@ export const macPeripheral: TestPeripheral = {
   counter: 'b0ed0004-0000-4000-8000-00000000b0ed',
   secure: 'b0ed0006-0000-4000-8000-00000000b0ed',
   counterText: (value) => String.fromCharCode(...new Uint8Array(value)),
+  counterNumber: (value) => {
+    const digits = String.fromCharCode(...new Uint8Array(value)).match(/^tick (\d+)$/)?.[1]
+    return digits == null ? undefined : Number(digits)
+  },
 }
 
 // The nRF52840 development kit running the ble-bonded-firmware test peripheral.
@@ -39,6 +44,7 @@ export const developmentKit: TestPeripheral = {
   // Each value starts with a 32-bit little-endian counter; the rest is padding up to the configured length.
   counterText: (value) =>
     value.byteLength < 4 ? `${value.byteLength} bytes` : `#${new DataView(value).getUint32(0, true)} (${value.byteLength} bytes)`,
+  counterNumber: (value) => (value.byteLength < 4 ? undefined : new DataView(value).getUint32(0, true)),
 }
 
 export const testServices = [macPeripheral.service, developmentKit.service]

@@ -8,6 +8,6 @@ name: Scroll to an element and check its text
       ID: ${ID}
 - extendedWaitUntil:
     visible:
-      id: ${ID}
-      text: ${TEXT}
+      id: '^${ID}$'
+      text: '^(?:${TEXT})$'
     timeout: 15000

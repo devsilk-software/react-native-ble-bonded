@@ -9,9 +9,10 @@ name: Scan finds the test peripheral, with and without the service filter
 
 - scrollUntilVisible:
     element:
-      id: device-Bonded Test
+      id: '^device-Bonded$'
     direction: DOWN
     timeout: 30000
+    centerElement: true
 # Without the filter the scan starts again and lists every device nearby, the test peripheral among them.
 - runFlow:
     file: ../../helpers/tap.yaml
@@ -20,9 +21,10 @@ name: Scan finds the test peripheral, with and without the service filter
 
 - scrollUntilVisible:
     element:
-      id: device-Bonded Test
+      id: '^device-Bonded$'
     direction: DOWN
     timeout: 30000
+    centerElement: true
 - runFlow:
     file: ../../helpers/tap.yaml
     env:

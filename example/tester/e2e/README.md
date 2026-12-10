@@ -17,7 +17,8 @@ received.
   runs the same flows on an iPhone (on iOS, Maestro itself drives only simulators):
   `curl -fsSL https://open.devicelab.dev/install/maestro-runner | bash`
   Set `E2E_TEAM_ID` to your Apple development team, and `E2E_IOS_APP_ID` if that team can't sign
-  `com.devsilk.bonded.example`.
+  `com.devsilk.bonded.example`. Xcode must be signed in to that team's account. A personal team can't register the app
+  ID of maestro-runner's own agent: also set `MAESTRO_DRIVER=wda` and `MAESTRO_WDA_BUNDLE_ID` to an app ID of yours.
 
 ## Running
 
@@ -30,7 +31,9 @@ yarn e2e:ios flows/gatt/readsAndWrites.yaml --no-build
 ```
 
 The script builds the tester in release mode and installs it, starts the test peripheral, runs the flows one after
-another and stops the peripheral. Reports, screenshots of failures and the peripheral's log land in `tester/e2e/results/`.
+another and stops the peripheral. Reports, screenshots of failures and the peripheral's log land in
+`tester/e2e/results/`. On Android the script stops Maestro when it hangs: a minute after it has written its report, or
+when its log hasn't changed for 5 minutes.
 
 | Flag | Does |
 |---|---|
@@ -67,3 +70,7 @@ Pairing, a second device, walking out of range and anything else that needs hand
   for. `scripts/phone.js` switches an Android phone's Bluetooth.
 - Tags decide where a flow runs: `android` or `ios` for one platform only, `slow`, `drops`.
 - Keep to what both Maestro and maestro-runner understand: no `json()` (use `JSON.parse`), no shell commands.
+- Anchor every `id` and `text`: `id: '^read$'`, `text: '^(?:connected)$'`. maestro-runner matches part of the text, so
+  `read` also finds `write-read-only-descriptor` and `connected` also finds `disconnected`.
+- Scroll with `centerElement: true`. maestro-runner counts an element under the fixed header as visible, and a tap
+  there lands on the header.

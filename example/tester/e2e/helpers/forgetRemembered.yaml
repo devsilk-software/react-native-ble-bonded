@@ -2,7 +2,7 @@ appId: ${APP_ID}
 name: Forget the first remembered device
 ---
 - tapOn:
-    id: 'remembered-.*'
+    id: '^remembered-.*$'
     index: 0
 - runFlow:
     file: tap.yaml
@@ -14,4 +14,4 @@ name: Forget the first remembered device
       ID: connection-outcome-text
       TEXT: Forgotten
 - tapOn:
-    id: tab-scan
+    id: '^tab-scan$'

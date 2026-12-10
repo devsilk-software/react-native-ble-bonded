@@ -5,26 +5,26 @@ name: A connection the app ended stays ended after the app starts again
 - runFlow: ../../helpers/connect.yaml
 
 - tapOn:
-    id: disconnect
+    id: '^disconnect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: disconnected
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
     timeout: 15000
 
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
     visible:
-      id: 'remembered-device-.*'
+      id: '^remembered-device-.*$'
     timeout: 30000
 - tapOn:
-    id: 'remembered-device-.*'
+    id: '^remembered-device-.*$'
 - runScript:
     file: ../../scripts/wait.js
     env:
       MS: 15000
 
 - assertVisible:
-    id: connection-state
-    text: disconnected
+    id: '^connection-state$'
+    text: '^(?:disconnected)$'

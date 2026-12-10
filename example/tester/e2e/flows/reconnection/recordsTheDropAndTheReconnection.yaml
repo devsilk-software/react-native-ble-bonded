@@ -6,9 +6,9 @@ tags:
 - runFlow: ../../helpers/start.yaml
 
 - tapOn:
-    id: tab-diagnostics
+    id: '^tab-diagnostics$'
 - tapOn:
-    id: diagnostics-toggle
+    id: '^diagnostics-toggle$'
 - runFlow: ../../helpers/connect.yaml
 - runScript:
     file: ../../scripts/peripheral.js
@@ -16,8 +16,8 @@ tags:
       REQUEST: POST /bluetooth?on=false
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: reconnecting
+      id: '^connection-state$'
+      text: '^(?:reconnecting)$'
     timeout: 45000
 - runScript:
     file: ../../scripts/peripheral.js
@@ -29,19 +29,21 @@ tags:
       EXPECT: '{"isAdvertising":true}'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: connected
+      id: '^connection-state$'
+      text: '^(?:connected)$'
     timeout: 120000
 
 - tapOn:
-    id: tab-diagnostics
+    id: '^tab-diagnostics$'
 - scrollUntilVisible:
     element:
-      text: '(?s)reconnecting.*'
+      text: '^(?:(?s)reconnecting.*)$'
     direction: DOWN
     timeout: 15000
+    centerElement: true
 - scrollUntilVisible:
     element:
-      text: '(?s)disconnected.*(outOfRange|deviceDisconnected).*'
+      text: '^(?:(?s)disconnected.*(outOfRange|deviceDisconnected).*)$'
     direction: DOWN
     timeout: 15000
+    centerElement: true

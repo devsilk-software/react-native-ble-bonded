@@ -23,8 +23,8 @@ name: Writes 2,000 bytes in chunks that arrive in order
       ID: operation-result-text
 - extendedWaitUntil:
     visible:
-      id: operation-result-text
-      text: 'Wrote 2000 bytes in \d+ chunks of up to \d+'
+      id: '^operation-result-text$'
+      text: '^(?:Wrote 2000 bytes in \d+ chunks of up to \d+)$'
     timeout: 60000
 - runScript:
     file: ../../scripts/peripheralUntil.js

@@ -5,13 +5,13 @@ name: Lists the devices the phone has connected, without a scan
 - runFlow: ../../helpers/connect.yaml
 
 - tapOn:
-    id: tab-scan
+    id: '^tab-scan$'
 - tapOn:
-    id: list-system-connected
+    id: '^list-system-connected$'
 # An Android address or an iOS identifier follows the prefix; "none" doesn't match.
 - extendedWaitUntil:
     visible:
-      id: 'system-connected-[0-9A-Fa-f:-]{17,36}'
+      id: '^system-connected-[0-9A-Fa-f:-]{17,36}$'
     timeout: 15000
 - assertNotVisible:
-    id: system-connected-none
+    id: '^system-connected-none$'

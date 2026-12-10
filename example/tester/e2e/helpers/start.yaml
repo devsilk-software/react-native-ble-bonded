@@ -24,34 +24,34 @@ name: Start the app with Bluetooth ready, nothing remembered and a fresh test pe
       all: allow
 - extendedWaitUntil:
     visible:
-      id: tab-scan
+      id: '^tab-scan$'
     timeout: 30000
 # iOS asks once after an install; Android's permissions are granted at launch.
 - runFlow:
     when:
-      visible: 'Allow|OK|Erlauben'
+      visible: '^(?:Allow|OK|Erlauben)$'
     commands:
-      - tapOn: 'Allow|OK|Erlauben'
+      - tapOn: '^(?:Allow|OK|Erlauben)$'
 - extendedWaitUntil:
     visible:
-      id: bluetooth-state
-      text: 'Bluetooth: poweredOn'
+      id: '^bluetooth-state$'
+      text: '^(?:Bluetooth: poweredOn)$'
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      id: bluetooth-permission
-      text: 'Permission: granted'
+      id: '^bluetooth-permission$'
+      text: '^(?:Permission: granted)$'
     timeout: 10000
 # The remembered devices have loaded once the section shows either a device or that there is none.
 - extendedWaitUntil:
     visible:
-      id: 'remembered-.*'
+      id: '^remembered-.*$'
     timeout: 15000
 # The app keeps what it remembers across launches; each test starts without it.
 - repeat:
     times: 5
     while:
       notVisible:
-        id: remembered-count
+        id: '^remembered-count$'
     commands:
       - runFlow: forgetRemembered.yaml

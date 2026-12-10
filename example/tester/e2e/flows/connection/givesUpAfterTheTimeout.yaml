@@ -11,13 +11,13 @@ tags:
       REQUEST: POST /advertising?on=false
 
 - tapOn:
-    id: connect
+    id: '^connect$'
 # The example connects with the default timeout, 30 seconds.
 - extendedWaitUntil:
     visible:
-      id: connection-outcome-code
-      text: timeout
+      id: '^connection-outcome-code$'
+      text: '^(?:timeout)$'
     timeout: 50000
 - assertVisible:
-    id: connection-state
-    text: disconnected
+    id: '^connection-state$'
+    text: '^(?:disconnected)$'

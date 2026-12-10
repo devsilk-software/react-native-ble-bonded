@@ -9,19 +9,19 @@ name: Disconnect cancels a connection attempt, and the next one works
       REQUEST: POST /advertising?on=false
 
 - tapOn:
-    id: connect
+    id: '^connect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: connecting
+      id: '^connection-state$'
+      text: '^(?:connecting)$'
     timeout: 15000
 
 - tapOn:
-    id: disconnect
+    id: '^disconnect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: disconnected
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
     timeout: 15000
 - runScript:
     file: ../../scripts/peripheral.js
@@ -29,9 +29,9 @@ name: Disconnect cancels a connection attempt, and the next one works
       REQUEST: POST /advertising?on=true
 
 - tapOn:
-    id: connect
+    id: '^connect$'
 - extendedWaitUntil:
     visible:
-      id: connection-state
-      text: connected
+      id: '^connection-state$'
+      text: '^(?:connected)$'
     timeout: 45000

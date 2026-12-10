@@ -4,9 +4,12 @@ A Bluetooth Low Energy peripheral on the Mac, for trying Bonded's tester app (`e
 
 ```sh
 cd tools/test-peripheral
-swift run TestPeripheral            # advertises "Bonded Test"
+swift run TestPeripheral            # advertises "Bonded"
 swift run TestPeripheral --name Thermo-1
 ```
+
+Android sees a name of up to 8 characters only: a longer one doesn't fit in the advertisement next to the
+service's UUID, and macOS sends it where Android doesn't read it.
 
 macOS asks once whether the terminal may use Bluetooth. Type `quit` and Enter to stop advertising and quit.
 Quitting removes the service, but macOS may keep the radio link up, so the phone doesn't always see a

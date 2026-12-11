@@ -738,12 +738,16 @@ export class AndroidDevice {
   }
 
   /**
-   * Removes Android's bond with the device and resolves once Android reports none. Uses a hidden Android API, so it's
-   * best-effort: where Android doesn't allow it, it rejects with `unsupported`. `forget()` keeps the bond; this is the
-   * explicit way to remove it.
+   * Removes Android's bond with the device and resolves once Android reports none. It first disconnects as
+   * `disconnect()` does, also cancelling a connection attempt or reconnection, since Android drops the link along with
+   * the bond. Uses a hidden Android API, so it's best-effort: where Android doesn't allow it, it rejects with
+   * `unsupported`. `forget()` keeps the bond; this is the explicit way to remove it.
    */
   async removeBond(): Promise<void> {
     try {
+      // Ended by the app, the link Android drops isn't a drop to reconnect from. Not skipped for a device that looks
+      // disconnected: before the connections have loaded, or while one waits to be restored, it may still connect.
+      if (Platform.OS === 'android') await new Device(this.id).disconnect()
       await Bonding.removeBond(this.id)
     } catch (error) {
       throw toBleError(error, 'removeBond', this.id)

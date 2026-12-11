@@ -4,6 +4,7 @@ import { Appbar, Button, Chip, PaperProvider, SegmentedButtons, useTheme } from 
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { ble } from 'react-native-ble-bonded'
 import { useBluetoothPermission, useBluetoothState } from 'react-native-ble-bonded/hooks'
+import { CounterSubscriptions } from './counters'
 import { DeviceScreen } from './screens/DeviceScreen'
 import { DiagnosticsScreen, type DiagnosticsSettings } from './screens/DiagnosticsScreen'
 import { ScanScreen } from './screens/ScanScreen'
@@ -18,7 +19,9 @@ export default function App() {
       {/* No icon font: the app shows text only, so nothing needs registering natively. */}
       <PaperProvider theme={theme} settings={{ icon: () => null }}>
         <StatusBar barStyle='dark-content' />
-        <Main />
+        <CounterSubscriptions>
+          <Main />
+        </CounterSubscriptions>
       </PaperProvider>
     </SafeAreaProvider>
   )

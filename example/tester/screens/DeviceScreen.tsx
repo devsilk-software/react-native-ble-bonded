@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { Button, Chip, Divider, List, Text } from 'react-native-paper'
 import { ble, BleError, type BondState, type ConnectionPriority, type Device, type Service } from 'react-native-ble-bonded'
-import { useDevice, useNotifications, useRssi } from 'react-native-ble-bonded/hooks'
+import { useBluetoothState, useDevice, useRssi } from 'react-native-ble-bonded/hooks'
 import { OutcomeCard, outcomeOf, type Outcome } from '../components/Outcome'
 import { ButtonRow } from '../components/Row'
 import { Section } from '../components/Section'
 import { Toggle } from '../components/Toggle'
-import { findTestPeripheral, macPeripheral, testPeripheralOf, type TestPeripheral } from '../testPeripheral'
+import { useCounter, useCounterSubscription } from '../counters'
+import { macPeripheral, useTestPeripheral } from '../testPeripheral'
 
 const ascii = (text: string) => Uint8Array.from(text, (character) => character.charCodeAt(0))
 
@@ -374,6 +375,8 @@ export function DeviceScreen({ id }: { id: string }) {
         >
           <Text variant='bodySmall' style={styles.hint}>
             Pairs by reading the test peripheral's secure characteristic, which needs encryption.
+            {Platform.OS === 'ios' &&
+              " iOS doesn't tell apps whether they're paired, so Pair stays; on a paired device it succeeds at once."}
           </Text>
           <ButtonRow>
             {bondState !== 'bonded' && (
@@ -532,27 +535,35 @@ function useBondState(id: string): BondState | undefined {
   return state
 }
 
-// The test peripheral's counter, live. The subscription outlives disconnects while this stays on, and ends
-// when the device is forgotten.
+// The test peripheral's counter, live. The subscription outlives disconnects and switching devices while this stays
+// on, and ends when the device is forgotten.
 function Notifications({ id, isConnected }: { id: string; isConnected: boolean }) {
-  const [isOn, setIsOn] = useState(false)
+  const { isSubscribed, setSubscribed } = useCounterSubscription(id)
   const peripheral = useTestPeripheral(id)
+  const isBluetoothOn = useBluetoothState() === 'poweredOn'
   // Subscribe is offered only while connected; once on, it stays on across disconnects until Stop or Forget.
-  if (!isOn && !isConnected) return null
+  if (!isSubscribed && !isConnected) return null
   return (
     <Section title='Notifications'>
-      {isOn ? (
-        <LiveValue id={id} onEnd={() => setIsOn(false)} />
+      {isSubscribed ? (
+        <LiveValue id={id} />
       ) : (
         <Text variant='bodySmall' style={styles.hint}>
           The {peripheral.name} counts up every second.
         </Text>
       )}
-      <ButtonRow>
-        <Button mode={isOn ? 'outlined' : 'contained-tonal'} onPress={() => setIsOn(!isOn)} testID='notifications-toggle'>
-          {isOn ? 'Stop' : 'Subscribe'}
-        </Button>
-      </ButtonRow>
+      {/* With Bluetooth off nothing can be stopped on the device; the subscription resumes when it's back. */}
+      {(isBluetoothOn || !isSubscribed) && (
+        <ButtonRow>
+          <Button
+            mode={isSubscribed ? 'outlined' : 'contained-tonal'}
+            onPress={() => setSubscribed(!isSubscribed)}
+            testID='notifications-toggle'
+          >
+            {isSubscribed ? 'Stop' : 'Subscribe'}
+          </Button>
+        </ButtonRow>
+      )}
     </Section>
   )
 }
@@ -568,48 +579,29 @@ function SignalChip({ id }: { id: string }) {
   )
 }
 
-function LiveValue({ id, onEnd }: { id: string; onEnd: () => void }) {
+function LiveValue({ id }: { id: string }) {
   const device = useDevice(id)
   const peripheral = useTestPeripheral(id)
-  const { isSubscribed, value, error } = useNotifications(device, peripheral.service, peripheral.counter)
-  // The subscription ended without Stop: the device was forgotten.
-  const wasSubscribed = useRef(false)
-  useEffect(() => {
-    if (isSubscribed) wasSubscribed.current = true
-    else if (wasSubscribed.current) onEnd()
-  }, [isSubscribed, onEnd])
+  const counter = useCounter(id)
+  const value = counter?.value
   return (
     <>
       <Text variant='headlineSmall' testID='notified-value'>
         {value == null ? 'Waiting for a value…' : peripheral.counterText(value)}
       </Text>
+      {counter != null && (
+        <Text variant='bodySmall' style={styles.hint} testID='notified-gaps'>
+          Skipped {counter.skipped}, repeated {counter.repeated}, counted within each connection
+        </Text>
+      )}
       {device.connectionState !== 'connected' && (
         <Text variant='bodySmall' style={styles.hint} testID='notifications-paused'>
           {pausedWhy[device.connectionState] ?? 'Not connected yet'}: notifications resume when the device is connected again.
         </Text>
       )}
-      {error != null && <OutcomeCard outcome={outcomeOf(error)} testID='notifications-outcome' />}
+      {counter?.error != null && <OutcomeCard outcome={outcomeOf(counter.error)} testID='notifications-outcome' />}
     </>
   )
-}
-
-// The peripheral this device is, from its services once it has connected.
-function useTestPeripheral(id: string): TestPeripheral {
-  const device = useDevice(id)
-  const isConnected = device.connectionState === 'connected'
-  const [, setFound] = useState<TestPeripheral>()
-  useEffect(() => {
-    if (!isConnected) return
-    let isCurrent = true
-    findTestPeripheral(id, ble.device(id).name).then(
-      (peripheral) => isCurrent && setFound(peripheral),
-      () => {}
-    )
-    return () => {
-      isCurrent = false
-    }
-  }, [id, isConnected])
-  return testPeripheralOf(id, device.name)
 }
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

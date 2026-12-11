@@ -28,6 +28,7 @@ user swiped away, until the user opens it again.
 ```xml
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 ```
 
 Bonded then runs a foreground service of type `connectedDevice` while a device is connected or reconnecting, which
@@ -46,6 +47,11 @@ settings, "Bluetooth connections" by default) work the same way. The icon is a d
 foreground service only while the app is visible and allowed to connect (`BLUETOOTH_CONNECT`), so it starts when a
 device connects, and its notification shows from then on. A connection restored while the app isn't visible gets the
 service the next time the app is opened, or at once for an associated device (below).
+
+From Android 13, the notification shows only once the user allowed the app's notifications. Ask before the first
+connection, for example with `PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)` from
+`react-native`. Without it the service runs all the same and keeps the connections; Android just doesn't show its
+notification.
 
 **After a swipe on Android:** the service usually keeps the app running, but some makers stop apps anyway. For a
 device to wake the app after that, associate it once with Android's Companion Device Manager:

@@ -5,6 +5,7 @@ import { Toggle } from '../components/Toggle'
 import { ble, type DiagnosticEvent } from 'react-native-ble-bonded'
 import { useDiagnosticEvents } from 'react-native-ble-bonded/hooks'
 import { ButtonRow } from '../components/Row'
+import { NotificationPermission } from '../components/NotificationPermission'
 import { Section } from '../components/Section'
 import { logCounterInBackground, useBackgroundLog } from '../backgroundTask'
 
@@ -63,6 +64,7 @@ export function DiagnosticsScreen({
         )}
       </Section>
       <BackgroundTask />
+      <NotificationPermission />
       <Section title='Events'>
         <Events events={events} />
       </Section>

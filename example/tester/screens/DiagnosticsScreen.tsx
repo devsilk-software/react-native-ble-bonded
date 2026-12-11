@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
-import { AppState, PermissionsAndroid, Platform, Share, StyleSheet, View } from 'react-native'
+import { useState } from 'react'
+import { Share, StyleSheet, View } from 'react-native'
 import { Button, Divider, List, Text } from 'react-native-paper'
 import { Toggle } from '../components/Toggle'
 import { ble, type DiagnosticEvent } from 'react-native-ble-bonded'
 import { useDiagnosticEvents } from 'react-native-ble-bonded/hooks'
 import { ButtonRow } from '../components/Row'
+import { NotificationPermission } from '../components/NotificationPermission'
 import { Section } from '../components/Section'
 import { logCounterInBackground, useBackgroundLog } from '../backgroundTask'
 
@@ -92,34 +93,6 @@ function BackgroundTask() {
       <Text variant='bodyMedium' testID='background-log'>
         {log.length === 0 ? 'Nothing logged yet.' : `${log.length} values logged, the last ${log.slice(-5).join(', ')}`}
       </Text>
-    </Section>
-  )
-}
-
-// From Android 13 the foreground service's notification shows only with this permission; shown only while it's missing.
-function NotificationPermission() {
-  const [isGranted, setIsGranted] = useState(true)
-  useEffect(() => {
-    if (Platform.OS !== 'android' || Platform.Version < 33) return
-    const check = () => PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).then(setIsGranted)
-    check()
-    // The user may allow it in the system settings meanwhile.
-    const subscription = AppState.addEventListener('change', (state) => state === 'active' && check())
-    return () => subscription.remove()
-  }, [])
-  if (isGranted) return null
-  const allow = async () =>
-    setIsGranted((await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)) === 'granted')
-  return (
-    <Section title='Notifications'>
-      <Text variant='bodySmall' style={styles.hint}>
-        Android hides the notification of Bonded's foreground service until the app may show notifications.
-      </Text>
-      <ButtonRow>
-        <Button mode='contained-tonal' onPress={allow} testID='allow-notifications'>
-          Allow notifications
-        </Button>
-      </ButtonRow>
     </Section>
   )
 }

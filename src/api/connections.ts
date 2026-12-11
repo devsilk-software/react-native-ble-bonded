@@ -621,7 +621,9 @@ export class Device {
    * Settles on the system's outcome, so there's no timeout to set; Android gives up on a pairing that never reports
    * after 120 seconds with `timeout`. The device must be connected; otherwise it
    * rejects at once with `notConnected`. Rejects with `pairingRequired` when the user declines or pairing fails,
-   * `characteristicNotFound` or `unsupported` for a trigger the device doesn't have or that can't be read.
+   * `characteristicNotFound` or `unsupported` for a trigger the device doesn't have or that can't be read. After the
+   * user declined, iOS doesn't ask again on that connection: it rejects at once with `pairingRequired` until the device
+   * has disconnected and connected again.
    */
   async createBond(options: CreateBondOptions): Promise<void> {
     this.requireConnected('createBond', 'pair')
@@ -736,12 +738,16 @@ export class AndroidDevice {
   }
 
   /**
-   * Removes Android's bond with the device and resolves once Android reports none. Uses a hidden Android API, so it's
-   * best-effort: where Android doesn't allow it, it rejects with `unsupported`. `forget()` keeps the bond; this is the
-   * explicit way to remove it.
+   * Removes Android's bond with the device and resolves once Android reports none. It first disconnects as
+   * `disconnect()` does, also cancelling a connection attempt or reconnection, since Android drops the link along with
+   * the bond. Uses a hidden Android API, so it's best-effort: where Android doesn't allow it, it rejects with
+   * `unsupported`. `forget()` keeps the bond; this is the explicit way to remove it.
    */
   async removeBond(): Promise<void> {
     try {
+      // Ended by the app, the link Android drops isn't a drop to reconnect from. Not skipped for a device that looks
+      // disconnected: before the connections have loaded, or while one waits to be restored, it may still connect.
+      if (Platform.OS === 'android') await new Device(this.id).disconnect()
       await Bonding.removeBond(this.id)
     } catch (error) {
       throw toBleError(error, 'removeBond', this.id)

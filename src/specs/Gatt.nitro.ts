@@ -10,12 +10,23 @@ export * from '#nitro/Gatt'
   language: 'kotlin',
   implementation: { className: 'HybridGatt' },
 })
+/**
+ * Every operation with a timeout also takes an `operation` number, from JavaScript, when the app may cancel it with
+ * `cancel()`.
+ */
 export declare class Gatt extends HybridObject {
+  /**
+   * Cancels the operation JavaScript started with this `operation` number: it rejects with `cancelled`. Queued, it's
+   * never sent; under way, it keeps its turn until the device answers, and the answer is dropped. A chunked write stops
+   * between chunks. Does nothing once the operation has settled.
+   */
+  static cancel(operation: number): void
+
   /**
    * Reads a characteristic's value. Rejects with a `BleError` message: `characteristicNotFound`, `unsupported`,
    * `notConnected`, `timeout`, `pairingRequired` or `gattError`.
    */
-  static read(id: string, service: string, characteristic: string, timeoutMs: number): Promise<ArrayBuffer>
+  static read(id: string, service: string, characteristic: string, timeoutMs: number, operation?: number): Promise<ArrayBuffer>
 
   /**
    * Subscribes to a characteristic's notifications and resolves with the subscription's ID once the device switched
@@ -45,7 +56,8 @@ export declare class Gatt extends HybridObject {
     characteristic: string,
     value: ArrayBuffer,
     withResponse: boolean,
-    timeoutMs: number
+    timeoutMs: number,
+    operation?: number
   ): Promise<void>
 
   /**
@@ -59,19 +71,27 @@ export declare class Gatt extends HybridObject {
     characteristic: string,
     value: ArrayBuffer,
     withResponse: boolean,
-    timeoutMs: number
+    timeoutMs: number,
+    operation?: number
   ): Promise<void>
 
-  /** The most one write carries without being split: the connection's MTU minus 3. Rejects with `notConnected`. */
+  /** The most one write carries without being split: the connection's MTU minus 3, at most 512. Rejects with `notConnected`. */
   static getMaxWriteLength(id: string): Promise<number>
 
   /** The connected device's signal strength in dBm. Rejects with a `BleError` message. */
-  static readRssi(id: string, timeoutMs: number): Promise<number>
+  static readRssi(id: string, timeoutMs: number, operation?: number): Promise<number>
 
   /**
    * Reads a descriptor's value. Rejects with a `BleError` message, also `descriptorNotFound`.
    */
-  static readDescriptor(id: string, service: string, characteristic: string, descriptor: string, timeoutMs: number): Promise<ArrayBuffer>
+  static readDescriptor(
+    id: string,
+    service: string,
+    characteristic: string,
+    descriptor: string,
+    timeoutMs: number,
+    operation?: number
+  ): Promise<ArrayBuffer>
 
   /**
    * Writes a descriptor's value and resolves once the device confirmed. Rejects with a `BleError` message, also
@@ -83,6 +103,7 @@ export declare class Gatt extends HybridObject {
     characteristic: string,
     descriptor: string,
     value: ArrayBuffer,
-    timeoutMs: number
+    timeoutMs: number,
+    operation?: number
   ): Promise<void>
 }

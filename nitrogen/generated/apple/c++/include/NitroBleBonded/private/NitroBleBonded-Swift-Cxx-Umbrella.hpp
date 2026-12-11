@@ -55,9 +55,12 @@
 #include <NitroBleBonded/private/NativeCharacteristic-Swift.hpp>
 #include <NitroBleBonded/private/NativeService-Swift.hpp>
 #include <NitroBleBonded/private/SwiftContainer_swift__Array___NitroBleBonded__NativeService_-Swift.hpp>
+#include <NitroBleBonded/private/NativeSystemConnectedDevice-Swift.hpp>
+#include <NitroBleBonded/private/SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_-Swift.hpp>
 #include <NitroBleBonded/private/ServiceCacheRefresh-Swift.hpp>
 #include <NitroBleBonded/private/NativeAndroidConnectionOptions-Swift.hpp>
 #include <NitroBleBonded/private/NativeConnectOptions-Swift.hpp>
+#include <NitroBleBonded/private/ConnectionPriority-Swift.hpp>
 #include <NitroBleBonded/private/HybridDiagnosticsSpec_cxx-Swift.hpp>
 #include <NitroBleBonded/private/DiagnosticEventType-Swift.hpp>
 #include <NitroBleBonded/private/DiagnosticAppState-Swift.hpp>

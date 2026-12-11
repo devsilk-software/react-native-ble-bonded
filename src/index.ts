@@ -1,4 +1,5 @@
-import 'react-native-nitro-modules'
+// Each entry point starts Bonded itself: an app may import only one of them.
+import './api/start'
 
 export {
   ble,
@@ -6,12 +7,14 @@ export {
   Device,
   type AndroidConnectionOptions,
   type AndroidDevice,
+  type BackgroundTask,
   type BondState,
   type Characteristic,
   type CreateBondOptions,
   type GetServicesOptions,
   type CharacteristicProperty,
   type ConnectionChange,
+  type ConnectionPriority,
   type ConnectionState,
   type ConnectOptions,
   type ConnectTarget,
@@ -21,6 +24,7 @@ export {
   type Service,
   type ServiceCacheRefresh,
   type BleConfig,
+  type SystemConnectedDevicesOptions,
   type BleErrorCode,
   type BleErrorDetails,
   type OperationOptions,

@@ -20,6 +20,7 @@ jest.mock('../../specs/Gatt.nitro', () => ({
     writeDescriptor: jest.fn(),
     subscribe: jest.fn(),
     unsubscribe: jest.fn(),
+    cancel: jest.fn(),
   },
 }))
 
@@ -49,7 +50,7 @@ describe('Read and write', () => {
     native.read.mockResolvedValue(value)
 
     await expect(ble.device('A').read(service, '2a37')).resolves.toBe(value)
-    expect(native.read).toHaveBeenCalledWith('A', service, '2a37', 10_000)
+    expect(native.read).toHaveBeenCalledWith('A', service, '2a37', 10_000, undefined)
   })
 
   it('rejects at once with notConnected when the device is not connected, even while connecting', async () => {
@@ -62,6 +63,16 @@ describe('Read and write', () => {
     await expect(ble.device('B').write(service, '2a37', new Uint8Array([1]))).rejects.toMatchObject({ code: 'notConnected' })
     expect(native.read).not.toHaveBeenCalled()
     expect(native.write).not.toHaveBeenCalled()
+  })
+
+  it('rejects at once while the device is reconnecting, saying to wait', async () => {
+    report({ id: 'A', state: 'reconnecting' })
+
+    await expect(ble.device('A').read(service, '2a37')).rejects.toMatchObject({
+      code: 'notConnected',
+      message: "The device is reconnecting; wait until it's connected again before you read.",
+    })
+    expect(native.read).not.toHaveBeenCalled()
   })
 
   it('writes with response unless told otherwise, sending only the bytes a view covers', async () => {
@@ -99,6 +110,45 @@ describe('Read and write', () => {
 
   it('refuses a timeout that is not more than 0 milliseconds', async () => {
     await expect(ble.device('A').read(service, '2a37', { timeout: 0 })).rejects.toThrow(RangeError)
+  })
+})
+
+describe('Cancelling an operation', () => {
+  it('rejects with cancelled at once when its signal aborts, and has native code cancel it', async () => {
+    native.read.mockReturnValue(new Promise(() => {}))
+    const controller = new AbortController()
+
+    const reading = ble.device('A').read(service, '2a37', { signal: controller.signal })
+    controller.abort()
+
+    await expect(reading).rejects.toMatchObject({ code: 'cancelled', operation: 'read', deviceId: 'A' })
+    const operation = native.read.mock.calls[0]![4]
+    expect(operation).toEqual(expect.any(Number))
+    expect(native.cancel).toHaveBeenCalledWith(operation)
+  })
+
+  it("doesn't start an operation whose signal already aborted", async () => {
+    const controller = new AbortController()
+    controller.abort()
+
+    await expect(ble.device('A').writeChunked(service, '2a37', new Uint8Array([1]), { signal: controller.signal })).rejects.toMatchObject({
+      code: 'cancelled',
+      operation: 'writeChunked',
+    })
+    expect(native.writeChunked).not.toHaveBeenCalled()
+  })
+
+  it('gives each cancellable operation its own number, and settles normally when the signal never aborts', async () => {
+    native.readRssi.mockResolvedValue(-50)
+    native.readDescriptor.mockResolvedValue(new ArrayBuffer(1))
+    const controller = new AbortController()
+
+    await expect(ble.device('A').readRssi({ signal: controller.signal })).resolves.toBe(-50)
+    await ble.device('A').readDescriptor(service, '2a37', '2901', { signal: controller.signal })
+    controller.abort()
+
+    expect(native.readRssi.mock.calls[0]![2]).not.toBe(native.readDescriptor.mock.calls[0]![5])
+    expect(native.cancel).not.toHaveBeenCalled()
   })
 })
 
@@ -223,7 +273,7 @@ describe('Chunked writes, maximum write length and signal strength', () => {
 
     await expect(ble.device('A').getMaxWriteLength()).resolves.toBe(182)
     await expect(ble.device('A').readRssi({ timeout: 3_000 })).resolves.toBe(-57)
-    expect(native.readRssi).toHaveBeenCalledWith('A', 3_000)
+    expect(native.readRssi).toHaveBeenCalledWith('A', 3_000, undefined)
   })
 
   it('rejects at once with notConnected when the device is not connected', async () => {
@@ -247,7 +297,7 @@ describe('Descriptors', () => {
     await expect(ble.device('A').readDescriptor(service, '2a37', '2901')).resolves.toBe(value)
     await ble.device('A').writeDescriptor(service, '2a37', 'b0ed0005', new Uint8Array([9, 1, 2]).subarray(1), { timeout: 2_000 })
 
-    expect(native.readDescriptor).toHaveBeenCalledWith('A', service, '2a37', '2901', 10_000)
+    expect(native.readDescriptor).toHaveBeenCalledWith('A', service, '2a37', '2901', 10_000, undefined)
     const [write] = native.writeDescriptor.mock.calls
     expect(Array.from(new Uint8Array(write![4]))).toEqual([1, 2])
     expect(write![5]).toBe(2_000)

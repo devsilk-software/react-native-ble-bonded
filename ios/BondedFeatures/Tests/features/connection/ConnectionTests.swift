@@ -12,7 +12,14 @@ struct ConnectionTests {
     bus: EventBus = EventBus(),
     store: FakeRememberedDeviceStore = FakeRememberedDeviceStore()
   ) -> ConnectionCoordinator {
-    ConnectionCoordinator(source: source, bus: bus, store: store, retry: RetryPolicy(directAttempts: 2), now: { 5000 })
+    ConnectionCoordinator(
+      source: source,
+      bus: bus,
+      store: store,
+      activeStore: FakeActiveConnectionStore(),
+      retry: RetryPolicy(directAttempts: 2),
+      now: { 5000 }
+    )
   }
 
   @Test("connects and discovers the device's services")
@@ -109,7 +116,7 @@ struct ConnectionTests {
     let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
     let coordinator = coordinator(source)
     let recorder = ConnectionRecorder(await coordinator.changes())
-    try await coordinator.connect(device)
+    try await coordinator.connect(device, options: ConnectOptions(autoReconnect: false))
 
     let lost = Disconnect(reason: .outOfRange, error: BleError(code: .disconnected, message: "Out of range", platformCode: 6))
     await source.drop(device, lost)
@@ -227,6 +234,26 @@ struct ConnectionTests {
     await #expect { try await coordinator.services(of: device) } throws: { ($0 as? BleError)?.code == .notConnected }
   }
 
+  @Test("lists the devices connected to the phone by any app")
+  func listsTheDevicesConnectedToThePhoneByAnyApp() async throws {
+    let source = FakeConnectionSource()
+    let watch = SystemConnectedDevice(id: DeviceId("B"), name: "Watch")
+    await source.setSystemDevices([watch])
+    let services = [try #require(ServiceUuid("180D"))]
+
+    #expect(try await GetSystemConnectedDevices(coordinator: coordinator(source))(services: services) == [watch])
+    #expect(await source.systemServices == [services])
+  }
+
+  @Test("refuses to list system-connected devices while Bluetooth is off or without permission")
+  func refusesToListSystemConnectedDevicesWhileBluetoothIsOffOrWithoutPermission() async {
+    for (readiness, code) in [(ConnectionReadiness.bluetoothOff, BleError.Code.bluetoothOff), (.unauthorized, .unauthorized)] {
+      let source = FakeConnectionSource(readiness: readiness)
+      await #expect { try await coordinator(source).systemConnected(services: []) } throws: { ($0 as? BleError)?.code == code }
+      #expect(await source.systemServices.isEmpty)
+    }
+  }
+
   @Test("remembers a device after it connects")
   func remembersADeviceAfterItConnects() async throws {
     let store = FakeRememberedDeviceStore()
@@ -341,6 +368,19 @@ struct CoreBluetoothConnectionTests {
       #expect(disconnect.error != nil)
     }
     #expect(CoreBluetoothConnectionSource.disconnect(cases[0].0, id: id).error?.platformCode == CBError.connectionTimeout.rawValue)
+  }
+
+  @Test("reports a removed bond as pairing required")
+  func reportsARemovedBondAsPairingRequired() {
+    let id = DeviceId("A")
+    let removed = PlatformErrorInfo(domain: CBErrorDomain, code: CBError.peerRemovedPairingInformation.rawValue, message: "x")
+
+    let failure = CoreBluetoothConnectionSource.bleError(.platform(removed), id: id)
+    let drop = CoreBluetoothConnectionSource.disconnect(CentralDisconnect(identifier: UUID(), error: removed, isBluetoothOff: false), id: id)
+
+    #expect(failure.code == .pairingRequired)
+    #expect(failure.platformCode == CBError.peerRemovedPairingInformation.rawValue)
+    #expect(drop == Disconnect(reason: .failed, error: failure))
   }
 
   @Test("reads every characteristic's properties")

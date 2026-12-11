@@ -2,12 +2,15 @@ package com.margelo.nitro.blebonded
 
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
+import com.margelo.nitro.blebonded.shared.domain.ServiceUuid
+import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.invoke
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides as Overrides
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions as Options
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange as Change
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority as Priority
 import com.margelo.nitro.blebonded.features.connection.domain.DeviceIdentity as Identity
 import com.margelo.nitro.blebonded.features.connection.domain.GattService as Service
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh as CacheRefresh
@@ -27,6 +30,8 @@ class HybridConnection : HybridConnectionSpec() {
           android = options.android?.toOverrides() ?: Overrides(),
           remember = options.remember,
           identity = options.identity?.let { Identity(it.name, it.services.toList(), it.companyId?.toInt()) },
+          autoReconnect = options.autoReconnect,
+          reconnectTimeoutMs = if (options.reconnectTimeoutMs > 0) options.reconnectTimeoutMs.toLong() else null,
         )
       return Promise.async {
         try {
@@ -58,7 +63,50 @@ class HybridConnection : HybridConnectionSpec() {
 
     override fun removeListener(id: Double) = listeners.remove(id)
 
+    override fun requestConnectionPriority(id: String, priority: ConnectionPriority): Promise<Unit> {
+      val chosen =
+        when (priority) {
+          ConnectionPriority.HIGH -> Priority.HIGH
+          ConnectionPriority.BALANCED -> Priority.BALANCED
+          ConnectionPriority.LOWPOWER -> Priority.LOW_POWER
+        }
+      return Promise.async {
+        try {
+          root().requestConnectionPriority(DeviceId(id), chosen)
+        } catch (error: BleError) {
+          throw Exception(error.jsMessage)
+        }
+      }
+    }
+
+    override fun getSystemConnectedDevices(services: Array<String>): Promise<Array<NativeSystemConnectedDevice>> {
+      val uuids =
+        services.map {
+          ServiceUuid.parse(it)
+            ?: throw Exception(BleError(BleError.Code.UNKNOWN, "Not a service UUID: $it", operation = "getSystemConnectedDevices").jsMessage)
+        }
+      return Promise.async {
+        try {
+          root().getSystemConnectedDevices(uuids).map { NativeSystemConnectedDevice(it.id.rawValue, it.name) }.toTypedArray()
+        } catch (error: BleError) {
+          throw Exception(error.jsMessage)
+        }
+      }
+    }
+
     override fun configureAndroid(options: NativeAndroidConnectionOptions) = root().configureConnections(options.toOverrides())
+
+    /** Creating the root restores what the app left connected and subscribed. */
+    override fun start() {
+      root()
+    }
+
+    override fun setHasBackgroundTask(hasTask: Boolean) {
+      val context = NitroModules.applicationContext ?: return
+      HeadlessBackgroundTask.setHasTask(context, hasTask)
+    }
+
+    override fun isLaunchedInBackground(): Promise<Boolean> = Promise.resolved(false)
 
     private fun NativeAndroidConnectionOptions.toOverrides() =
       Overrides(

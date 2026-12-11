@@ -20,11 +20,13 @@
 #include <NitroBleBonded/private/JNativeService.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
+#include <NitroBleBonded/private/JNativeSystemConnectedDevice.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroBleBonded/private/JNativeConnectOptions.hpp>
 #include <NitroBleBonded/private/JCallback_void_NativeConnectionChange.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
+#include <NitroBleBonded/private/JConnectionPriority.hpp>
 #include <NitroBleBonded/private/JNativeAndroidConnectionOptions.hpp>
 #include <NitroBleBonded/private/JHybridConnectionSpec.hpp>
 
@@ -87,7 +89,12 @@ namespace margelo::nitro::blebonded {
     static jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JNativeService>>>> getServices(const jni::local_ref<jni::JString>& id, jboolean descriptors);
     static jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> addListener(const jni::local_ref<JCallback<margelo::nitro::blebonded::JCallback_void_NativeConnectionChange::JavaPart>>& onChange);
     static void removeListener(jdouble id);
+    static jni::local_ref<JTypedPromise<void>> requestConnectionPriority(const jni::local_ref<jni::JString>& id, const jni::local_ref<JConnectionPriority>& priority);
+    static jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JNativeSystemConnectedDevice>>>> getSystemConnectedDevices(const jni::local_ref<jni::JArrayClass<jni::JString>>& services);
     static void configureAndroid(const jni::local_ref<JNativeAndroidConnectionOptions>& options);
+    static void start();
+    static void setHasBackgroundTask(jboolean hasTask);
+    static jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> isLaunchedInBackground();
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

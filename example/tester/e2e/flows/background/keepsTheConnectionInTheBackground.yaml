@@ -1,0 +1,62 @@
+appId: ${APP_ID}
+name: The connection and its values keep going for a minute in the background
+---
+- runFlow: ../../helpers/start.yaml
+
+- tapOn:
+    id: '^tab-diagnostics$'
+- tapOn:
+    id: '^diagnostics-toggle$'
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: notifications-toggle
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notified-value
+      TEXT: 'tick \d+'
+- scrollUntilVisible:
+    element:
+      id: '^connection-state$'
+    direction: UP
+    timeout: 30000
+    centerElement: true
+
+- pressKey: Home
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 60000
+
+# Back to the app as the user would come back: it was never stopped.
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:connected)$'
+    timeout: 15000
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"subscribers":1}'
+- runFlow:
+    file: ../../helpers/find.yaml
+    env:
+      ID: notified-value
+
+# The peripheral's counter is the seconds since it started, so the value on screen says how fresh it is.
+- copyTextFrom:
+    id: '^notified-value$'
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: GET /state
+
+- assertTrue: ${Math.abs(parseInt(maestro.copiedText.replace('tick ', ''), 10) - output.peripheral.counter) <= 3}
+
+- tapOn:
+    id: '^tab-diagnostics$'
+- assertNotVisible: '^(?:(?s)reconnecting.*)$'

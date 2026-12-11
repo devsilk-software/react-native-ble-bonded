@@ -1,101 +1,83 @@
-import { useState } from 'react'
-import { ScrollView, StatusBar, StyleSheet, View } from 'react-native'
-import { Appbar, Button, Chip, PaperProvider, SegmentedButtons, useTheme } from 'react-native-paper'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
-import { ble } from 'react-native-ble-bonded'
-import { useBluetoothPermission, useBluetoothState } from 'react-native-ble-bonded/hooks'
-import { DeviceScreen } from './screens/DeviceScreen'
-import { DiagnosticsScreen, type DiagnosticsSettings } from './screens/DiagnosticsScreen'
-import { ScanScreen } from './screens/ScanScreen'
-import { theme } from './theme'
+// The app the getting-started guide builds (docs/guide/getting-started.md), block for block.
+import { Alert, Button, FlatList, Pressable, Text, View } from 'react-native'
+import { ble, BleError } from 'react-native-ble-bonded'
+import { useConnectedDevices, useDevice, useNotifications, useRememberedDevices, useScan } from 'react-native-ble-bonded/hooks'
 
-type Tab = 'scan' | 'device' | 'diagnostics'
+const HEART_RATE = '180D'
+const MEASUREMENT = '2A37'
 
-// The device-test app: every feature gets a screen here as it lands, for the manual checks on a phone.
-export default function App() {
+function Nearby() {
+  const { devices, isScanning, error, restart } = useScan({ services: [HEART_RATE], sort: 'signal' })
+  const connectedDevices = useConnectedDevices()
+  const isConnecting = connectedDevices.some((device) => device.connectionState === 'connecting')
+
+  const connect = async (id: string) => {
+    if (isConnecting) return
+    try {
+      await ble.device(id).connect()
+    } catch (failure) {
+      Alert.alert("Couldn't connect", failure instanceof BleError ? failure.message : String(failure))
+    }
+  }
+
+  if (error != null) {
+    return (
+      <View>
+        <Text>{error.message}</Text>
+        {error.code === 'unauthorized' && <Button title='Open settings' onPress={() => ble.openSettings()} />}
+      </View>
+    )
+  }
   return (
-    <SafeAreaProvider>
-      {/* No icon font: the app shows text only, so nothing needs registering natively. */}
-      <PaperProvider theme={theme} settings={{ icon: () => null }}>
-        <StatusBar barStyle='dark-content' />
-        <Main />
-      </PaperProvider>
-    </SafeAreaProvider>
+    <FlatList
+      data={devices}
+      keyExtractor={(device) => device.id}
+      ListHeaderComponent={isConnecting ? <Text>Connecting…</Text> : undefined}
+      ListFooterComponent={isScanning ? <Text>Looking for heart-rate monitors…</Text> : <Button title='Scan again' onPress={restart} />}
+      renderItem={({ item }) => (
+        <Pressable onPress={() => connect(item.id)}>
+          <Text>
+            {item.name ?? 'Unnamed'} ({item.rssi} dBm)
+          </Text>
+        </Pressable>
+      )}
+    />
   )
 }
 
-function Main() {
-  const theme = useTheme()
-  const [tab, setTab] = useState<Tab>('scan')
-  const [selected, setSelected] = useState<string>()
-  // Kept here, not in the tab: Bonded keeps recording when the tab changes, and so must its switches.
-  const [diagnostics, setDiagnostics] = useState<DiagnosticsSettings>({ isEnabled: false, isGatt: false })
+function Monitor({ id }: { id: string }) {
+  const device = useDevice(id)
+  const { value, error } = useNotifications(device, HEART_RATE, MEASUREMENT)
 
-  const select = (id: string) => {
-    setSelected(id)
-    setTab('device')
+  const forget = async () => {
+    try {
+      await device.forget()
+    } catch (failure) {
+      Alert.alert("Couldn't forget the monitor", failure instanceof BleError ? failure.message : String(failure))
+    }
   }
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: theme.colors.background }]} edges={['left', 'right', 'bottom']}>
-      <Appbar.Header style={[styles.header, { borderColor: theme.colors.outline }]}>
-        <Appbar.Content title='Bonded' />
-      </Appbar.Header>
-      <Status />
-      <SegmentedButtons
-        style={styles.tabs}
-        value={tab}
-        onValueChange={(value) => setTab(value as Tab)}
-        buttons={[
-          { value: 'scan', label: 'Scan', testID: 'tab-scan' },
-          { value: 'device', label: 'Device', disabled: selected == null, testID: 'tab-device' },
-          { value: 'diagnostics', label: 'Diagnostics', testID: 'tab-diagnostics' },
-        ]}
-      />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps='handled'>
-        {tab === 'scan' && <ScanScreen onSelect={select} />}
-        {tab === 'device' && selected != null && <DeviceScreen id={selected} />}
-        {tab === 'diagnostics' && <DiagnosticsScreen settings={diagnostics} onChange={setDiagnostics} />}
-      </ScrollView>
-    </SafeAreaView>
-  )
-}
-
-// Bluetooth's state and the permission, with the one action that fixes each when needed.
-function Status() {
-  const state = useBluetoothState()
-  const permission = useBluetoothPermission()
-  return (
-    <View style={styles.status}>
-      <Chip compact testID='bluetooth-state'>
-        Bluetooth: {state}
-      </Chip>
-      <Chip compact testID='bluetooth-permission'>
-        Permission: {permission ?? '…'}
-      </Chip>
-      {permission === 'denied' && (
-        <Button compact mode='text' onPress={() => ble.requestPermissions()}>
-          Request permission
-        </Button>
-      )}
-      {permission === 'blocked' && (
-        <Button compact mode='text' onPress={() => ble.openSettings()}>
-          Open settings
-        </Button>
-      )}
-      {state === 'poweredOff' && (
-        <Button compact mode='text' onPress={() => ble.requestBluetoothOn()}>
-          Turn Bluetooth on
-        </Button>
-      )}
+    <View>
+      <Text>{device.connectionState}</Text>
+      <Text>{value == null ? '–' : `${heartRate(value)} bpm`}</Text>
+      {error != null && <Text>{error.message}</Text>}
+      <Button title='Forget this monitor' onPress={forget} />
     </View>
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  header: { borderBottomWidth: StyleSheet.hairlineWidth },
-  status: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
-  tabs: { marginHorizontal: 16, marginTop: 12 },
-  content: { padding: 16, paddingBottom: 48 },
-})
+// The heart-rate measurement: a flags byte, then the rate in one byte, or two when the first flag is set.
+function heartRate(value: ArrayBuffer): number {
+  const bytes = new DataView(value)
+  const isTwoBytes = (bytes.getUint8(0) & 0x01) !== 0
+  return isTwoBytes ? bytes.getUint16(1, true) : bytes.getUint8(1)
+}
+
+export default function App() {
+  const { devices, isLoaded } = useRememberedDevices()
+  const monitor = devices[0] // most recently connected first
+
+  if (!isLoaded) return null
+  return monitor == null ? <Nearby /> : <Monitor id={monitor.id} />
+}

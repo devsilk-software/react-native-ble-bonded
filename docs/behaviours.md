@@ -42,6 +42,15 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - expands short service UUIDs to their full form
 - spaces scan starts to stay within Android's limit — Android only
 
+## companion
+
+- associates a device through Android's dialog, and at once when it already is — Android only
+- asks Android again to wake the app for a device that's already associated — Android only
+- shows one association dialog at a time — Android only
+- reports that the user didn't allow the association — Android only
+- ends a device's association, and does nothing when there's none — Android only
+- ends the association of a device the app forgets — Android only
+
 ## connection
 
 - connects and discovers the device's services
@@ -60,7 +69,37 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - refuses to connect while Bluetooth is off or without permission
 - keeps waiting for the device while Bluetooth is off
 - refuses to read services while not connected
+- lists the devices connected to the phone by any app
+- refuses to list system-connected devices while Bluetooth is off or without permission
 - lists descriptors only when asked
+- refuses to set the connection priority while not connected — Android only
+- asks Android for the priority the app chose — Android only
+- reports when Android refuses the priority — Android only
+- connects again by itself after a drop
+- doesn't connect again when the app turned reconnecting off
+- stops reconnecting when disconnect is called
+- stops reconnecting after its timeout and keeps why the connection dropped
+- stops reconnecting when the device removed its bond
+- keeps reconnecting through failures
+- waits for Bluetooth to come back while reconnecting
+- shares the reconnection with a connect call
+- keeps the priority the app chose through a reconnection, and starts a new connection without it — Android only
+- connects again when the link dropped just as it connected
+- keeps the reason of a drop that arrived just as the device connected
+- gives a connect call its own timeout while reconnecting, and keeps reconnecting
+- publishes the drop and the reconnection
+- pauses longer each time a device drops right after connecting
+- reports a removed bond as pairing required — iOS only
+- tells a removed bond from other failures — Android only
+- keeps a connection the app didn't end for the next start
+- stops keeping a connection that ended without the app
+- continues the connections the app didn't end when it starts again
+- doesn't continue a connection the app ended before it was restored
+- applies the options of a connect call to a connection that's already up
+- applies a connect call's options when another call connects the device first — iOS only
+- continues a connection after a restart with the priority the app chose — Android only
+- continues a connection after a restart with its own Android workarounds — Android only
+- turns background connections on only when the app declares them — iOS only
 - publishes connection attempts, retries, connections and disconnections
 - maps platform disconnect errors to reasons
 - remembers a device after it connects
@@ -72,7 +111,18 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - reads every characteristic's properties
 - plans the setup steps from the workarounds and the bond — Android only
 - applies a connection's own workarounds over the ones set for every connection — Android only
+- ends the setup on the priority the app chose for the connection — Android only
 - retries nothing when retrying transient errors is switched off — Android only
+
+## background
+
+- keeps the app running while a device is connected or reconnecting — Android only
+- keeps the app running through a drop that's followed by reconnecting — Android only
+- stops keeping the app running once no device is connected — Android only
+- starts the service again when the app returns after Android refused it — Android only
+- starts the service again when the app returns after Android stopped it — Android only
+- doesn't keep the app running when its manifest doesn't ask for it — Android only
+- names the notification from the app's manifest, or after the app — Android only
 
 ## gatt
 
@@ -82,6 +132,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - refuses an operation the characteristic doesn't allow
 - refuses a value longer than the write allows
 - gives up on an operation after its timeout
+- stops at once when the app cancels an operation, without calling it a timeout
 - names the error the device answered with
 - asks for pairing when the characteristic needs it
 - publishes each operation for diagnostics
@@ -98,8 +149,15 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - reports when notifications can't be switched back on
 - stops notifications when the subscription is removed
 - removes a forgotten device's subscriptions
+- keeps a subscription the app didn't remove for the next start
+- delivers every value received before the app subscribed again, in order, then the new ones
+- switches a restored subscription back on when its device connects
+- says how many values it dropped when more arrived than it keeps
+- tells the app when notifications couldn't be switched back on before it subscribed again
+- drops a forgotten device's saved subscriptions
 - reports the most one write carries
 - cuts data to the maximum write length and sends the chunks in order
+- never writes more than 512 bytes at once, even when the connection allows more
 - stops at the chunk that failed and says which one and how many bytes were sent before it
 - sends nothing for empty data
 - refuses a chunked write the characteristic doesn't allow, before sending anything

@@ -200,9 +200,57 @@ public final class HybridConnectionSpec_cxx {
     }
   }
 
+  public class func requestConnectionPriority(id: String, priority: ConnectionPriority, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try HybridConnection.requestConnectionPriority(id: id, priority: priority)
+      __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_void.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public class func getSystemConnectedDevices(services: [String], __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try HybridConnection.getSystemConnectedDevices(services: services)
+      __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public class func configureAndroid(options: NativeAndroidConnectionOptions) -> bridge.Result_void {
     do {
       try HybridConnection.configureAndroid(options: options)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public class func start() -> bridge.Result_void {
+    do {
+      try HybridConnection.start()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public class func setHasBackgroundTask(hasTask: Bool) -> bridge.Result_void {
+    do {
+      try HybridConnection.setHasBackgroundTask(hasTask: hasTask)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public class func isLaunchedInBackground(__outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try HybridConnection.isLaunchedInBackground()
+      __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_bool.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())

@@ -91,11 +91,55 @@ namespace margelo::nitro::blebonded {
     }
   }
 
+  Promise<void> HybridConnectionSpecSwift::requestConnectionPriority(const swift::String& id, ::NitroBleBonded::ConnectionPriority priority) {
+    auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridConnectionSpec_cxx::requestConnectionPriority(id, priority, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  Promise<::NitroBleBonded::SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_> HybridConnectionSpecSwift::getSystemConnectedDevices(const swift::Array<swift::String>& services) {
+    auto __result = withCxxResult<Promise<::NitroBleBonded::SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridConnectionSpec_cxx::getSystemConnectedDevices(services, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   void HybridConnectionSpecSwift::configureAndroid(const ::NitroBleBonded::NativeAndroidConnectionOptions& options) {
     auto __result = ::NitroBleBonded::HybridConnectionSpec_cxx::configureAndroid(options);
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
     }
+  }
+
+  void HybridConnectionSpecSwift::start() {
+    auto __result = ::NitroBleBonded::HybridConnectionSpec_cxx::start();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridConnectionSpecSwift::setHasBackgroundTask(bool hasTask) {
+    auto __result = ::NitroBleBonded::HybridConnectionSpec_cxx::setHasBackgroundTask(hasTask);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  Promise<bool> HybridConnectionSpecSwift::isLaunchedInBackground() {
+    auto __result = withCxxResult<Promise<bool>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridConnectionSpec_cxx::isLaunchedInBackground(__outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
   }
 
   const std::shared_ptr<const HybridClass>& HybridConnectionSpecSwift::Class::get() {
@@ -107,7 +151,12 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("getServices", &HybridConnectionSpecSwift::getServices);
       clazz.registerStaticHybridMethod("addListener", &HybridConnectionSpecSwift::addListener);
       clazz.registerStaticHybridMethod("removeListener", &HybridConnectionSpecSwift::removeListener);
+      clazz.registerStaticHybridMethod("requestConnectionPriority", &HybridConnectionSpecSwift::requestConnectionPriority);
+      clazz.registerStaticHybridMethod("getSystemConnectedDevices", &HybridConnectionSpecSwift::getSystemConnectedDevices);
       clazz.registerStaticHybridMethod("configureAndroid", &HybridConnectionSpecSwift::configureAndroid);
+      clazz.registerStaticHybridMethod("start", &HybridConnectionSpecSwift::start);
+      clazz.registerStaticHybridMethod("setHasBackgroundTask", &HybridConnectionSpecSwift::setHasBackgroundTask);
+      clazz.registerStaticHybridMethod("isLaunchedInBackground", &HybridConnectionSpecSwift::isLaunchedInBackground);
     });
     return hybridClass;
   }

@@ -77,7 +77,17 @@ abstract class HybridConnectionSpec: HybridObject() {
 
     fun removeListener(id: Double): Unit
 
+    fun requestConnectionPriority(id: String, priority: ConnectionPriority): Promise<Unit>
+
+    fun getSystemConnectedDevices(services: Array<String>): Promise<Array<NativeSystemConnectedDevice>>
+
     fun configureAndroid(options: NativeAndroidConnectionOptions): Unit
+
+    fun start(): Unit
+
+    fun setHasBackgroundTask(hasTask: Boolean): Unit
+
+    fun isLaunchedInBackground(): Promise<Boolean>
   }
 
   protected companion object Bridge {
@@ -139,8 +149,43 @@ abstract class HybridConnectionSpec: HybridObject() {
     @JvmStatic
     @DoNotStrip
     @Keep
+    private fun requestConnectionPriority_cxx(id: String, priority: ConnectionPriority): Promise<Unit> {
+      return HybridConnection.requestConnectionPriority(id, priority)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun getSystemConnectedDevices_cxx(services: Array<String>): Promise<Array<NativeSystemConnectedDevice>> {
+      return HybridConnection.getSystemConnectedDevices(services)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
     private fun configureAndroid_cxx(options: NativeAndroidConnectionOptions): Unit {
       HybridConnection.configureAndroid(options)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun start_cxx(): Unit {
+      HybridConnection.start()
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun setHasBackgroundTask_cxx(hasTask: Boolean): Unit {
+      HybridConnection.setHasBackgroundTask(hasTask)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun isLaunchedInBackground_cxx(): Promise<Boolean> {
+      return HybridConnection.isLaunchedInBackground()
     }
   }
 }

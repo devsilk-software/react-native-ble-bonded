@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+name: Connecting waits for a device that isn't there yet
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/select.yaml
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /advertising?on=false
+
+- tapOn:
+    id: '^connect$'
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 6000
+
+- assertVisible:
+    id: '^connection-state$'
+    text: '^(?:connecting)$'
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /advertising?on=true
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:connected)$'
+    timeout: 45000

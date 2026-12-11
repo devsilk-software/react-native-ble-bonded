@@ -14,11 +14,13 @@
 #include <NitroBleBonded/private/JNativeService.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
+#include <NitroBleBonded/private/JNativeSystemConnectedDevice.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroBleBonded/private/JNativeConnectOptions.hpp>
 #include <NitroBleBonded/private/JCallback_void_NativeConnectionChange.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
+#include <NitroBleBonded/private/JConnectionPriority.hpp>
 #include <NitroBleBonded/private/JNativeAndroidConnectionOptions.hpp>
 
 namespace margelo::nitro::blebonded {
@@ -66,9 +68,37 @@ namespace margelo::nitro::blebonded {
     __method(JHybridConnectionSpec::JavaPart::javaClassStatic(), id);
   }
 
+  jni::local_ref<JTypedPromise<void>> JHybridConnectionSpec::requestConnectionPriority(const jni::local_ref<jni::JString>& id, const jni::local_ref<JConnectionPriority>& priority) {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<JConnectionPriority> /* priority */)>("requestConnectionPriority_cxx");
+    auto __result = __method(JHybridConnectionSpec::JavaPart::javaClassStatic(), id, priority);
+    return __result;
+  }
+
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JNativeSystemConnectedDevice>>>> JHybridConnectionSpec::getSystemConnectedDevices(const jni::local_ref<jni::JArrayClass<jni::JString>>& services) {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JNativeSystemConnectedDevice>>>>(jni::alias_ref<jni::JArrayClass<jni::JString>> /* services */)>("getSystemConnectedDevices_cxx");
+    auto __result = __method(JHybridConnectionSpec::JavaPart::javaClassStatic(), services);
+    return __result;
+  }
+
   void JHybridConnectionSpec::configureAndroid(const jni::local_ref<JNativeAndroidConnectionOptions>& options) {
     static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<void(jni::alias_ref<JNativeAndroidConnectionOptions> /* options */)>("configureAndroid_cxx");
     __method(JHybridConnectionSpec::JavaPart::javaClassStatic(), options);
+  }
+
+  void JHybridConnectionSpec::start() {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<void()>("start_cxx");
+    __method(JHybridConnectionSpec::JavaPart::javaClassStatic());
+  }
+
+  void JHybridConnectionSpec::setHasBackgroundTask(jboolean hasTask) {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<void(jboolean /* hasTask */)>("setHasBackgroundTask_cxx");
+    __method(JHybridConnectionSpec::JavaPart::javaClassStatic(), hasTask);
+  }
+
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> JHybridConnectionSpec::isLaunchedInBackground() {
+    static const auto __method = JHybridConnectionSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>>()>("isLaunchedInBackground_cxx");
+    auto __result = __method(JHybridConnectionSpec::JavaPart::javaClassStatic());
+    return __result;
   }
 
   const std::shared_ptr<const HybridClass>& JHybridConnectionSpec::Class::get() {
@@ -80,7 +110,12 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("getServices", &JHybridConnectionSpec::getServices);
       clazz.registerStaticHybridMethod("addListener", &JHybridConnectionSpec::addListener);
       clazz.registerStaticHybridMethod("removeListener", &JHybridConnectionSpec::removeListener);
+      clazz.registerStaticHybridMethod("requestConnectionPriority", &JHybridConnectionSpec::requestConnectionPriority);
+      clazz.registerStaticHybridMethod("getSystemConnectedDevices", &JHybridConnectionSpec::getSystemConnectedDevices);
       clazz.registerStaticHybridMethod("configureAndroid", &JHybridConnectionSpec::configureAndroid);
+      clazz.registerStaticHybridMethod("start", &JHybridConnectionSpec::start);
+      clazz.registerStaticHybridMethod("setHasBackgroundTask", &JHybridConnectionSpec::setHasBackgroundTask);
+      clazz.registerStaticHybridMethod("isLaunchedInBackground", &JHybridConnectionSpec::isLaunchedInBackground);
     });
     return hybridClass;
   }

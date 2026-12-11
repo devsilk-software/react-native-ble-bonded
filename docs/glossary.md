@@ -68,7 +68,9 @@ hold several at once; Android phones typically allow about seven.
 ### Connection priority (Android)
 
 Android's setting for how often the phone and device exchange packets. High priority is faster and uses more power;
-balanced is the default. See [Android connection workarounds](#android-connection-workarounds).
+low power is slower and saves it; balanced is the default. Bonded raises it while it sets a connection up (see
+[Android connection workarounds](#android-connection-workarounds)); `device.android.requestConnectionPriority()` sets
+it for the rest of the connection.
 
 ### Descriptor
 
@@ -212,6 +214,12 @@ A write the device doesn't confirm: faster, but the app doesn't learn whether th
 
 ## Bonded terms
 
+### Active connection
+
+A connection the app made and hasn't ended. Bonded saves it, so it continues after any restart of the app: at start
+Bonded reconnects it before the app asks. `disconnect()`, `forget()`, a `reconnectTimeout` that ran out, a removed
+bond and `autoReconnect: false` end it (decision R4).
+
 ### Adapter state
 
 The phone's Bluetooth radio as Bonded sees it (`BluetoothAdapterState`): `unknown`, `resetting`, `unsupported`,
@@ -226,6 +234,13 @@ pause before discovery on a bonded device, high connection priority during setup
 asking for a larger MTU. Set them for every connection with `ble.configure({ android })` or for one with
 `connect({ android })` (`AndroidConnectionOptions`, decision A9).
 
+### Association (Android)
+
+The link Android's Companion Device Manager keeps between the app and a device, made with
+`device.android.associate()` after the user allows it in Android's dialog. An associated device wakes the app when
+it comes near, even after the app was swiped away, and Bonded continues its connection. `disassociate()` and
+`forget()` end it (decision 6).
+
 ### `attError`
 
 The name of the [ATT error](#att-error) a device refused an operation with, on a `BleError`.
@@ -236,11 +251,16 @@ Options of scanning and connecting, both on by default. Before starting, Bonded 
 still be asked, and asks the user to turn Bluetooth on (Android only; iOS can't). Switch them off to ask at a
 moment of your choosing.
 
+### Background task
+
+The code the app sets with `ble.setBackgroundTask()`, which Bonded runs when the app starts without a screen: on
+Android when an associated device wakes it, on iOS at a background relaunch (decision R5).
+
 ### `BleError`
 
 The one error type every failure uses. Its `code` means the same on both platforms (`timeout`, `notConnected`,
 `pairingRequired`, `valueTooLong` and others; the full list is `BleErrorCode` in
-[`src/api/BleError.ts`](../src/api/BleError.ts) and decision 5). It can also carry `platformCode`, `deviceId`,
+[`src/api/BleError.ts`](https://github.com/devsilk-software/react-native-ble-bonded/blob/master/src/api/BleError.ts) and decision 5). It can also carry `platformCode`, `deviceId`,
 `operation`, `attError`, and for `valueTooLong` the `length` and `maxLength`.
 
 ### Chunked write
@@ -258,15 +278,18 @@ device; `{ name, services }`, the first device a scan finds that matches.
 
 ### Connected devices
 
-The devices that are connected, connecting or disconnecting: `ble.getConnectedDevices()` and
-`useConnectedDevices()`.
+The devices that are connected, connecting, reconnecting or disconnecting, which is every device that isn't
+`disconnected`: `ble.getConnectedDevices()` and `useConnectedDevices()`. A device out of range stays listed while
+Bonded reconnects. Devices connected by the system or other apps are the
+[system-connected devices](#system-connected-devices).
 
 ### Connection state
 
-Where a device's connection stands (`ConnectionState`): `disconnected`, `connecting`, `connected` or
-`disconnecting`. `connected` means services are discovered and the device is ready. Read it from
-`device.connectionState`, or follow it with `device.onConnectionStateChange()`, `ble.onConnectionStateChange()` or
-`useDevice()`.
+Where a device's connection stands (`ConnectionState`): `disconnected`, `connecting`, `connected`,
+`disconnecting` or `reconnecting`. `connected` means services are discovered and the device is ready.
+`connecting` is an attempt the app started, which ends within its timeout; [`reconnecting`](#reconnecting) is
+Bonded connecting again after a drop. Read it from `device.connectionState`, or follow it with
+`device.onConnectionStateChange()`, `ble.onConnectionStateChange()` or `useDevice()`.
 
 ### Device handle
 
@@ -284,8 +307,10 @@ changes identifiers after a network reset. Bonded then finds a remembered device
 ### `device.android`
 
 The device's calls that work on Android only: `getBondState()` (`bonded`, `bonding`, `none`), `removeBond()` and
-`onBondStateChange()`. On iOS the first two reject with `unsupported`, and `onBondStateChange()` throws it, because
-iOS doesn't let apps see or remove bonds; the user removes a device in Settings › Bluetooth. Android's settings live under `android` the same way, as in
+`onBondStateChange()`; `associate()`, `isAssociated()` and `disassociate()`; and `requestConnectionPriority()`. On
+iOS they reject with `unsupported`, and `onBondStateChange()` throws it: iOS doesn't let apps see or remove bonds
+(the user removes a device in Settings › Bluetooth), has no Companion Device Manager, and sets the connection
+interval itself. Android's settings live under `android` the same way, as in
 `ble.configure({ android })` (decision 7).
 
 ### Diagnostic event
@@ -307,6 +332,13 @@ recorded only with `gatt: true`. Read them with `ble.getDiagnostics()`, `ble.onD
 Why a device disconnected (`DisconnectReason`): `requested` (the app asked), `outOfRange`, `deviceDisconnected`
 (the device ended it), `bluetoothOff` or `failed` (anything else, including a failed or timed-out connection
 attempt). Every reason but `requested` comes with a `BleError`.
+
+### Foreground service (Android)
+
+Bonded's service that keeps the app's process, and its connections, running in the background on Android while a
+device is connected or reconnecting. The app turns it on by declaring `FOREGROUND_SERVICE` and
+`FOREGROUND_SERVICE_CONNECTED_DEVICE` in its manifest; it shows a notification, set with `<meta-data>`, while it runs
+(decision 6).
 
 ### Forget
 
@@ -340,8 +372,8 @@ events.
 
 ### Maximum write length
 
-The most one write carries without being split: MTU − 3 bytes, agreed each time the phone and the device connect,
-so it differs between devices and phones. `device.getMaxWriteLength()` reads it. A `write` with response still
+The most one write carries without being split: MTU − 3 bytes, and never more than 512, Bluetooth's limit. The MTU
+is agreed each time the phone and the device connect, so the length differs between devices and phones. `device.getMaxWriteLength()` reads it. A `write` with response still
 takes up to 512 bytes, Bluetooth's limit, as a long write; a `write` without response longer than this rejects with
 `valueTooLong`, giving both lengths. `write` never splits a value; [`writeChunked`](#chunked-write) does, when the
 app asks (decisions A11 and A13).
@@ -351,7 +383,8 @@ app asks (decisions A11 and A13).
 How long a read or a write waits for the device: 10 seconds by default, set with `{ timeout }`. After a timeout the
 caller stops waiting at once; the device's next operation still waits for the late answer, so no answer reaches the
 wrong caller (decision A11). Connecting and scanning have their own timeouts, 30 seconds by default, where `0`
-means no limit.
+means no limit. An `AbortSignal` passed as `{ signal }` cancels an operation the same way, rejecting with
+`cancelled`; an operation still queued is then never sent.
 
 ### Permission status
 
@@ -363,6 +396,16 @@ and `useBluetoothPermission()`; ask with `ble.requestPermissions()`; open settin
 
 The platform's own number for a failure (`CBError`, `CBATTError`, an Android GATT status or scan error), kept on a
 `BleError` and a diagnostic event for debugging. Branch on `code`, not on it.
+
+### Reconnecting
+
+What Bonded does when a connection drops without the app asking: it connects again by itself, for as long as it
+takes, and switches the subscriptions back on. The state is `reconnecting` meanwhile, and `lastDisconnect` says why
+the connection dropped. It waits through Bluetooth being off, and stops on `disconnect()` or `forget()`, after
+`reconnectTimeout` when the app set one, or when the device has removed its bond (`pairingRequired`). On by
+default; `autoReconnect: false` turns it off, per connection or in `ble.configure()`. A first connection attempt
+that fails isn't retried (decision R1). Connections the app didn't end continue after a restart the same way
+([active connection](#active-connection)).
 
 ### Remembered device
 
@@ -391,7 +434,15 @@ A notification subscription is what `device.subscribe(service, characteristic, o
 characteristic (a second rejects with `alreadySubscribed`), it lasts until `remove()`, survives disconnects (Bonded
 switches notifications back on after each reconnect) and ends when the app forgets the device, calling `onEnd`.
 `onError` reports when notifications couldn't be switched back on. Values arrive in order, in batches about every
-16 ms (decision A12).
+16 ms (decision A12). It also continues after a restart: until the app subscribes again, Bonded keeps the values
+received, up to 1 MB per characteristic ([value buffer](#value-buffer)).
+
+### System-connected devices
+
+The devices connected to the phone by the system or other apps, Bonded's own included:
+`ble.getSystemConnectedDevices({ services })`. A connected device usually stops advertising, so no scan finds it; the
+app connects to it with `device.connect()` instead. iOS lists only devices that offer one of `services`; Android lists
+every device, since it can't tell a device's services without connecting to it.
 
 ### Trigger characteristic
 
@@ -402,3 +453,9 @@ to confirm. So `createBond` resolves only once encrypted reads work, on both pla
 ### Value
 
 Bonded passes characteristic values as `ArrayBuffer`. Writes also accept a `Uint8Array`.
+
+### Value buffer
+
+Where a notification subscription keeps its values while no callback is attached, as after the app restarted and
+before it subscribes again. `subscribe` then delivers them in order, then the new ones. It holds up to 1 MB per
+characteristic; past that the oldest go, and `onError` reports `valuesDropped` with how many (decision A12).

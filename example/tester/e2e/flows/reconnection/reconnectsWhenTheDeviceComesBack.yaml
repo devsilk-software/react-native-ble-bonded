@@ -1,0 +1,87 @@
+appId: ${APP_ID}
+name: Reconnects by itself when the device comes back, and the values resume
+tags:
+  - drops
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: notifications-toggle
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notified-value
+      TEXT: 'tick \d+'
+- scrollUntilVisible:
+    element:
+      id: '^connection-state$'
+    direction: UP
+    timeout: 30000
+    centerElement: true
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=false
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:reconnecting)$'
+    timeout: 45000
+
+- assertVisible:
+    id: '^reconnecting$'
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: last-disconnect
+      TEXT: 'Last disconnect: (outOfRange|deviceDisconnected).*'
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notifications-paused
+      TEXT: '(?s)Reconnecting: .*'
+- scrollUntilVisible:
+    element:
+      id: '^connection-state$'
+    direction: UP
+    timeout: 30000
+    centerElement: true
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=true
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"isAdvertising":true}'
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:connected)$'
+    timeout: 120000
+
+# Nobody connects or subscribes again.
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"subscribers":1}'
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 3000
+- runFlow:
+    file: ../../helpers/find.yaml
+    env:
+      ID: notified-value
+
+# The peripheral's counter is the seconds since it started, so the value on screen says how fresh it is.
+- copyTextFrom:
+    id: '^notified-value$'
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: GET /state
+
+- assertTrue: ${Math.abs(parseInt(maestro.copiedText.replace('tick ', ''), 10) - output.peripheral.counter) <= 3}

@@ -1,0 +1,55 @@
+appId: ${APP_ID}
+name: A read while reconnecting fails at once with notConnected, saying to wait
+tags:
+  - drops
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=false
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:reconnecting)$'
+    timeout: 45000
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: read-while-reconnecting
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: connection-outcome-code
+      TEXT: 'notConnected'
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: connection-outcome-text
+      TEXT: '(?s).*wait.*'
+- scrollUntilVisible:
+    element:
+      id: '^connection-state$'
+    direction: UP
+    timeout: 30000
+    centerElement: true
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: POST /bluetooth?on=true
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"isAdvertising":true}'
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:connected)$'
+    timeout: 120000
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: GET /state
+# Refused by Bonded, so the read never reached the device.
+- assertTrue: ${output.peripheral.reads == 0}

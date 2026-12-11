@@ -22,10 +22,13 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withTimeout
@@ -92,6 +95,17 @@ class GattTest : BehaviorSpec({
       val source = source()
       source.isAnswering = false
       shouldThrow<BleError> { ReadCharacteristic(source, EventBus())(testCharacteristic, device, timeoutMs = 30) }.code shouldBe BleError.Code.TIMEOUT
+    }
+
+    then("stops at once when the app cancels an operation, without calling it a timeout") {
+      val source = source()
+      source.isAnswering = false
+      val reading = CoroutineScope(Dispatchers.Default).async { ReadCharacteristic(source, EventBus())(testCharacteristic, device) }
+      delay(20)
+      reading.cancel()
+      withTimeout(1_000) { reading.join() }
+      val failure = runCatching { reading.await() }.exceptionOrNull()
+      (failure is CancellationException && failure !is TimeoutCancellationException) shouldBe true
     }
 
     then("publishes each operation for diagnostics") {

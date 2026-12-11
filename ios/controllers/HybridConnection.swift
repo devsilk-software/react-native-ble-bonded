@@ -1,5 +1,6 @@
 import BondedFeatures
 import NitroModules
+import UIKit
 
 /// The `Connection` HybridObject: calls the `connection` feature's use cases and maps between them and the
 /// generated Nitro types. Nothing else lives here (decision A5).
@@ -12,7 +13,9 @@ final class HybridConnection: HybridConnectionSpec {
       remember: options.remember,
       identity: options.identity.map {
         DeviceIdentity(name: $0.name, services: $0.services, companyId: $0.companyId.map { Int($0) })
-      }
+      },
+      autoReconnect: options.autoReconnect,
+      reconnectTimeout: options.reconnectTimeoutMs > 0 ? .milliseconds(Int64(options.reconnectTimeoutMs)) : nil
     )
     return Promise_void.async {
       do {
@@ -64,8 +67,46 @@ final class HybridConnection: HybridConnectionSpec {
     listeners.remove(id)
   }
 
+  static func requestConnectionPriority(id: String, priority: ConnectionPriority) throws -> any Promise<Void> {
+    throw RuntimeError(BleError(
+      code: .unsupported,
+      message: "device.android.requestConnectionPriority() works on Android only. iOS sets the connection interval itself.",
+      deviceId: DeviceId(id),
+      operation: "requestConnectionPriority"
+    ).jsMessage)
+  }
+
+  static func getSystemConnectedDevices(services: [String]) throws -> any Promise<[NativeSystemConnectedDevice]> {
+    let uuids = try services.map { text in
+      guard let uuid = ServiceUuid(text) else {
+        throw RuntimeError(BleError(code: .unknown, message: "Not a service UUID: \(text)", operation: "getSystemConnectedDevices").jsMessage)
+      }
+      return uuid
+    }
+    return Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_.async {
+      do {
+        return try await CompositionRoot.shared.getSystemConnectedDevices(services: uuids)
+          .map { NativeSystemConnectedDevice(id: $0.id.rawValue, name: $0.name) }
+      } catch let error as BleError {
+        throw RuntimeError(error.jsMessage)
+      }
+    }
+  }
+
   /// Android's workarounds don't apply to Core Bluetooth.
   static func configureAndroid(options: NativeAndroidConnectionOptions) throws {}
+
+  static func start() throws {
+    CompositionRoot.shared.start()
+  }
+
+  static func setHasBackgroundTask(hasTask: Bool) throws {}
+
+  static func isLaunchedInBackground() throws -> any Promise<Bool> {
+    Promise_bool.async {
+      await MainActor.run { UIApplication.shared.applicationState == .background }
+    }
+  }
 }
 
 extension NativeConnectionChange {
@@ -76,6 +117,7 @@ extension NativeConnectionChange {
       case .connecting: .connecting
       case .connected: .connected
       case .disconnecting: .disconnecting
+      case .reconnecting: .reconnecting
       }
     let reason: NitroBleBonded.DisconnectReason? = change.lastDisconnect.map {
       switch $0.reason {

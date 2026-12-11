@@ -40,15 +40,16 @@ android/
 ├── src/main/java/com/margelo/nitro/blebonded/Hybrid{Feature}.kt   # controllers
 └── BondedFeatures/                     # Android library with its own Gradle build, for tests and checks
     └── src/main/java/com/margelo/nitro/blebonded/
-        ├── shared/{domain,application}/  features/{feature}/…  infrastructure/{bluetooth,lifecycle}/  compositionRoot/
+        ├── shared/{domain,application}/  features/{feature}/…  infrastructure/{bluetooth,companion,lifecycle,permissions}/  compositionRoot/
 ```
 
 The Nitro module compiles `android/BondedFeatures/src/main/java` into itself, because React Native's
 autolinking includes one Gradle project per package. On iOS the module's `Package.swift` depends on the
 `BondedFeatures` package.
 
-Features: `bluetoothState`, `permissions`, `diagnostics`, `scanning`, `connection` and `gatt` (done), then
-`bonding` and `background`. A feature's folders appear with its first use case.
+Features: `bluetoothState`, `permissions`, `diagnostics`, `scanning`, `connection`, `gatt` and `bonding`; on Android
+also `background` (the foreground service) and `companion` (the Companion Device Manager). A feature's folders appear
+with its first use case.
 
 ## The dependency rule
 
@@ -106,4 +107,4 @@ Each check first asserts that it sees the production sources, so it can't pass b
 4. Wire it in both composition roots.
 5. Add or extend the feature's spec in `src/specs/`, run `yarn specs`, and implement the controller.
 6. Expose it on `ble` in `src/api`, with a Jest test.
-7. Add a screen or button to the example app for the device checklist.
+7. Add a screen or button to the tester (`example/tester`) for the device checklist.

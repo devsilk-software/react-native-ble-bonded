@@ -2,6 +2,7 @@ package com.margelo.nitro.blebonded.features.connection.adapters.androidConnecti
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattService
 import android.content.Context
@@ -10,13 +11,16 @@ import com.margelo.nitro.blebonded.features.connection.application.interfaces.Pl
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.GattCharacteristic
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.features.connection.domain.SetupStep
+import com.margelo.nitro.blebonded.features.connection.domain.SystemConnectedDevice
 import com.margelo.nitro.blebonded.features.connection.domain.disconnectReason
+import com.margelo.nitro.blebonded.features.connection.domain.isBondRemoved
 import com.margelo.nitro.blebonded.features.connection.domain.isTransientStatus
 import com.margelo.nitro.blebonded.features.connection.domain.setupSteps
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.BluetoothRadio
@@ -48,6 +52,13 @@ class AndroidConnectionSource(
 ) : ConnectionSource {
   private val drops = MutableSharedFlow<PlatformDisconnect>(extraBufferCapacity = 16)
 
+  /**
+   * Devices seen bonded since the app last asked to disconnect them. Kept across the attempts of a reconnection:
+   * Android drops a bond the device removed some time after the link fails, and asking only then finds no bond and
+   * no sign there ever was one.
+   */
+  private val bonded: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
   override fun readiness(): ConnectionReadiness {
     val state = radio.radioState()
     return when {
@@ -58,20 +69,32 @@ class AndroidConnectionSource(
     }
   }
 
-  override suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions): List<GattService> {
+  override suspend fun attempt(
+    id: DeviceId,
+    mode: ConnectMode,
+    options: AndroidConnectionOptions,
+    priority: ConnectionPriority?,
+  ): List<GattService> {
     val device =
       radio.remoteDevice(id.rawValue)
         ?: throw BleError(BleError.Code.DEVICE_NOT_FOUND, "Not a Bluetooth address: ${id.rawValue}", deviceId = id, operation = "connect")
     if (radio.radioState() != BluetoothAdapter.STATE_ON) throw bluetoothOff(id)
     connections.remove(id.rawValue)?.close()
+    if (isBonded(device)) bonded.add(id.rawValue)
     lateinit var connection: GattConnection
     connection = GattConnection(context, device, connections::notify) { status -> dropped(id, connection, status, options) }
     connections[id.rawValue] = connection
     try {
-      whileBluetoothOn(id) { setUp(connection, device, mode, options) }.let { return it }
+      val services = whileBluetoothOn(id) { setUp(connection, device, mode, options, priority) }
+      // The device may have paired during setup, or connected without the bond it had.
+      if (isBonded(device)) bonded.add(id.rawValue) else bonded.remove(id.rawValue)
+      return services
     } catch (failure: GattStatusException) {
       connections.remove(id.rawValue, connection)
       connection.close()
+      // With Bluetooth off Android reports no bonds at all, which says nothing about this one.
+      if (radio.radioState() != BluetoothAdapter.STATE_ON) throw bluetoothOff(id)
+      if (isBondRemoved(wasBonded = id.rawValue in bonded, isBonded = isBonded(device))) throw bondRemoved(id, failure.status)
       throw BleError(BleError.Code.CONNECTION_FAILED, "Couldn't connect (GATT status ${failure.status})", failure.status, id, "connect")
     } catch (failure: SecurityException) {
       connections.remove(id.rawValue, connection)
@@ -101,6 +124,22 @@ class AndroidConnectionSource(
       }
     }
 
+  /** Whether Android holds a bond with the device; false without the permission to ask. */
+  private fun isBonded(device: BluetoothDevice): Boolean = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
+
+  override fun isConnected(id: DeviceId): Boolean = connections[id.rawValue]?.isReady == true
+
+  private fun bondRemoved(id: DeviceId, status: Int): BleError {
+    bonded.remove(id.rawValue)
+    return BleError(
+      BleError.Code.PAIRING_REQUIRED,
+      "The device and the phone no longer share a bond (GATT status $status). Remove the bond, then pair again.",
+      status,
+      id,
+      "connect",
+    )
+  }
+
   private fun bluetoothOff(id: DeviceId) = BleError(BleError.Code.BLUETOOTH_OFF, "Bluetooth is off", deviceId = id, operation = "connect")
 
   private suspend fun setUp(
@@ -108,21 +147,21 @@ class AndroidConnectionSource(
     device: BluetoothDevice,
     mode: ConnectMode,
     options: AndroidConnectionOptions,
+    priority: ConnectionPriority?,
   ): List<GattService> {
     run {
       connection.connect(autoConnect = mode == ConnectMode.WAITING)
       val isBonding = device.bondState == BluetoothDevice.BOND_BONDING
       val isBonded = device.bondState == BluetoothDevice.BOND_BONDED
       var services: List<BluetoothGattService> = emptyList()
-      for (step in setupSteps(options, isBonded, isBonding)) {
+      for (step in setupSteps(options, isBonded, isBonding, priority)) {
         when (step) {
-          SetupStep.HighPriority -> connection.requestPriority(isHigh = true)
+          is SetupStep.Priority -> connection.requestPriority(androidPriority(step.priority))
           is SetupStep.RequestMtu -> connection.requestMtu(step.size)
           SetupStep.WaitForBonding -> connection.awaitBondingFinished(BONDING_TIMEOUT_MS)
           is SetupStep.Pause -> delay(step.ms)
           SetupStep.RefreshServiceCache -> connection.refreshServiceCache()
           SetupStep.DiscoverServices -> services = discover(connection, options)
-          SetupStep.BalancedPriority -> connection.requestPriority(isHigh = false)
         }
       }
       return services.map(::service)
@@ -138,7 +177,26 @@ class AndroidConnectionSource(
       connection.discoverServices()
     }
 
+  override fun requestPriority(id: DeviceId, priority: ConnectionPriority): Boolean =
+    try {
+      val connection =
+        connections[id.rawValue]?.takeIf { it.isReady }
+          ?: throw BleError(BleError.Code.NOT_CONNECTED, "The device isn't connected", deviceId = id, operation = "requestConnectionPriority")
+      connection.requestPriority(androidPriority(priority))
+    } catch (failure: SecurityException) {
+      throw BleError(BleError.Code.UNAUTHORIZED, "Bluetooth permission is not granted", deviceId = id, operation = "requestConnectionPriority")
+    }
+
+  private fun androidPriority(priority: ConnectionPriority): Int =
+    when (priority) {
+      ConnectionPriority.HIGH -> BluetoothGatt.CONNECTION_PRIORITY_HIGH
+      ConnectionPriority.BALANCED -> BluetoothGatt.CONNECTION_PRIORITY_BALANCED
+      ConnectionPriority.LOW_POWER -> BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER
+    }
+
   override suspend fun disconnect(id: DeviceId) {
+    // The app asked, so what comes next is a new connection: whether the device is bonded is asked afresh then.
+    bonded.remove(id.rawValue)
     connections.remove(id.rawValue)?.disconnect()
   }
 
@@ -163,6 +221,18 @@ class AndroidConnectionSource(
     }
   }
 
+  /** Android can't tell a device's services without connecting to it, so [services] filters nothing here. */
+  override fun systemConnected(services: List<ServiceUuid>): List<SystemConnectedDevice> =
+    try {
+      // Off, Android answers with no devices; that isn't the same as none connected.
+      if (radio.radioState() != BluetoothAdapter.STATE_ON) {
+        throw BleError(BleError.Code.BLUETOOTH_OFF, "Bluetooth is off", operation = "getSystemConnectedDevices")
+      }
+      radio.connectedDevices().map { SystemConnectedDevice(DeviceId(it.address), it.name) }
+    } catch (failure: SecurityException) {
+      throw BleError(BleError.Code.UNAUTHORIZED, "Bluetooth permission is not granted", operation = "getSystemConnectedDevices")
+    }
+
   override fun name(id: DeviceId): String? =
     runCatching { connections[id.rawValue]?.device?.name ?: radio.remoteDevice(id.rawValue)?.name }.getOrNull() // needs BLUETOOTH_CONNECT
 
@@ -173,7 +243,8 @@ class AndroidConnectionSource(
       connections.remove(id.rawValue, connection)
       connection.close()
     }
-    val error = BleError(BleError.Code.DISCONNECTED, "Disconnected (GATT status $status)", status, id)
+    val isBondGone = !isBluetoothOff && isBondRemoved(wasBonded = id.rawValue in bonded, isBonded = isBonded(connection.device), linkEndedWith = status)
+    val error = if (isBondGone) bondRemoved(id, status) else BleError(BleError.Code.DISCONNECTED, "Disconnected (GATT status $status)", status, id)
     drops.tryEmit(PlatformDisconnect(id, Disconnect(disconnectReason(status, isBluetoothOff), error)))
   }
 

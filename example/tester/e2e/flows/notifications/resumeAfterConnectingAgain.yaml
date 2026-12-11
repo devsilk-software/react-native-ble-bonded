@@ -1,0 +1,68 @@
+appId: ${APP_ID}
+name: A subscription outlives a disconnect and delivers again once connected
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: notifications-toggle
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notified-value
+      TEXT: 'tick \d+'
+- scrollUntilVisible:
+    element:
+      id: '^connection-state$'
+    direction: UP
+    timeout: 30000
+    centerElement: true
+
+- tapOn:
+    id: '^disconnect$'
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
+    timeout: 15000
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notifications-paused
+      TEXT: '(?s)Disconnected: .*'
+- scrollUntilVisible:
+    element:
+      id: '^connection-state$'
+    direction: UP
+    timeout: 30000
+    centerElement: true
+
+- tapOn:
+    id: '^connect$'
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:connected)$'
+    timeout: 45000
+
+# Nobody subscribes again: the values come back by themselves.
+- runFlow:
+    file: ../../helpers/find.yaml
+    env:
+      ID: notified-value
+
+- copyTextFrom:
+    id: '^notified-value$'
+- evalScript: ${output.earlier = maestro.copiedText}
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 3000
+
+- copyTextFrom:
+    id: '^notified-value$'
+- assertTrue: ${maestro.copiedText !== output.earlier}
+
+- assertNotVisible:
+    id: '^notifications-paused$'

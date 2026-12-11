@@ -1,0 +1,74 @@
+appId: ${APP_ID}
+name: Reconnects by itself after the phone's Bluetooth was switched off and on
+tags:
+  - android
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: notifications-toggle
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notified-value
+      TEXT: 'tick \d+'
+- scrollUntilVisible:
+    element:
+      id: '^connection-state$'
+    direction: UP
+    timeout: 30000
+    centerElement: true
+- runScript:
+    file: ../../scripts/phone.js
+    env:
+      ON: 'false'
+
+- extendedWaitUntil:
+    visible:
+      id: '^bluetooth-state$'
+      text: '^(?:Bluetooth: poweredOff)$'
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:reconnecting)$'
+    timeout: 30000
+- runScript:
+    file: ../../scripts/phone.js
+    env:
+      ON: 'true'
+
+- extendedWaitUntil:
+    visible:
+      id: '^bluetooth-state$'
+      text: '^(?:Bluetooth: poweredOn)$'
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:connected)$'
+    timeout: 120000
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"subscribers":1}'
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 3000
+- runFlow:
+    file: ../../helpers/find.yaml
+    env:
+      ID: notified-value
+
+# The peripheral's counter is the seconds since it started, so the value on screen says how fresh it is.
+- copyTextFrom:
+    id: '^notified-value$'
+- runScript:
+    file: ../../scripts/peripheral.js
+    env:
+      REQUEST: GET /state
+
+- assertTrue: ${Math.abs(parseInt(maestro.copiedText.replace('tick ', ''), 10) - output.peripheral.counter) <= 3}

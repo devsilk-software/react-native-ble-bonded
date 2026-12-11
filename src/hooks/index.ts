@@ -1,3 +1,5 @@
+// Each entry point starts Bonded itself: an app may import only one of them.
+import '../api/start'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ble,
@@ -95,8 +97,9 @@ function subscribeToConnections(onStoreChange: () => void): () => void {
  * `connectionState`, `lastDisconnect` and `isRemembered` are current, and its methods (`connect()`, `forget()`…)
  * work as on `ble.device(id)`.
  *
- * Without an ID, the one remembered device, connected or not, or `undefined` while none is. With several remembered
- * it can't know which, so it gives `undefined` and warns in development; pass an ID then.
+ * Without an ID, the one remembered device, connected or not, or `undefined` while none is, which includes before the
+ * remembered devices have loaded: `useRememberedDevices().isLoaded` tells the two apart. With several remembered it
+ * can't know which, so it gives `undefined` and warns in development; pass an ID then.
  */
 export function useDevice(id: string): Device
 export function useDevice(): Device | undefined
@@ -120,20 +123,41 @@ function onlyRemembered(): Device | undefined {
 
 declare const __DEV__: boolean | undefined
 
-/** The remembered devices, most recently connected first, re-rendering when one is remembered or forgotten. */
-export function useRememberedDevices(): Device[] {
+export interface RememberedDevicesResult {
+  /** Most recently connected first. */
+  devices: Device[]
+  /**
+   * `false` until the remembered devices have loaded after the app started, so a screen can tell "none yet" from
+   * "none". When they can't load, it turns `true` with no devices, and Bonded tries again later.
+   */
+  isLoaded: boolean
+}
+
+function subscribeToLoad(onStoreChange: () => void): () => void {
+  const subscription = connectionStore.onLoaded(onStoreChange)
+  return () => subscription.remove()
+}
+
+/** The remembered devices, re-rendering when they load and when one is remembered or forgotten. */
+export function useRememberedDevices(): RememberedDevicesResult {
   const all = useSyncExternalStore(subscribeToConnections, () => connectionStore.all())
+  const isLoaded = useSyncExternalStore(subscribeToLoad, () => connectionStore.isLoaded())
   return useMemo(
-    () =>
-      all
+    () => ({
+      devices: all
         .filter((connection) => connection.isRemembered)
         .sort((a, b) => (b.lastConnectedAt ?? 0) - (a.lastConnectedAt ?? 0))
         .map((connection) => new Device(connection.id)),
-    [all]
+      isLoaded,
+    }),
+    [all, isLoaded]
   )
 }
 
-/** The devices that are connected, connecting or disconnecting, re-rendering when any of them changes. */
+/**
+ * The devices that are connected, connecting, reconnecting or disconnecting, re-rendering when any of them changes. A
+ * device out of range stays in the list while Bonded reconnects; check its `connectionState` before using it.
+ */
 export function useConnectedDevices(): Device[] {
   const all = useSyncExternalStore(subscribeToConnections, () => connectionStore.all())
   return useMemo(

@@ -108,6 +108,8 @@ actor FakeCharacteristicSource: CharacteristicSource {
   func refuse(with error: BleError) { refusal = error }
   func failPiece(_ index: Int, with error: BleError) { failingPiece = (index, error) }
   func set(rssi: Int) { self.rssi = rssi }
+
+  func set(maxLength: Int) { self.maxLength = maxLength }
   func stopAnswering() { isAnswering = false }
   func set(_ value: [UInt8], at address: CharacteristicAddress) { values[address] = value }
 
@@ -115,6 +117,18 @@ actor FakeCharacteristicSource: CharacteristicSource {
     if let refusal { throw refusal }
     if !isAnswering { try await Task.sleep(for: .seconds(3600)) }
   }
+}
+
+/// A `SubscriptionStore` that keeps what's saved in memory.
+actor FakeSubscriptionStore: SubscriptionStore {
+  private(set) var saved: [SavedSubscription]
+
+  init(saved: [SavedSubscription] = []) {
+    self.saved = saved
+  }
+
+  func load() async -> [SavedSubscription] { saved }
+  func save(_ subscriptions: [SavedSubscription]) async { saved = subscriptions }
 }
 
 let testCharacteristic = CharacteristicAddress(service: ServiceUuid("B0ED0001-0000-4000-8000-00000000B0ED")!, characteristic: CharacteristicUuid("2A37")!)

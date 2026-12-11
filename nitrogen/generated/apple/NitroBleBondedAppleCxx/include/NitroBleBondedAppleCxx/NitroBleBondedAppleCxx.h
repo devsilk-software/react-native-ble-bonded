@@ -45,12 +45,18 @@ namespace NitroBleBonded { class CharacteristicProperty; }
 namespace NitroBleBonded { class NativeCharacteristic; }
 // Forward declaration of `NativeService` to properly resolve imports.
 namespace NitroBleBonded { class NativeService; }
+// Forward declaration of `SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_` to properly resolve imports.
+namespace NitroBleBonded { class SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_; }
+// Forward declaration of `NativeSystemConnectedDevice` to properly resolve imports.
+namespace NitroBleBonded { class NativeSystemConnectedDevice; }
 // Forward declaration of `ServiceCacheRefresh` to properly resolve imports.
 namespace NitroBleBonded { class ServiceCacheRefresh; }
 // Forward declaration of `NativeAndroidConnectionOptions` to properly resolve imports.
 namespace NitroBleBonded { class NativeAndroidConnectionOptions; }
 // Forward declaration of `NativeConnectOptions` to properly resolve imports.
 namespace NitroBleBonded { class NativeConnectOptions; }
+// Forward declaration of `ConnectionPriority` to properly resolve imports.
+namespace NitroBleBonded { class ConnectionPriority; }
 // Forward declaration of `HybridDiagnosticsSpec_cxx` to properly resolve imports.
 namespace NitroBleBonded { class HybridDiagnosticsSpec_cxx; }
 // Forward declaration of `SwiftContainer_swift__Array___NitroBleBonded__DiagnosticEvent_` to properly resolve imports.
@@ -141,6 +147,7 @@ namespace margelo::nitro::blebonded::swift_bridge {
   void resolve_Promise___NitroBleBonded__BondState(const Promise___NitroBleBonded__BondState& promise, const void* NON_NULL value);
   void listen_Promise___NitroBleBonded__BondState(const Promise___NitroBleBonded__BondState& promise, std::function<void(const void* NON_NULL)> listener);
   using Promise_double = Promise<double>;
+  using Promise_bool = Promise<bool>;
   using Callback_void___NitroBleBonded__BondState = Callback<void(::NitroBleBonded::BondState)>;
   Result<void, margelo::nitro::blebonded::swift_bridge::ResultTag> callSync_Callback_void___NitroBleBonded__BondState(const Callback_void___NitroBleBonded__BondState& callback, const void* NON_NULL param0) noexcept;
   Promise<void> callAsync_Callback_void___NitroBleBonded__BondState(const Callback_void___NitroBleBonded__BondState& callback, const void* NON_NULL param0);
@@ -165,6 +172,12 @@ namespace margelo::nitro::blebonded::swift_bridge {
   void listenRejected_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeService_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeService_& promise, std::function<void(const std::exception_ptr&)> listener);
   void resolve_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeService_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeService_& promise, const void* NON_NULL value);
   void listen_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeService_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeService_& promise, std::function<void(const void* NON_NULL)> listener);
+  using Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_ = Promise<::NitroBleBonded::SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_>;
+  Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_ create_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_();
+  void reject_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& promise, std::exception_ptr error);
+  void listenRejected_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& promise, std::function<void(const std::exception_ptr&)> listener);
+  void resolve_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& promise, const void* NON_NULL value);
+  void listen_Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_(const Promise___NitroBleBonded__SwiftContainer_swift__Array___NitroBleBonded__NativeSystemConnectedDevice_& promise, std::function<void(const void* NON_NULL)> listener);
   using Callback_void___NitroBleBonded__NativeConnectionChange = Callback<void(const ::NitroBleBonded::NativeConnectionChange&)>;
   Result<void, margelo::nitro::blebonded::swift_bridge::ResultTag> callSync_Callback_void___NitroBleBonded__NativeConnectionChange(const Callback_void___NitroBleBonded__NativeConnectionChange& callback, const void* NON_NULL param0) noexcept;
   Promise<void> callAsync_Callback_void___NitroBleBonded__NativeConnectionChange(const Callback_void___NitroBleBonded__NativeConnectionChange& callback, const void* NON_NULL param0);

@@ -9,6 +9,9 @@ public protocol ConnectionSource: Sendable {
   /// Disconnects a connected device and returns once it has.
   func disconnect(_ id: DeviceId) async
 
+  /// Whether the platform holds a connection to the device right now.
+  func isConnected(_ id: DeviceId) async -> Bool
+
   /// Every disconnection the app didn't ask for, from the moment this returns.
   func disconnections() async -> AsyncStream<PlatformDisconnect>
 
@@ -18,6 +21,10 @@ public protocol ConnectionSource: Sendable {
   /// `services` with each characteristic's descriptors, discovering them where the platform hasn't yet. Throws a
   /// `BleError`.
   func withDescriptors(_ services: [GattService], of id: DeviceId) async throws -> [GattService]
+
+  /// The devices connected to the phone by any app or by the system. iOS lists those with one of `services`;
+  /// Android lists every one. Throws a `BleError`.
+  func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice]
 
   /// The device's name, as the platform last saw it.
   func name(of id: DeviceId) async -> String?

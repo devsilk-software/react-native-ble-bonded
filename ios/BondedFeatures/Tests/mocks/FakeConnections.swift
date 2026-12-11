@@ -1,7 +1,7 @@
 @testable import BondedFeatures
 
 /// A `ConnectionSource` the test scripts: each attempt takes the next outcome, and an attempt without one waits
-/// for the device until it's cancelled.
+/// for the device until the test adds an outcome or the attempt is cancelled.
 actor FakeConnectionSource: ConnectionSource {
   enum Outcome {
     case succeed([GattService])
@@ -31,27 +31,31 @@ actor FakeConnectionSource: ConnectionSource {
 
   func attempt(_ id: DeviceId, mode: ConnectMode) async throws -> [GattService] {
     modes.append(mode)
-    if !outcomes.isEmpty {
-      switch outcomes.removeFirst() {
-      case let .succeed(services): return services
-      case let .fail(error): throw error
-      case let .succeedLate(services, pause):
-        await withCheckedContinuation { continuation in
-          Task.detached {
-            try? await Task.sleep(for: pause)
-            continuation.resume()
-          }
-        }
-        return services
-      }
-    }
     do {
-      try await Task.sleep(for: .seconds(3600))
+      while outcomes.isEmpty {
+        try await Task.sleep(for: .milliseconds(5))
+      }
     } catch {
       cancelledAttempts += 1
       throw error
     }
-    return []
+    switch outcomes.removeFirst() {
+    case let .succeed(services): return services
+    case let .fail(error): throw error
+    case let .succeedLate(services, pause):
+      await withCheckedContinuation { continuation in
+        Task.detached {
+          try? await Task.sleep(for: pause)
+          continuation.resume()
+        }
+      }
+      return services
+    }
+  }
+
+  /// What the next attempt, or one already waiting for the device, ends with.
+  func add(_ outcome: Outcome) {
+    outcomes.append(outcome)
   }
 
   func disconnect(_ id: DeviceId) async {
@@ -66,6 +70,20 @@ actor FakeConnectionSource: ConnectionSource {
     disconnectPause = pause
   }
 
+  /// How many of the next connections are already gone when the coordinator checks, as after a drop that arrived
+  /// while the attempt was finishing.
+  var lostOnArrival = 0
+
+  func loseOnArrival(_ count: Int) {
+    lostOnArrival = count
+  }
+
+  func isConnected(_ id: DeviceId) async -> Bool {
+    guard lostOnArrival > 0 else { return true }
+    lostOnArrival -= 1
+    return false
+  }
+
   func disconnections() async -> AsyncStream<PlatformDisconnect> {
     let (stream, continuation) = AsyncStream<PlatformDisconnect>.makeStream()
     observers.append(continuation)
@@ -76,7 +94,42 @@ actor FakeConnectionSource: ConnectionSource {
     error.platformCode.map(transientCodes.contains) ?? false
   }
 
-  func name(of id: DeviceId) async -> String? { "Thermo-1" }
+  func name(of id: DeviceId) async -> String? {
+    nameLookups += 1
+    if nameLookups == 1, isHoldingFirstNameLookup {
+      await withCheckedContinuation { heldNameLookup = $0 }
+    }
+    return "Thermo-1"
+  }
+
+  private(set) var nameLookups = 0
+  private var isHoldingFirstNameLookup = false
+  private var heldNameLookup: CheckedContinuation<Void, Never>?
+
+  /// The first name lookup waits for `releaseNameLookup()`, for tests of what happens meanwhile; later ones answer
+  /// at once.
+  func holdFirstNameLookup() {
+    isHoldingFirstNameLookup = true
+  }
+
+  func releaseNameLookup() {
+    heldNameLookup?.resume()
+    heldNameLookup = nil
+  }
+
+  /// The devices connected to the phone by other apps or the system.
+  var systemDevices: [SystemConnectedDevice] = []
+  /// The services each listing of system-connected devices asked for.
+  private(set) var systemServices: [[ServiceUuid]] = []
+
+  func setSystemDevices(_ devices: [SystemConnectedDevice]) {
+    systemDevices = devices
+  }
+
+  func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice] {
+    systemServices.append(services)
+    return systemDevices
+  }
 
   /// Every characteristic gets the descriptors 2902 and 2901.
   func withDescriptors(_ services: [GattService], of id: DeviceId) async throws -> [GattService] {
@@ -120,6 +173,18 @@ let heartRateService = GattService(
 
 func transientFailure() -> BleError {
   BleError(code: .connectionFailed, message: "GATT error", platformCode: 133, operation: "connect")
+}
+
+/// An `ActiveConnectionStore` in memory, starting with what a previous launch saved.
+actor FakeActiveConnectionStore: ActiveConnectionStore {
+  private(set) var saved: [ActiveConnection]
+
+  init(saved: [ActiveConnection] = []) {
+    self.saved = saved
+  }
+
+  func load() async -> [ActiveConnection] { saved }
+  func save(_ connections: [ActiveConnection]) async { saved = connections }
 }
 
 /// A `RememberedDeviceStore` in memory, starting with what a previous launch saved.

@@ -27,6 +27,7 @@ react-native-ble-plx.
 - [In the background](https://devsilk-software.github.io/react-native-ble-bonded/guide/background): what survives the app being killed, and the setup it needs
 - [What's in it](https://devsilk-software.github.io/react-native-ble-bonded/guide/status)
 - [Migrating from react-native-ble-plx](https://devsilk-software.github.io/react-native-ble-bonded/guide/migrating-from-ble-plx): the API side by side
+- [Migrating from react-native-ble-manager](https://devsilk-software.github.io/react-native-ble-bonded/guide/migrating-from-ble-manager): the API side by side
 - [Glossary](https://devsilk-software.github.io/react-native-ble-bonded/glossary), for the Bluetooth terms
 
 ## Requirements
@@ -50,7 +51,7 @@ Then the [iOS and Android setup](https://devsilk-software.github.io/react-native
 
 ## Developing
 
-See [contributing](https://devsilk-software.github.io/react-native-ble-bonded/contributing).
+See [CONTRIBUTING.md](https://github.com/devsilk-software/react-native-ble-bonded/blob/master/CONTRIBUTING.md).
 
 ## Licence
 

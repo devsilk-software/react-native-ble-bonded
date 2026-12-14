@@ -15,6 +15,8 @@
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroModules/JNIConverter+Optional.hpp>
+#include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroBleBonded/private/JCallback_void_std__vector_ArrayBuffer_.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Array.hpp>
@@ -26,9 +28,14 @@ namespace margelo::nitro::blebonded {
 
   JHybridGattSpec::~JHybridGattSpec() = default;
 
-  jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> JHybridGattSpec::read(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, jdouble timeoutMs) {
-    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jdouble /* timeoutMs */)>("read_cxx");
-    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, timeoutMs);
+  void JHybridGattSpec::cancel(jdouble operation) {
+    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<void(jdouble /* operation */)>("cancel_cxx");
+    __method(JHybridGattSpec::JavaPart::javaClassStatic(), operation);
+  }
+
+  jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> JHybridGattSpec::read(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation) {
+    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jdouble /* timeoutMs */, jni::alias_ref<JOptional<jni::JDouble>> /* operation */)>("read_cxx");
+    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, timeoutMs, operation);
     return __result;
   }
 
@@ -44,15 +51,15 @@ namespace margelo::nitro::blebonded {
     return __result;
   }
 
-  jni::local_ref<JTypedPromise<void>> JHybridGattSpec::write(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs) {
-    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<JArrayBuffer::JavaPart> /* value */, jboolean /* withResponse */, jdouble /* timeoutMs */)>("write_cxx");
-    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, value, withResponse, timeoutMs);
+  jni::local_ref<JTypedPromise<void>> JHybridGattSpec::write(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation) {
+    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<JArrayBuffer::JavaPart> /* value */, jboolean /* withResponse */, jdouble /* timeoutMs */, jni::alias_ref<JOptional<jni::JDouble>> /* operation */)>("write_cxx");
+    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, value, withResponse, timeoutMs, operation);
     return __result;
   }
 
-  jni::local_ref<JTypedPromise<void>> JHybridGattSpec::writeChunked(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs) {
-    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<JArrayBuffer::JavaPart> /* value */, jboolean /* withResponse */, jdouble /* timeoutMs */)>("writeChunked_cxx");
-    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, value, withResponse, timeoutMs);
+  jni::local_ref<JTypedPromise<void>> JHybridGattSpec::writeChunked(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation) {
+    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<JArrayBuffer::JavaPart> /* value */, jboolean /* withResponse */, jdouble /* timeoutMs */, jni::alias_ref<JOptional<jni::JDouble>> /* operation */)>("writeChunked_cxx");
+    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, value, withResponse, timeoutMs, operation);
     return __result;
   }
 
@@ -62,26 +69,27 @@ namespace margelo::nitro::blebonded {
     return __result;
   }
 
-  jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> JHybridGattSpec::readRssi(const jni::local_ref<jni::JString>& id, jdouble timeoutMs) {
-    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>>(jni::alias_ref<jni::JString> /* id */, jdouble /* timeoutMs */)>("readRssi_cxx");
-    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, timeoutMs);
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> JHybridGattSpec::readRssi(const jni::local_ref<jni::JString>& id, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation) {
+    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>>(jni::alias_ref<jni::JString> /* id */, jdouble /* timeoutMs */, jni::alias_ref<JOptional<jni::JDouble>> /* operation */)>("readRssi_cxx");
+    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, timeoutMs, operation);
     return __result;
   }
 
-  jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> JHybridGattSpec::readDescriptor(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<jni::JString>& descriptor, jdouble timeoutMs) {
-    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<jni::JString> /* descriptor */, jdouble /* timeoutMs */)>("readDescriptor_cxx");
-    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, descriptor, timeoutMs);
+  jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> JHybridGattSpec::readDescriptor(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<jni::JString>& descriptor, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation) {
+    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<jni::JString> /* descriptor */, jdouble /* timeoutMs */, jni::alias_ref<JOptional<jni::JDouble>> /* operation */)>("readDescriptor_cxx");
+    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, descriptor, timeoutMs, operation);
     return __result;
   }
 
-  jni::local_ref<JTypedPromise<void>> JHybridGattSpec::writeDescriptor(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<jni::JString>& descriptor, const jni::local_ref<JArrayBuffer::JavaPart>& value, jdouble timeoutMs) {
-    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<jni::JString> /* descriptor */, jni::alias_ref<JArrayBuffer::JavaPart> /* value */, jdouble /* timeoutMs */)>("writeDescriptor_cxx");
-    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, descriptor, value, timeoutMs);
+  jni::local_ref<JTypedPromise<void>> JHybridGattSpec::writeDescriptor(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<jni::JString>& descriptor, const jni::local_ref<JArrayBuffer::JavaPart>& value, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation) {
+    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<jni::JString> /* descriptor */, jni::alias_ref<JArrayBuffer::JavaPart> /* value */, jdouble /* timeoutMs */, jni::alias_ref<JOptional<jni::JDouble>> /* operation */)>("writeDescriptor_cxx");
+    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, descriptor, value, timeoutMs, operation);
     return __result;
   }
 
   const std::shared_ptr<const HybridClass>& JHybridGattSpec::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+      clazz.registerStaticHybridMethod("cancel", &JHybridGattSpec::cancel);
       clazz.registerStaticHybridMethod("read", &JHybridGattSpec::read);
       clazz.registerStaticHybridMethod("subscribe", &JHybridGattSpec::subscribe);
       clazz.registerStaticHybridMethod("unsubscribe", &JHybridGattSpec::unsubscribe);

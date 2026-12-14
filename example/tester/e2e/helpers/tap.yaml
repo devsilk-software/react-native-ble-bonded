@@ -1,0 +1,10 @@
+appId: ${APP_ID}
+name: Scroll to an element and tap it
+# ID: the element's test ID.
+---
+- runFlow:
+    file: find.yaml
+    env:
+      ID: ${ID}
+- tapOn:
+    id: '^${ID}$'

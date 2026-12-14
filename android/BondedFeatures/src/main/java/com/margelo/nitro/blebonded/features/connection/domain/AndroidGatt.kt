@@ -6,27 +6,33 @@ sealed interface SetupStep {
 
   data class Pause(val ms: Long) : SetupStep
 
-  data object HighPriority : SetupStep
+  data class Priority(val priority: ConnectionPriority) : SetupStep
 
   data class RequestMtu(val size: Int) : SetupStep
 
   data object RefreshServiceCache : SetupStep
 
   data object DiscoverServices : SetupStep
-
-  data object BalancedPriority : SetupStep
 }
 
-/** The steps from connected to ready, from the workarounds and whether the device is bonded or bonding. */
-fun setupSteps(options: AndroidConnectionOptions, isBonded: Boolean, isBonding: Boolean): List<SetupStep> =
+/**
+ * The steps from connected to ready, from the workarounds and whether the device is bonded or bonding. Ends on
+ * [priority], the one the app chose for this connection, when there is one.
+ */
+fun setupSteps(
+  options: AndroidConnectionOptions,
+  isBonded: Boolean,
+  isBonding: Boolean,
+  priority: ConnectionPriority? = null,
+): List<SetupStep> =
   buildList {
-    if (options.highPriorityDuringSetup) add(SetupStep.HighPriority)
+    if (options.highPriorityDuringSetup) add(SetupStep.Priority(ConnectionPriority.HIGH))
     if (options.mtu > DEFAULT_MTU) add(SetupStep.RequestMtu(options.mtu))
     if (options.waitForBonding && isBonding) add(SetupStep.WaitForBonding)
     if ((isBonded || isBonding) && options.discoveryDelayMs > 0) add(SetupStep.Pause(options.discoveryDelayMs))
     if (options.refreshServiceCache == ServiceCacheRefresh.ALWAYS) add(SetupStep.RefreshServiceCache)
     add(SetupStep.DiscoverServices)
-    if (options.highPriorityDuringSetup) add(SetupStep.BalancedPriority)
+    (priority ?: ConnectionPriority.BALANCED.takeIf { options.highPriorityDuringSetup })?.let { add(SetupStep.Priority(it)) }
   }
 
 /** Bluetooth's MTU before any is requested. */

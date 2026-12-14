@@ -1,0 +1,3 @@
+# The flows Maestro runs when it's pointed at this folder; helpers are only ever run by a flow.
+flows:
+  - 'flows/**'

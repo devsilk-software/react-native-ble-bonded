@@ -225,6 +225,13 @@ public actor BluetoothCentral {
     peripherals[identifier]?.state == .connected
   }
 
+  /// The peripherals connected to the phone by any app or by the system that offer one of `services`; `nil` unless
+  /// Bluetooth is on, when Core Bluetooth would answer with none.
+  public func connectedPeripherals(services: [CBUUID]) -> [(identifier: UUID, name: String?)]? {
+    guard let manager, state == .poweredOn else { return nil }
+    return manager.retrieveConnectedPeripherals(withServices: services).map { ($0.identifier, $0.name) }
+  }
+
   /// The peripheral's name as Core Bluetooth last saw it.
   public func peripheralName(_ identifier: UUID) -> String? {
     peripherals[identifier]?.name ?? manager?.retrievePeripherals(withIdentifiers: [identifier]).first?.name

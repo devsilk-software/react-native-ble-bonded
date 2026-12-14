@@ -186,6 +186,13 @@ public actor ConnectionCoordinator {
     remembered[id] = RememberedDevice(id: id, name: name, identity: known.updated(with: identity), lastConnectedAt: now())
   }
 
+  /// The latest options apply to the connection from now on, as to one continued after a restart.
+  private func apply(_ options: ConnectOptions, toConnected id: DeviceId) async {
+    devices[id]?.options = options
+    markActive(id, Self.activeConnection(id, options))
+    await saveActive()
+  }
+
   /// Connects and discovers the device's services; returns once it's ready. Returns at once when it's already
   /// connected, and shares the running attempt when one is under way, a reconnection included. Throws a `BleError`.
   public func connect(_ id: DeviceId, options: ConnectOptions = ConnectOptions()) async throws {
@@ -199,17 +206,15 @@ public actor ConnectionCoordinator {
       throw error
     }
     if devices[id]?.state == .connected {
-      // The latest options apply to the connection from now on, as to one continued after a restart.
-      devices[id]?.options = options
-      markActive(id, Self.activeConnection(id, options))
-      await saveActive()
-      return
+      return await apply(options, toConnected: id)
     }
     if let attempt = devices[id]?.attempt {
       return try await join(attempt, of: id, timeout: options.timeout)
     }
     let name = await source.name(of: id)
-    if devices[id]?.state == .connected { return }
+    if devices[id]?.state == .connected {
+      return await apply(options, toConnected: id)
+    }
     if let attempt = devices[id]?.attempt {
       return try await join(attempt, of: id, timeout: options.timeout)
     }
@@ -313,6 +318,13 @@ public actor ConnectionCoordinator {
     let services = try services(of: id)
     guard descriptors else { return services }
     return try await source.withDescriptors(services, of: id)
+  }
+
+  /// The devices connected to the phone by any app or by the system. Throws a `BleError` when Bluetooth is off or
+  /// not permitted.
+  public func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice] {
+    if let error = await source.readiness().error { throw error }
+    return try await source.systemConnected(services: services)
   }
 
   /// Every known device's current connection, remembered devices included, then every change, from the moment

@@ -21,7 +21,7 @@ public struct WriteCharacteristic: Sendable {
     let started = ContinuousClock.now
     do {
       let properties = try await source.properties(of: address, on: id)
-      let maxWriteLength = withResponse ? maxAttributeLength : try await source.maxWriteLength(on: id)
+      let maxWriteLength = withResponse ? maxAttributeLength : cappedToAttributeLength(try await source.maxWriteLength(on: id))
       if let failure = OperationCheck.failure(
         of: operation,
         on: address,

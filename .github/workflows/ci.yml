@@ -25,6 +25,15 @@ jobs:
       - run: yarn lint-ci
       - run: yarn test --ci
       - run: yarn check:behaviours
+      - run: yarn check:example
+      - name: The example and the tester compile and bundle
+        run: |
+          yarn build
+          cd example
+          yarn tsc --noEmit -p .
+          for entry in index index.tester; do
+            npx react-native bundle --entry-file "$entry.js" --platform android --dev false --bundle-output "$RUNNER_TEMP/$entry.bundle"
+          done
       - name: Generated Nitro code is up to date
         run: yarn nitrogen && git diff --exit-code -- nitrogen Package.swift
 
@@ -49,9 +58,14 @@ jobs:
         working-directory: android/BondedFeatures
 
   android-example:
-    name: Android example app builds
+    name: Android example app builds (JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
     needs: [typescript, android-features]
+    strategy:
+      fail-fast: false
+      matrix:
+        # 17 is the oldest JDK the install guide promises.
+        java: [17, 21]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,7 +74,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ matrix.java }}
       - uses: gradle/actions/setup-gradle@v4
       - run: corepack enable
       - run: yarn install --immutable

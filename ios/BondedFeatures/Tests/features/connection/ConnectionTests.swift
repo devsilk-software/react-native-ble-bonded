@@ -234,6 +234,26 @@ struct ConnectionTests {
     await #expect { try await coordinator.services(of: device) } throws: { ($0 as? BleError)?.code == .notConnected }
   }
 
+  @Test("lists the devices connected to the phone by any app")
+  func listsTheDevicesConnectedToThePhoneByAnyApp() async throws {
+    let source = FakeConnectionSource()
+    let watch = SystemConnectedDevice(id: DeviceId("B"), name: "Watch")
+    await source.setSystemDevices([watch])
+    let services = [try #require(ServiceUuid("180D"))]
+
+    #expect(try await GetSystemConnectedDevices(coordinator: coordinator(source))(services: services) == [watch])
+    #expect(await source.systemServices == [services])
+  }
+
+  @Test("refuses to list system-connected devices while Bluetooth is off or without permission")
+  func refusesToListSystemConnectedDevicesWhileBluetoothIsOffOrWithoutPermission() async {
+    for (readiness, code) in [(ConnectionReadiness.bluetoothOff, BleError.Code.bluetoothOff), (.unauthorized, .unauthorized)] {
+      let source = FakeConnectionSource(readiness: readiness)
+      await #expect { try await coordinator(source).systemConnected(services: []) } throws: { ($0 as? BleError)?.code == code }
+      #expect(await source.systemServices.isEmpty)
+    }
+  }
+
   @Test("remembers a device after it connects")
   func remembersADeviceAfterItConnects() async throws {
     let store = FakeRememberedDeviceStore()

@@ -107,4 +107,4 @@ Each check first asserts that it sees the production sources, so it can't pass b
 4. Wire it in both composition roots.
 5. Add or extend the feature's spec in `src/specs/`, run `yarn specs`, and implement the controller.
 6. Expose it on `ble` in `src/api`, with a Jest test.
-7. Add a screen or button to the example app for the device checklist.
+7. Add a screen or button to the tester (`example/tester`) for the device checklist.

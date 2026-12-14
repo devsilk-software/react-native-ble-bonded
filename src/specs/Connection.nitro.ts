@@ -20,6 +20,9 @@ export type CharacteristicProperty =
 /** When Android refreshes its cache of a device's services: after discovery fails, every time, or never. */
 export type ServiceCacheRefresh = 'onFailure' | 'always' | 'never'
 
+/** How often Android lets the phone and the device exchange packets: faster uses more power; balanced is Android's default. */
+export type ConnectionPriority = 'high' | 'balanced' | 'lowPower'
+
 /** Android's connection workarounds. Every field is optional; omitted fields keep their current value. */
 export interface NativeAndroidConnectionOptions {
   retryTransientErrors?: boolean
@@ -75,6 +78,12 @@ export interface NativeCharacteristic {
   descriptors?: string[]
 }
 
+/** A device connected to the phone by any app or by the system, Bonded included. */
+export interface NativeSystemConnectedDevice {
+  id: string
+  name?: string
+}
+
 export interface NativeService {
   uuid: string
   characteristics: NativeCharacteristic[]
@@ -119,6 +128,18 @@ export declare class Connection extends HybridObject {
 
   /** Stops the listener `addListener` returned this ID for. */
   static removeListener(id: number): void
+
+  /**
+   * Asks Android for a connection priority on a connected device, kept through reconnections and restarts; a new
+   * `connect()` starts at balanced. Rejects with `notConnected` while it isn't connected; iOS rejects with `unsupported`.
+   */
+  static requestConnectionPriority(id: string, priority: ConnectionPriority): Promise<void>
+
+  /**
+   * The devices connected to the phone by any app or by the system, Bonded included. iOS lists those that offer one
+   * of `services`; Android lists every one, since it can't tell a device's services without connecting.
+   */
+  static getSystemConnectedDevices(services: string[]): Promise<NativeSystemConnectedDevice[]>
 
   /** Changes Android's connection workarounds for every connection; does nothing on iOS. */
   static configureAndroid(options: NativeAndroidConnectionOptions): void

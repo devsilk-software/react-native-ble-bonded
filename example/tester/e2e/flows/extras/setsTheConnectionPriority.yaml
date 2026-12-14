@@ -1,0 +1,34 @@
+appId: ${APP_ID}
+name: Android takes each connection priority
+tags:
+  - android
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: priority-high
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: priority-outcome-text
+      TEXT: 'High priority'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: priority-lowPower
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: priority-outcome-text
+      TEXT: 'Low power priority'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: priority-balanced
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: priority-outcome-text
+      TEXT: 'Balanced priority'

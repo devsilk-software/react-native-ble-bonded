@@ -25,15 +25,13 @@ import kotlinx.coroutines.launch
  */
 class HybridGatt : HybridGattSpec() {
   companion object : HybridGattSpec.Companion {
-    override fun read(id: String, service: String, characteristic: String, timeoutMs: Double): Promise<ArrayBuffer> {
+    private val operations = CancellableOperations()
+
+    override fun cancel(operation: Double) = operations.cancel(operation)
+
+    override fun read(id: String, service: String, characteristic: String, timeoutMs: Double, operation: Double?): Promise<ArrayBuffer> {
       val address = address(service, characteristic)
-      return Promise.async {
-        try {
-          ArrayBuffer.copy(root().readCharacteristic(address, DeviceId(id), timeoutMs.toLong()))
-        } catch (error: BleError) {
-          throw Exception(error.jsMessage)
-        }
-      }
+      return operations.run(operation, "read", id) { ArrayBuffer.copy(root().readCharacteristic(address, DeviceId(id), timeoutMs.toLong())) }
     }
 
     override fun write(
@@ -43,17 +41,12 @@ class HybridGatt : HybridGattSpec() {
       value: ArrayBuffer,
       withResponse: Boolean,
       timeoutMs: Double,
+      operation: Double?,
     ): Promise<Unit> {
       val address = address(service, characteristic)
       val buffer = value.getBuffer(copyIfNeeded = true)
       val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
-      return Promise.async {
-        try {
-          root().writeCharacteristic(bytes, address, DeviceId(id), withResponse, timeoutMs.toLong())
-        } catch (error: BleError) {
-          throw Exception(error.jsMessage)
-        }
-      }
+      return operations.run(operation, "write", id) { root().writeCharacteristic(bytes, address, DeviceId(id), withResponse, timeoutMs.toLong()) }
     }
 
     override fun writeChunked(
@@ -63,17 +56,12 @@ class HybridGatt : HybridGattSpec() {
       value: ArrayBuffer,
       withResponse: Boolean,
       timeoutMs: Double,
+      operation: Double?,
     ): Promise<Unit> {
       val address = address(service, characteristic)
       val buffer = value.getBuffer(copyIfNeeded = true)
       val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
-      return Promise.async {
-        try {
-          root().writeChunked(bytes, address, DeviceId(id), withResponse, timeoutMs.toLong())
-        } catch (error: BleError) {
-          throw Exception(error.jsMessage)
-        }
-      }
+      return operations.run(operation, "writeChunked", id) { root().writeChunked(bytes, address, DeviceId(id), withResponse, timeoutMs.toLong()) }
     }
 
     override fun getMaxWriteLength(id: String): Promise<Double> =
@@ -85,25 +73,20 @@ class HybridGatt : HybridGattSpec() {
         }
       }
 
-    override fun readRssi(id: String, timeoutMs: Double): Promise<Double> =
-      Promise.async {
-        try {
-          root().readRssi(DeviceId(id), timeoutMs.toLong()).toDouble()
-        } catch (error: BleError) {
-          throw Exception(error.jsMessage)
-        }
-      }
+    override fun readRssi(id: String, timeoutMs: Double, operation: Double?): Promise<Double> =
+      operations.run(operation, "readRssi", id) { root().readRssi(DeviceId(id), timeoutMs.toLong()).toDouble() }
 
-    override fun readDescriptor(id: String, service: String, characteristic: String, descriptor: String, timeoutMs: Double): Promise<ArrayBuffer> {
+    override fun readDescriptor(
+      id: String,
+      service: String,
+      characteristic: String,
+      descriptor: String,
+      timeoutMs: Double,
+      operation: Double?,
+    ): Promise<ArrayBuffer> {
       val address = address(service, characteristic)
       val uuid = descriptorUuid(descriptor)
-      return Promise.async {
-        try {
-          ArrayBuffer.copy(root().readDescriptor(uuid, address, DeviceId(id), timeoutMs.toLong()))
-        } catch (error: BleError) {
-          throw Exception(error.jsMessage)
-        }
-      }
+      return operations.run(operation, "readDescriptor", id) { ArrayBuffer.copy(root().readDescriptor(uuid, address, DeviceId(id), timeoutMs.toLong())) }
     }
 
     override fun writeDescriptor(
@@ -113,18 +96,13 @@ class HybridGatt : HybridGattSpec() {
       descriptor: String,
       value: ArrayBuffer,
       timeoutMs: Double,
+      operation: Double?,
     ): Promise<Unit> {
       val address = address(service, characteristic)
       val uuid = descriptorUuid(descriptor)
       val buffer = value.getBuffer(copyIfNeeded = true)
       val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
-      return Promise.async {
-        try {
-          root().writeDescriptor(bytes, uuid, address, DeviceId(id), timeoutMs.toLong())
-        } catch (error: BleError) {
-          throw Exception(error.jsMessage)
-        }
-      }
+      return operations.run(operation, "writeDescriptor", id) { root().writeDescriptor(bytes, uuid, address, DeviceId(id), timeoutMs.toLong()) }
     }
 
     /** From the UUID JavaScript passed, short or full; a malformed one rejects with a message naming it. */

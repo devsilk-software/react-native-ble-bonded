@@ -21,6 +21,7 @@ public final class CompositionRoot: Sendable {
   public let getServices: GetServices
   public let observeConnections: ObserveConnections
   public let forgetDevice: ForgetDevice
+  public let getSystemConnectedDevices: GetSystemConnectedDevices
   public let readCharacteristic: ReadCharacteristic
   public let writeCharacteristic: WriteCharacteristic
   public let writeChunked: WriteChunked
@@ -82,6 +83,7 @@ public final class CompositionRoot: Sendable {
     getServices = GetServices(coordinator: connections)
     observeConnections = ObserveConnections(coordinator: connections)
     forgetDevice = ForgetDevice(coordinator: connections)
+    getSystemConnectedDevices = GetSystemConnectedDevices(coordinator: connections)
 
     let characteristics = CoreBluetoothCharacteristicSource(central: central)
     readCharacteristic = ReadCharacteristic(source: characteristics, bus: bus)

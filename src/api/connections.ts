@@ -3,6 +3,7 @@
 import {
   Connection,
   type CharacteristicProperty,
+  type ConnectionPriority,
   type ConnectionState,
   type DisconnectReason,
   type NativeAndroidConnectionOptions,
@@ -15,7 +16,7 @@ import { Gatt } from '../specs/Gatt.nitro'
 import { BleError, toBleError, type BleErrorCode } from './BleError'
 import { prepare, type PrepareOptions } from './prepare'
 
-export type { BondState, CharacteristicProperty, ConnectionState, DisconnectReason, ServiceCacheRefresh }
+export type { BondState, CharacteristicProperty, ConnectionPriority, ConnectionState, DisconnectReason, ServiceCacheRefresh }
 
 export interface CreateBondOptions {
   /**
@@ -66,8 +67,9 @@ export interface ConnectOptions extends PrepareOptions {
   /**
    * Connect again by itself when the connection drops without the app asking: out of range, the device ending the
    * connection, Bluetooth going off. The state is `reconnecting` meanwhile; `disconnect()` and `forget()` stop it.
-   * Default `true`, or what `ble.configure({ autoReconnect })` set. It's taken from the `connect()` that made the
-   * connection; a later `connect()` on a device that's connected or reconnecting changes nothing.
+   * Default `true`, or what `ble.configure({ autoReconnect })` set. A later `connect()` on a device that's
+   * connected replaces `autoReconnect` and `reconnectTimeout`, with the defaults for any it leaves out; one on a
+   * device that's connecting or reconnecting joins that attempt, which keeps the options it started with.
    */
   autoReconnect?: boolean
   /**
@@ -121,6 +123,12 @@ export const defaultOperationTimeout = 10_000
 export interface OperationOptions {
   /** Give up after this many milliseconds. Default 10,000. */
   timeout?: number
+  /**
+   * Cancels the operation when aborted: it rejects with `cancelled`, at once. Still queued behind other operations
+   * on the device, it's never sent; already sent, the device's answer is dropped. A chunked write stops between
+   * chunks, so the device may have received some of them.
+   */
+  signal?: AbortSignal
 }
 
 export interface SubscribeOptions {
@@ -172,26 +180,41 @@ class ConnectionStore {
   /** Counts each device's `disconnect()` and `forget()` calls, so work in JavaScript can see it was cancelled. */
   private readonly cancellations = new Map<string, number>()
   private registration: Promise<void> | undefined
+  private isListening = false
+  private hasLoaded = false
+  private readonly loadListeners = new Set<() => void>()
   private list: DeviceConnection[] = []
 
   /**
-   * Starts the native listener once; resolves when it's registered and has reported the current state. A failed
-   * registration isn't kept, so the next call tries again.
+   * Starts the native listener once; resolves when it's registered and has reported the current state. A failure
+   * isn't kept, so the next call tries again.
    */
   start(): Promise<void> {
-    this.registration ??= Connection.addListener((change) => this.apply(change)).then(
-      // The listener's first reports can arrive after its registration resolves; the snapshot can't. A device the
-      // listener already reported is newer than the snapshot, so only the others are taken from it.
-      async () => {
-        const current = await Connection.getConnections()
-        current.filter((change) => !this.devices.has(change.id)).forEach((change) => this.apply(change))
-      },
-      (error: unknown) => {
-        this.registration = undefined
-        throw error
-      }
-    )
+    this.registration ??= this.load().catch((error: unknown) => {
+      this.registration = undefined
+      this.markLoaded()
+      throw error
+    })
     return this.registration
+  }
+
+  private async load(): Promise<void> {
+    if (!this.isListening) {
+      await Connection.addListener((change) => this.apply(change))
+      this.isListening = true
+    }
+    // The listener's first reports can arrive after its registration resolves; the snapshot can't. A device the
+    // listener already reported is newer than the snapshot, so only the others are taken from it.
+    const current = await Connection.getConnections()
+    current.filter((change) => !this.devices.has(change.id)).forEach((change) => this.apply(change))
+    this.markLoaded()
+  }
+
+  /** A failed load counts too, so a screen waiting for the devices goes on with none instead of waiting for good. */
+  private markLoaded(): void {
+    if (this.hasLoaded) return
+    this.hasLoaded = true
+    this.loadListeners.forEach((listener) => listener())
   }
 
   /** Starts the listener for a synchronous read; a failure shows up on the next awaited call instead. */
@@ -208,6 +231,19 @@ class ConnectionStore {
   all(): DeviceConnection[] {
     this.startQuietly()
     return this.list
+  }
+
+  /** Whether loading the known devices, remembered ones included, has finished since the app started. */
+  isLoaded(): boolean {
+    this.startQuietly()
+    return this.hasLoaded
+  }
+
+  /** Calls `listener` when loading finishes; one added after that isn't called. */
+  onLoaded(listener: () => void): { remove(): void } {
+    this.startQuietly()
+    this.loadListeners.add(listener)
+    return { remove: () => this.loadListeners.delete(listener) }
   }
 
   subscribe(listener: (connection: DeviceConnection) => void): { remove(): void } {
@@ -402,7 +438,10 @@ export class Device {
   async read(service: string, characteristic: string, options: OperationOptions = {}): Promise<ArrayBuffer> {
     this.requireConnected('read')
     try {
-      return await Gatt.read(this.id, service, characteristic, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      return await cancellable(options.signal, 'read', this.id, (operation) =>
+        Gatt.read(this.id, service, characteristic, timeoutMs, operation)
+      )
     } catch (error) {
       throw toBleError(error, 'read', this.id)
     }
@@ -418,7 +457,10 @@ export class Device {
     this.requireConnected(operation)
     const buffer = value instanceof Uint8Array ? copyToBuffer(value) : value
     try {
-      await Gatt.write(this.id, service, characteristic, buffer, options.withoutResponse !== true, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      await cancellable(options.signal, operation, this.id, (token) =>
+        Gatt.write(this.id, service, characteristic, buffer, options.withoutResponse !== true, timeoutMs, token)
+      )
     } catch (error) {
       throw toBleError(error, operation, this.id)
     }
@@ -487,7 +529,10 @@ export class Device {
   async readDescriptor(service: string, characteristic: string, descriptor: string, options: OperationOptions = {}): Promise<ArrayBuffer> {
     this.requireConnected('readDescriptor', 'read a descriptor')
     try {
-      return await Gatt.readDescriptor(this.id, service, characteristic, descriptor, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      return await cancellable(options.signal, 'readDescriptor', this.id, (operation) =>
+        Gatt.readDescriptor(this.id, service, characteristic, descriptor, timeoutMs, operation)
+      )
     } catch (error) {
       throw toBleError(error, 'readDescriptor', this.id)
     }
@@ -509,7 +554,10 @@ export class Device {
     this.requireConnected('writeDescriptor', 'write a descriptor')
     const buffer = value instanceof Uint8Array ? copyToBuffer(value) : value
     try {
-      await Gatt.writeDescriptor(this.id, service, characteristic, descriptor, buffer, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      await cancellable(options.signal, 'writeDescriptor', this.id, (operation) =>
+        Gatt.writeDescriptor(this.id, service, characteristic, descriptor, buffer, timeoutMs, operation)
+      )
     } catch (error) {
       throw toBleError(error, 'writeDescriptor', this.id)
     }
@@ -527,16 +575,20 @@ export class Device {
     this.requireConnected('writeChunked')
     const buffer = data instanceof Uint8Array ? copyToBuffer(data) : data
     try {
-      await Gatt.writeChunked(this.id, service, characteristic, buffer, options.withoutResponse !== true, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      await cancellable(options.signal, 'writeChunked', this.id, (operation) =>
+        Gatt.writeChunked(this.id, service, characteristic, buffer, options.withoutResponse !== true, timeoutMs, operation)
+      )
     } catch (error) {
       throw toBleError(error, 'writeChunked', this.id)
     }
   }
 
   /**
-   * The most one write carries without being split, in bytes: the connection's MTU minus 3. The phone and the device
-   * agree on it each time they connect, so it differs between devices and phones; read it while connected. A write
-   * with response still takes up to 512 bytes as a long write. Rejects with `notConnected` while the device isn't
+   * The most one write carries without being split, in bytes: the connection's MTU minus 3, and never more than 512,
+   * the longest value Bluetooth allows. The phone and the device agree on the MTU each time they connect, so the length
+   * differs between devices and phones; read it while connected. A write with response still takes up to 512 bytes
+   * as a long write. Rejects with `notConnected` while the device isn't
    * connected.
    */
   async getMaxWriteLength(): Promise<number> {
@@ -556,7 +608,8 @@ export class Device {
   async readRssi(options: OperationOptions = {}): Promise<number> {
     this.requireConnected('readRssi')
     try {
-      return await Gatt.readRssi(this.id, operationTimeout(options))
+      const timeoutMs = operationTimeout(options)
+      return await cancellable(options.signal, 'readRssi', this.id, (operation) => Gatt.readRssi(this.id, timeoutMs, operation))
     } catch (error) {
       throw toBleError(error, 'readRssi', this.id)
     }
@@ -568,7 +621,9 @@ export class Device {
    * Settles on the system's outcome, so there's no timeout to set; Android gives up on a pairing that never reports
    * after 120 seconds with `timeout`. The device must be connected; otherwise it
    * rejects at once with `notConnected`. Rejects with `pairingRequired` when the user declines or pairing fails,
-   * `characteristicNotFound` or `unsupported` for a trigger the device doesn't have or that can't be read.
+   * `characteristicNotFound` or `unsupported` for a trigger the device doesn't have or that can't be read. After the
+   * user declined, iOS doesn't ask again on that connection: it rejects at once with `pairingRequired` until the device
+   * has disconnected and connected again.
    */
   async createBond(options: CreateBondOptions): Promise<void> {
     this.requireConnected('createBond', 'pair')
@@ -603,6 +658,41 @@ export class Device {
   }
 }
 
+// Random per load: native code outlives a JavaScript reload, and an operation from before it may still be running.
+let nextOperation = Math.floor(Math.random() * 2 ** 40)
+
+/**
+ * Starts a GATT operation that `signal` can cancel: aborted, it rejects with `cancelled` at once and tells native code,
+ * which takes the operation out of the device's queue, or drops its answer when it's already sent.
+ */
+function cancellable<T>(
+  signal: AbortSignal | undefined,
+  operation: string,
+  deviceId: string,
+  start: (operation: number | undefined) => Promise<T>
+): Promise<T> {
+  if (signal == null) return start(undefined)
+  const cancelled = () => new BleError('cancelled', `The app cancelled the ${operation}`, { operation, deviceId })
+  if (signal.aborted) return Promise.reject(cancelled())
+  const token = nextOperation++
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      Gatt.cancel(token)
+      reject(cancelled())
+    }
+    signal.addEventListener('abort', onAbort)
+    let started: Promise<T>
+    try {
+      started = start(token)
+    } catch (error) {
+      signal.removeEventListener('abort', onAbort)
+      reject(error)
+      return
+    }
+    started.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
 function operationTimeout(options: OperationOptions): number {
   const timeout = options.timeout ?? defaultOperationTimeout
   if (!(Number.isFinite(timeout) && timeout > 0)) throw new RangeError(`timeout must be more than 0 milliseconds, got ${timeout}`)
@@ -624,6 +714,20 @@ function copyToBuffer(view: Uint8Array): ArrayBuffer {
 export class AndroidDevice {
   constructor(readonly id: string) {}
 
+  /**
+   * Asks Android how often the phone and the device exchange packets: `high` is faster and uses more power, `lowPower`
+   * the opposite, `balanced` is Android's default. Kept through reconnections, also after the app restarts; a new
+   * `connect()` starts at `balanced`. Rejects with `notConnected` while the device isn't connected, and with
+   * `unsupported` on iOS.
+   */
+  async requestConnectionPriority(priority: ConnectionPriority): Promise<void> {
+    try {
+      await Connection.requestConnectionPriority(this.id, priority)
+    } catch (error) {
+      throw toBleError(error, 'requestConnectionPriority', this.id)
+    }
+  }
+
   /** Whether Android has a bond with the device: `bonded`, `bonding` or `none`. The device needn't be connected. */
   async getBondState(): Promise<BondState> {
     try {
@@ -634,12 +738,16 @@ export class AndroidDevice {
   }
 
   /**
-   * Removes Android's bond with the device and resolves once Android reports none. Uses a hidden Android API, so it's
-   * best-effort: where Android doesn't allow it, it rejects with `unsupported`. `forget()` keeps the bond; this is the
-   * explicit way to remove it.
+   * Removes Android's bond with the device and resolves once Android reports none. It first disconnects as
+   * `disconnect()` does, also cancelling a connection attempt or reconnection, since Android drops the link along with
+   * the bond. Uses a hidden Android API, so it's best-effort: where Android doesn't allow it, it rejects with
+   * `unsupported`. `forget()` keeps the bond; this is the explicit way to remove it.
    */
   async removeBond(): Promise<void> {
     try {
+      // Ended by the app, the link Android drops isn't a drop to reconnect from. Not skipped for a device that looks
+      // disconnected: before the connections have loaded, or while one waits to be restored, it may still connect.
+      if (Platform.OS === 'android') await new Device(this.id).disconnect()
       await Bonding.removeBond(this.id)
     } catch (error) {
       throw toBleError(error, 'removeBond', this.id)

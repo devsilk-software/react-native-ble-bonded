@@ -4,6 +4,7 @@ import android.content.Context
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ActiveConnectionStore
 import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ class SharedPreferencesActiveConnectionStore(context: Context) : ActiveConnectio
             DeviceId(item.getString("id")),
             item.longOrNull("reconnectTimeoutMs"),
             item.optJSONObject("android")?.toOverrides() ?: AndroidConnectionOverrides(),
+            if (item.has("priority")) ConnectionPriority.valueOf(item.getString("priority")) else null,
           )
         }
       }.getOrDefault(emptyList())
@@ -35,7 +37,13 @@ class SharedPreferencesActiveConnectionStore(context: Context) : ActiveConnectio
     withContext(Dispatchers.IO) {
       val array = JSONArray()
       connections.forEach {
-        array.put(JSONObject().put("id", it.id.rawValue).putOpt("reconnectTimeoutMs", it.reconnectTimeoutMs).put("android", it.android.toJson()))
+        array.put(
+          JSONObject()
+            .put("id", it.id.rawValue)
+            .putOpt("reconnectTimeoutMs", it.reconnectTimeoutMs)
+            .put("android", it.android.toJson())
+            .putOpt("priority", it.priority?.name),
+        )
       }
       preferences.edit().putString(KEY, array.toString()).apply()
     }

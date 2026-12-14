@@ -1,0 +1,40 @@
+appId: ${APP_ID}
+name: Diagnostics record a connection and why it ended, and clear
+---
+- runFlow: ../../helpers/start.yaml
+
+- tapOn:
+    id: '^tab-diagnostics$'
+- tapOn:
+    id: '^diagnostics-toggle$'
+- runFlow: ../../helpers/connect.yaml
+
+- tapOn:
+    id: '^disconnect$'
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:disconnected)$'
+    timeout: 15000
+
+- tapOn:
+    id: '^tab-diagnostics$'
+- scrollUntilVisible:
+    element:
+      text: '^(?:(?s)connected.*)$'
+    direction: DOWN
+    timeout: 15000
+    centerElement: true
+# Ended by the app, so the reason is "requested", never the device's.
+- scrollUntilVisible:
+    element:
+      text: '^(?:(?s)disconnected.*requested.*)$'
+    direction: UP
+    timeout: 30000
+    centerElement: true
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: diagnostics-clear
+
+- assertVisible: No events recorded.

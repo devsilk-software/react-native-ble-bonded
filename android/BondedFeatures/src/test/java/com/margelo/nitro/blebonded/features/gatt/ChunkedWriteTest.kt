@@ -2,6 +2,7 @@ package com.margelo.nitro.blebonded.features.gatt
 
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.getMaxWriteLength.GetMaxWriteLength
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.readRssi.ReadRssi
+import com.margelo.nitro.blebonded.features.gatt.application.useCases.writeCharacteristic.WriteCharacteristic
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.writeChunked.WriteChunked
 import com.margelo.nitro.blebonded.mocks.FakeCharacteristicSource
 import com.margelo.nitro.blebonded.mocks.readOnlyCharacteristic
@@ -14,6 +15,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 
 private val device = DeviceId("A")
 
@@ -39,6 +41,17 @@ class ChunkedWriteTest : BehaviorSpec({
       source.writes.map { it.first.size } shouldBe listOf(20, 20, 5)
       source.writes.flatMap { it.first } shouldBe data.toList()
       source.writes.map { it.second }.toSet() shouldBe setOf(false)
+    }
+
+    then("never writes more than 512 bytes at once, even when the connection allows more") {
+      val source = source()
+      source.maxLength = 514 // an MTU of 517, which Android asks for
+      GetMaxWriteLength(source)(device) shouldBe 512
+      WriteChunked(source, EventBus())(ByteArray(1030), testCharacteristic, device, withResponse = true)
+      source.writes.map { it.first.size } shouldBe listOf(512, 512, 6)
+      val tooLong = shouldThrow<BleError> { WriteCharacteristic(source, EventBus())(ByteArray(513), testCharacteristic, device, withResponse = false) }
+      tooLong.maxLength shouldBe 512
+      tooLong.message shouldNotContain "write with response"
     }
 
     then("stops at the chunk that failed and says which one and how many bytes were sent before it") {

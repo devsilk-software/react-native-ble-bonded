@@ -42,8 +42,11 @@ internal object HeadlessBackgroundTask {
   fun start(context: Context) {
     if (!context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(HAS_TASK, false)) return
     val host = (context.applicationContext as? ReactApplication)?.reactHost ?: return
+    // React creates its context before its JavaScript runs: a task started in between never runs, yet React Native
+    // counts it as active, which then stops the task from starting at all. Android binds the companion service and
+    // reports the device in the same moment, so a second start lands exactly there.
     val running = host.currentReactContext
-    if (running != null) {
+    if (running != null && running.hasActiveReactInstance()) {
       UiThreadUtil.runOnUiThread { runIfNoScreen(running) }
       return
     }
@@ -62,6 +65,7 @@ internal object HeadlessBackgroundTask {
   }
 
   private fun runIfNoScreen(context: ReactContext) {
+    if (!context.hasActiveReactInstance()) return
     val tasks = HeadlessJsTaskContext.getInstance(context)
     if (context.lifecycleState == LifecycleState.RESUMED || tasks.hasActiveTasks()) return
     tasks.startTask(HeadlessJsTaskConfig(TASK_KEY, Arguments.createMap(), 0, false))

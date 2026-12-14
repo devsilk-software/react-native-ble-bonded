@@ -31,6 +31,8 @@ jest.mock('../../specs/Connection.nitro', () => ({
     getConnections: jest.fn().mockResolvedValue([]),
     removeListener: jest.fn(),
     configureAndroid: jest.fn(),
+    requestConnectionPriority: jest.fn(),
+    getSystemConnectedDevices: jest.fn(),
   },
 }))
 
@@ -215,6 +217,46 @@ describe('Connections', () => {
     await expect(ble.device('A').getServices()).rejects.toMatchObject({ code: 'notConnected' })
   })
 
+  it('asks Android for a connection priority, rejecting with a BleError when it fails', async () => {
+    native.requestConnectionPriority.mockResolvedValueOnce(undefined)
+    native.requestConnectionPriority.mockRejectedValueOnce(new Error("[notConnected] The device isn't connected"))
+
+    await ble.device('A').android.requestConnectionPriority('high')
+    await expect(ble.device('A').android.requestConnectionPriority('lowPower')).rejects.toMatchObject({
+      code: 'notConnected',
+      deviceId: 'A',
+      operation: 'requestConnectionPriority',
+    })
+    expect(native.requestConnectionPriority.mock.calls).toEqual([
+      ['A', 'high'],
+      ['A', 'lowPower'],
+    ])
+  })
+
+  it('lists the devices connected by the system or other apps, with their names, asking for permission first', async () => {
+    jest.mocked(Permissions.getStatus).mockResolvedValue('denied')
+    native.getSystemConnectedDevices.mockResolvedValue([{ id: 'W', name: 'Watch' }, { id: 'X' }])
+
+    const devices = await ble.getSystemConnectedDevices({ services: ['180D'] })
+
+    expect(Permissions.request).toHaveBeenCalled()
+    expect(native.getSystemConnectedDevices).toHaveBeenCalledWith(['180D'])
+    expect(devices.map((device) => [device.id, device.name])).toEqual([
+      ['W', 'Watch'],
+      ['X', undefined],
+    ])
+  })
+
+  it('refuses to list system-connected devices without a service, and rejects with a BleError when it fails', async () => {
+    native.getSystemConnectedDevices.mockRejectedValue(new Error('[bluetoothOff] Bluetooth is off'))
+
+    await expect(ble.getSystemConnectedDevices({ services: [] })).rejects.toThrow(RangeError)
+    await expect(ble.getSystemConnectedDevices({ services: ['180D'] })).rejects.toMatchObject({
+      code: 'bluetoothOff',
+      operation: 'getSystemConnectedDevices',
+    })
+  })
+
   it('passes the Android workarounds for every connection to native code', async () => {
     await ble.configure({ android: { refreshServiceCache: 'always', waitForBonding: false } })
 
@@ -222,18 +264,62 @@ describe('Connections', () => {
   })
 })
 
+// The store registers its native listener once per app launch; each test starts with a fresh one, as a launch does.
+async function freshConnectionStore() {
+  let store: (typeof import('../connections'))['connectionStore'] | undefined
+  await jest.isolateModulesAsync(async () => {
+    store = (await import('../connections')).connectionStore
+  })
+  return store!
+}
+
 describe('Connection listener registration', () => {
   it('tries again after a failed registration instead of failing for good', async () => {
-    const { connectionStore } = await import('../connections')
-    // Simulate a store whose first registration fails, by replacing its state.
-    const store = connectionStore as unknown as { registration: Promise<void> | undefined }
-    const saved = store.registration
-    store.registration = undefined
+    const connectionStore = await freshConnectionStore()
     native.addListener.mockRejectedValueOnce(new Error('not ready'))
 
     await expect(connectionStore.start()).rejects.toThrow('not ready')
     await expect(connectionStore.start()).resolves.toBeUndefined()
+  })
 
-    store.registration = saved
+  it('reports the known devices as loaded once native code has reported them all', async () => {
+    const connectionStore = await freshConnectionStore()
+    let resolveSnapshot: (changes: NativeConnectionChange[]) => void = () => {}
+    native.getConnections.mockReturnValueOnce(new Promise((resolve) => (resolveSnapshot = resolve)))
+    const onLoaded = jest.fn()
+
+    connectionStore.onLoaded(onLoaded)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+
+    expect(connectionStore.isLoaded()).toBe(false)
+    expect(onLoaded).not.toHaveBeenCalled()
+
+    resolveSnapshot([])
+    await connectionStore.start()
+
+    expect(connectionStore.isLoaded()).toBe(true)
+    expect(onLoaded).toHaveBeenCalledTimes(1)
+  })
+
+  it("reports the known devices as loaded when they can't load, and loads them on a later try", async () => {
+    const connectionStore = await freshConnectionStore()
+    native.addListener.mockClear()
+    native.getConnections.mockRejectedValueOnce(new Error('not ready'))
+    native.getConnections.mockResolvedValueOnce([
+      { id: 'monitor', state: 'disconnected', isRemembered: true, lastConnectedAt: 1 } as NativeConnectionChange,
+    ])
+    const onLoaded = jest.fn()
+    connectionStore.onLoaded(onLoaded)
+
+    await expect(connectionStore.start()).rejects.toThrow('not ready')
+
+    expect(connectionStore.isLoaded()).toBe(true)
+    expect(onLoaded).toHaveBeenCalledTimes(1)
+
+    await connectionStore.start()
+
+    expect(connectionStore.all().map((connection) => connection.id)).toEqual(['monitor'])
+    expect(native.addListener).toHaveBeenCalledTimes(1)
+    expect(onLoaded).toHaveBeenCalledTimes(1)
   })
 })

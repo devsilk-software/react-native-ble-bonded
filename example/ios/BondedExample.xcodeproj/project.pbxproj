@@ -273,8 +273,10 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_BITCODE = NO;
+				ENTRY_FILE = "$(JS_ENTRY).js";
 				INFOPLIST_FILE = BondedExample/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				JS_ENTRY = index;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -302,8 +304,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				ENTRY_FILE = "$(JS_ENTRY).js";
 				INFOPLIST_FILE = BondedExample/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				JS_ENTRY = index;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

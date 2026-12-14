@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: A connection the app didn't end continues after the app starts again
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: '^remembered-device-.*$'
+    timeout: 30000
+- tapOn:
+    id: '^remembered-device-.*$'
+# Nobody taps Connect: Bonded brings the connection back as the app starts.
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:connected)$'
+    timeout: 120000

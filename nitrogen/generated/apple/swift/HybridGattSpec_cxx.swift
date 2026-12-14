@@ -131,9 +131,18 @@ public final class HybridGattSpec_cxx {
 
   // Static methods
 
-  public class func read(id: String, service: String, characteristic: String, timeoutMs: Double, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public class func cancel(operation: Double) -> bridge.Result_void {
     do {
-      let value = try HybridGatt.read(id: id, service: service, characteristic: characteristic, timeoutMs: timeoutMs)
+      try HybridGatt.cancel(operation: operation)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public class func read(id: String, service: String, characteristic: String, timeoutMs: Double, operation: Double?, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try HybridGatt.read(id: id, service: service, characteristic: characteristic, timeoutMs: timeoutMs, operation: operation)
       __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_ArrayBuffer.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {
@@ -161,9 +170,9 @@ public final class HybridGattSpec_cxx {
     }
   }
 
-  public class func write(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Bool, timeoutMs: Double, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public class func write(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Bool, timeoutMs: Double, operation: Double?, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
-      let value = try HybridGatt.write(id: id, service: service, characteristic: characteristic, value: value, withResponse: withResponse, timeoutMs: timeoutMs)
+      let value = try HybridGatt.write(id: id, service: service, characteristic: characteristic, value: value, withResponse: withResponse, timeoutMs: timeoutMs, operation: operation)
       __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_void.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {
@@ -171,9 +180,9 @@ public final class HybridGattSpec_cxx {
     }
   }
 
-  public class func writeChunked(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Bool, timeoutMs: Double, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public class func writeChunked(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Bool, timeoutMs: Double, operation: Double?, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
-      let value = try HybridGatt.writeChunked(id: id, service: service, characteristic: characteristic, value: value, withResponse: withResponse, timeoutMs: timeoutMs)
+      let value = try HybridGatt.writeChunked(id: id, service: service, characteristic: characteristic, value: value, withResponse: withResponse, timeoutMs: timeoutMs, operation: operation)
       __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_void.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {
@@ -191,9 +200,9 @@ public final class HybridGattSpec_cxx {
     }
   }
 
-  public class func readRssi(id: String, timeoutMs: Double, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public class func readRssi(id: String, timeoutMs: Double, operation: Double?, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
-      let value = try HybridGatt.readRssi(id: id, timeoutMs: timeoutMs)
+      let value = try HybridGatt.readRssi(id: id, timeoutMs: timeoutMs, operation: operation)
       __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_double.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {
@@ -201,9 +210,9 @@ public final class HybridGattSpec_cxx {
     }
   }
 
-  public class func readDescriptor(id: String, service: String, characteristic: String, descriptor: String, timeoutMs: Double, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public class func readDescriptor(id: String, service: String, characteristic: String, descriptor: String, timeoutMs: Double, operation: Double?, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
-      let value = try HybridGatt.readDescriptor(id: id, service: service, characteristic: characteristic, descriptor: descriptor, timeoutMs: timeoutMs)
+      let value = try HybridGatt.readDescriptor(id: id, service: service, characteristic: characteristic, descriptor: descriptor, timeoutMs: timeoutMs, operation: operation)
       __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_ArrayBuffer.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {
@@ -211,9 +220,9 @@ public final class HybridGattSpec_cxx {
     }
   }
 
-  public class func writeDescriptor(id: String, service: String, characteristic: String, descriptor: String, value: ArrayBuffer, timeoutMs: Double, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public class func writeDescriptor(id: String, service: String, characteristic: String, descriptor: String, value: ArrayBuffer, timeoutMs: Double, operation: Double?, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
-      let value = try HybridGatt.writeDescriptor(id: id, service: service, characteristic: characteristic, descriptor: descriptor, value: value, timeoutMs: timeoutMs)
+      let value = try HybridGatt.writeDescriptor(id: id, service: service, characteristic: characteristic, descriptor: descriptor, value: value, timeoutMs: timeoutMs, operation: operation)
       __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_void.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {

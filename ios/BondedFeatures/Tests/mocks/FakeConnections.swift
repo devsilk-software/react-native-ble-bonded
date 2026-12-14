@@ -94,7 +94,42 @@ actor FakeConnectionSource: ConnectionSource {
     error.platformCode.map(transientCodes.contains) ?? false
   }
 
-  func name(of id: DeviceId) async -> String? { "Thermo-1" }
+  func name(of id: DeviceId) async -> String? {
+    nameLookups += 1
+    if nameLookups == 1, isHoldingFirstNameLookup {
+      await withCheckedContinuation { heldNameLookup = $0 }
+    }
+    return "Thermo-1"
+  }
+
+  private(set) var nameLookups = 0
+  private var isHoldingFirstNameLookup = false
+  private var heldNameLookup: CheckedContinuation<Void, Never>?
+
+  /// The first name lookup waits for `releaseNameLookup()`, for tests of what happens meanwhile; later ones answer
+  /// at once.
+  func holdFirstNameLookup() {
+    isHoldingFirstNameLookup = true
+  }
+
+  func releaseNameLookup() {
+    heldNameLookup?.resume()
+    heldNameLookup = nil
+  }
+
+  /// The devices connected to the phone by other apps or the system.
+  var systemDevices: [SystemConnectedDevice] = []
+  /// The services each listing of system-connected devices asked for.
+  private(set) var systemServices: [[ServiceUuid]] = []
+
+  func setSystemDevices(_ devices: [SystemConnectedDevice]) {
+    systemDevices = devices
+  }
+
+  func systemConnected(services: [ServiceUuid]) async throws -> [SystemConnectedDevice] {
+    systemServices.append(services)
+    return systemDevices
+  }
 
   /// Every characteristic gets the descriptors 2902 and 2901.
   func withDescriptors(_ services: [GattService], of id: DeviceId) async throws -> [GattService] {

@@ -77,6 +77,10 @@ abstract class HybridConnectionSpec: HybridObject() {
 
     fun removeListener(id: Double): Unit
 
+    fun requestConnectionPriority(id: String, priority: ConnectionPriority): Promise<Unit>
+
+    fun getSystemConnectedDevices(services: Array<String>): Promise<Array<NativeSystemConnectedDevice>>
+
     fun configureAndroid(options: NativeAndroidConnectionOptions): Unit
 
     fun start(): Unit
@@ -140,6 +144,20 @@ abstract class HybridConnectionSpec: HybridObject() {
     @Keep
     private fun removeListener_cxx(id: Double): Unit {
       HybridConnection.removeListener(id)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun requestConnectionPriority_cxx(id: String, priority: ConnectionPriority): Promise<Unit> {
+      return HybridConnection.requestConnectionPriority(id, priority)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun getSystemConnectedDevices_cxx(services: Array<String>): Promise<Array<NativeSystemConnectedDevice>> {
+      return HybridConnection.getSystemConnectedDevices(services)
     }
 
     @JvmStatic

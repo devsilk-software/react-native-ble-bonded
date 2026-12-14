@@ -1,0 +1,49 @@
+appId: ${APP_ID}
+name: Reads, and writes with and without response
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: read
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      TEXT: 'Read "read 1"'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: read
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      TEXT: 'Read "read 2"'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: write
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      TEXT: 'Wrote "hello"'
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"lastWrite":"hello"}'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: write-no-response
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      TEXT: 'Wrote "no response" without response'
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"lastWrite":"no response"}'

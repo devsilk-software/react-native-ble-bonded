@@ -3,6 +3,7 @@ package com.margelo.nitro.blebonded.infrastructure.bluetooth
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
@@ -84,6 +85,9 @@ class BluetoothRadio(private val context: Context) {
   /** The device with this Bluetooth address, or null when the address isn't valid or there's no adapter. */
   fun remoteDevice(address: String): android.bluetooth.BluetoothDevice? =
     runCatching { manager?.adapter?.getRemoteDevice(address) }.getOrNull()
+
+  /** Every Bluetooth Low Energy device connected to the phone, by any app. Throws `SecurityException` without the permission. */
+  fun connectedDevices(): List<android.bluetooth.BluetoothDevice> = manager?.getConnectedDevices(BluetoothProfile.GATT).orEmpty()
 
   /** The adapter's `BluetoothAdapter.STATE_*` value, or null when the phone has no Bluetooth adapter. */
   fun radioState(): Int? = manager?.adapter?.state

@@ -108,6 +108,8 @@ actor FakeCharacteristicSource: CharacteristicSource {
   func refuse(with error: BleError) { refusal = error }
   func failPiece(_ index: Int, with error: BleError) { failingPiece = (index, error) }
   func set(rssi: Int) { self.rssi = rssi }
+
+  func set(maxLength: Int) { self.maxLength = maxLength }
   func stopAnswering() { isAnswering = false }
   func set(_ value: [UInt8], at address: CharacteristicAddress) { values[address] = value }
 

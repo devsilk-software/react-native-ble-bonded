@@ -4,6 +4,7 @@ import com.margelo.nitro.blebonded.features.connection.application.services.Conn
 import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
@@ -64,6 +65,22 @@ class ReconnectionTest : BehaviorSpec({
       eventually { recorder.states.last() == ConnectionState.CONNECTED }
       recorder.states.takeLast(3) shouldBe listOf(ConnectionState.CONNECTED, ConnectionState.RECONNECTING, ConnectionState.CONNECTED)
       coordinator.services(device) shouldBe services
+    }
+
+    then("keeps the priority the app chose through a reconnection, and starts a new connection without it") {
+      val source = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val coordinator = coordinator(source)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.connect(device)
+      coordinator.requestPriority(device, ConnectionPriority.HIGH)
+      source.drop(device, lost)
+      eventually { recorder.states.last() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      coordinator.disconnect(device)
+      source.add(Result.success(services))
+      coordinator.connect(device)
+      source.priorities shouldBe listOf(null, ConnectionPriority.HIGH, null)
     }
 
     then("doesn't connect again when the app turned reconnecting off") {
@@ -281,6 +298,24 @@ class ReconnectionTest : BehaviorSpec({
       coordinator.connect(device, ConnectOptions(autoReconnect = false))
 
       active.saved shouldBe emptyList()
+    }
+
+    then("continues a connection after a restart with the priority the app chose") {
+      val active = FakeActiveConnectionStore()
+      val first = FakeConnectionSource(outcomes = listOf(Result.success(services)))
+      val before = coordinator(first, active = active)
+      before.connect(device)
+      before.requestPriority(device, ConnectionPriority.HIGH)
+      active.saved shouldBe listOf(ActiveConnection(device, null, priority = ConnectionPriority.HIGH))
+
+      val source = FakeConnectionSource()
+      val coordinator = coordinator(source, active = FakeActiveConnectionStore(active.saved))
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.restore()
+      eventually { recorder.states.lastOrNull() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      source.priorities shouldBe listOf(ConnectionPriority.HIGH)
     }
 
     then("continues a connection after a restart with its own Android workarounds") {

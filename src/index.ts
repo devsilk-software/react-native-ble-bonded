@@ -1,5 +1,5 @@
-import 'react-native-nitro-modules'
-import { Connection } from './specs/Connection.nitro'
+// Each entry point starts Bonded itself: an app may import only one of them.
+import './api/start'
 
 export {
   ble,
@@ -14,6 +14,7 @@ export {
   type GetServicesOptions,
   type CharacteristicProperty,
   type ConnectionChange,
+  type ConnectionPriority,
   type ConnectionState,
   type ConnectOptions,
   type ConnectTarget,
@@ -23,6 +24,7 @@ export {
   type Service,
   type ServiceCacheRefresh,
   type BleConfig,
+  type SystemConnectedDevicesOptions,
   type BleErrorCode,
   type BleErrorDetails,
   type OperationOptions,
@@ -43,11 +45,3 @@ export {
   type DiagnosticsConfig,
   type Subscription,
 } from './api/ble'
-
-// Cleared at every load: setBackgroundTask() in index.js sets it again, and an app that stopped calling it no longer has
-// Android start JavaScript for it (decision R5).
-Connection.setHasBackgroundTask(false)
-
-// Restoring starts as soon as the app loads Bonded, before any screen asks, so a background relaunch continues the
-// connections too (decision R4).
-Connection.start()

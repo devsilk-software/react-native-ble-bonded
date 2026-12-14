@@ -8,12 +8,14 @@ import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange
+import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionState
 import com.margelo.nitro.blebonded.features.connection.domain.Disconnect
 import com.margelo.nitro.blebonded.features.connection.domain.GattCharacteristic
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
+import com.margelo.nitro.blebonded.features.connection.domain.SystemConnectedDevice
 import com.margelo.nitro.blebonded.shared.domain.BleError
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicUuid
@@ -48,13 +50,23 @@ class FakeConnectionSource(
   val cancelledAttempts = AtomicInteger(0)
   val disconnectCount = AtomicInteger(0)
 
+  /** The priority each attempt was asked to end on. */
+  val priorities = CopyOnWriteArrayList<ConnectionPriority?>()
+
+  /** Every priority the app asked for on a connected device. */
+  val requestedPriorities = CopyOnWriteArrayList<ConnectionPriority>()
+
+  /** Whether the platform refuses the next priorities, as Android does while the connection is busy. */
+  @Volatile var isRefusingPriority = false
+
   val attemptCount: Int get() = modes.size
 
   override fun readiness(): ConnectionReadiness = currentReadiness
 
-  override suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions): List<GattService> {
+  override suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions, priority: ConnectionPriority?): List<GattService> {
     modes.add(mode)
     this.options.add(options)
+    priorities.add(priority)
     while (true) {
       outcomes.poll()?.let {
         if (lateSuccessMs > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(lateSuccessMs) }
@@ -95,10 +107,27 @@ class FakeConnectionSource(
 
   override fun disconnections(): Flow<PlatformDisconnect> = drops
 
+  override fun requestPriority(id: DeviceId, priority: ConnectionPriority): Boolean {
+    if (isRefusingPriority) return false
+    requestedPriorities.add(priority)
+    return true
+  }
+
   override fun isTransient(error: BleError, options: AndroidConnectionOptions): Boolean =
     options.retryTransientErrors && error.platformCode in transientCodes
 
   override fun name(id: DeviceId): String = "Thermo-1"
+
+  /** The devices connected to the phone by other apps or the system. */
+  val systemDevices = CopyOnWriteArrayList<SystemConnectedDevice>()
+
+  /** The services each listing of system-connected devices asked for. */
+  val systemServices = CopyOnWriteArrayList<List<ServiceUuid>>()
+
+  override fun systemConnected(services: List<ServiceUuid>): List<SystemConnectedDevice> {
+    systemServices.add(services)
+    return systemDevices.toList()
+  }
 
   /** Every characteristic gets the descriptors 2902 and 2901. */
   override suspend fun withDescriptors(services: List<GattService>, id: DeviceId): List<GattService> =

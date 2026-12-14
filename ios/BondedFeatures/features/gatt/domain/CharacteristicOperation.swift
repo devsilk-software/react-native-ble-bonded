@@ -44,6 +44,12 @@ public enum CharacteristicOperation: Sendable, Equatable {
 /// The longest value a write with response may carry: Bluetooth's limit for a characteristic's value.
 public let maxAttributeLength = 512
 
+/// The most one write may carry on a connection whose MTU allows `linkLength` bytes. Bluetooth caps a value at 512
+/// bytes, and an MTU of 517 allows 514: a longer write breaks the rule and some devices drop the connection over it.
+public func cappedToAttributeLength(_ linkLength: Int) -> Int {
+  min(linkLength, maxAttributeLength)
+}
+
 /// The checks before anything is sent. Each failure names the problem, the values involved and what to do.
 public enum OperationCheck {
   /// `properties` is `nil` when the device has no such characteristic.
@@ -88,7 +94,8 @@ public enum OperationCheck {
     case .writeWithoutResponse where length > maxWriteLength:
       return BleError(
         code: .valueTooLong,
-        message: "Value is \(length) bytes; a write without response to this device allows at most \(maxWriteLength). Split it into pieces your firmware puts back together, or write with response (up to \(maxAttributeLength) bytes).",
+        message: "Value is \(length) bytes; a write without response to this device allows at most \(maxWriteLength). Split it into pieces your firmware puts back together"
+          + (maxWriteLength < maxAttributeLength ? ", or write with response (up to \(maxAttributeLength) bytes)." : "."),
         deviceId: id,
         operation: operation.name,
         length: length,

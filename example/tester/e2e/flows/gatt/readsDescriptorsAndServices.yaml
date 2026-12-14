@@ -1,0 +1,28 @@
+appId: ${APP_ID}
+name: Reads a descriptor and lists the device's services
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: read-descriptor
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: operation-result-text
+      # macOS sends the description as a C string, with a zero byte at its end.
+      TEXT: 'Read the counter.s description: "Counter(\\x00)?"'
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: services
+
+- scrollUntilVisible:
+    element:
+      text: '^(?:(?is).*b0ed0004-0000-4000-8000-00000000b0ed.*)$'
+    direction: DOWN
+    timeout: 45000
+    centerElement: true
+- assertVisible: '^(?:(?is).*descriptor [0-9a-f-]*2901.*)$'
+- assertVisible: '^(?:(?is).*descriptor [0-9a-f-]*2902.*)$'

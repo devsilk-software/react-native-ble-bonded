@@ -433,10 +433,8 @@ class GattConnection(
     }
   }
 
-  /** High priority speeds up setup at the cost of battery; balanced is Android's default. */
-  fun requestPriority(isHigh: Boolean) {
-    gatt.get()?.requestConnectionPriority(if (isHigh) BluetoothGatt.CONNECTION_PRIORITY_HIGH else BluetoothGatt.CONNECTION_PRIORITY_BALANCED)
-  }
+  /** Asks for one of `BluetoothGatt.CONNECTION_PRIORITY_*`; false when Android refused or there's no client. */
+  fun requestPriority(priority: Int): Boolean = gatt.get()?.requestConnectionPriority(priority) == true
 
   /**
    * Asks Android to forget its cached services for this device, so the next discovery reads them fresh. A hidden

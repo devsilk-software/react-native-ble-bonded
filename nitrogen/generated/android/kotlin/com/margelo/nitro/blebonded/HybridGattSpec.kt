@@ -64,23 +64,25 @@ abstract class HybridGattSpec: HybridObject() {
 
 
     // Static Methods
-    fun read(id: String, service: String, characteristic: String, timeoutMs: Double): Promise<ArrayBuffer>
+    fun cancel(operation: Double): Unit
+
+    fun read(id: String, service: String, characteristic: String, timeoutMs: Double, operation: Double?): Promise<ArrayBuffer>
 
     fun subscribe(id: String, service: String, characteristic: String, onValues: Callback<(values: Array<ArrayBuffer>) -> Unit>, onError: Callback<(message: String) -> Unit>, onEnd: Callback<() -> Unit>): Promise<Double>
 
     fun unsubscribe(subscription: Double): Promise<Unit>
 
-    fun write(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double): Promise<Unit>
+    fun write(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double, operation: Double?): Promise<Unit>
 
-    fun writeChunked(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double): Promise<Unit>
+    fun writeChunked(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double, operation: Double?): Promise<Unit>
 
     fun getMaxWriteLength(id: String): Promise<Double>
 
-    fun readRssi(id: String, timeoutMs: Double): Promise<Double>
+    fun readRssi(id: String, timeoutMs: Double, operation: Double?): Promise<Double>
 
-    fun readDescriptor(id: String, service: String, characteristic: String, descriptor: String, timeoutMs: Double): Promise<ArrayBuffer>
+    fun readDescriptor(id: String, service: String, characteristic: String, descriptor: String, timeoutMs: Double, operation: Double?): Promise<ArrayBuffer>
 
-    fun writeDescriptor(id: String, service: String, characteristic: String, descriptor: String, value: ArrayBuffer, timeoutMs: Double): Promise<Unit>
+    fun writeDescriptor(id: String, service: String, characteristic: String, descriptor: String, value: ArrayBuffer, timeoutMs: Double, operation: Double?): Promise<Unit>
   }
 
   protected companion object Bridge {
@@ -93,8 +95,15 @@ abstract class HybridGattSpec: HybridObject() {
     @JvmStatic
     @DoNotStrip
     @Keep
-    private fun read_cxx(id: String, service: String, characteristic: String, timeoutMs: Double): Promise<ArrayBuffer> {
-      return HybridGatt.read(id, service, characteristic, timeoutMs)
+    private fun cancel_cxx(operation: Double): Unit {
+      HybridGatt.cancel(operation)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun read_cxx(id: String, service: String, characteristic: String, timeoutMs: Double, operation: Double?): Promise<ArrayBuffer> {
+      return HybridGatt.read(id, service, characteristic, timeoutMs, operation)
     }
 
     @JvmStatic
@@ -114,15 +123,15 @@ abstract class HybridGattSpec: HybridObject() {
     @JvmStatic
     @DoNotStrip
     @Keep
-    private fun write_cxx(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double): Promise<Unit> {
-      return HybridGatt.write(id, service, characteristic, value, withResponse, timeoutMs)
+    private fun write_cxx(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double, operation: Double?): Promise<Unit> {
+      return HybridGatt.write(id, service, characteristic, value, withResponse, timeoutMs, operation)
     }
 
     @JvmStatic
     @DoNotStrip
     @Keep
-    private fun writeChunked_cxx(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double): Promise<Unit> {
-      return HybridGatt.writeChunked(id, service, characteristic, value, withResponse, timeoutMs)
+    private fun writeChunked_cxx(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double, operation: Double?): Promise<Unit> {
+      return HybridGatt.writeChunked(id, service, characteristic, value, withResponse, timeoutMs, operation)
     }
 
     @JvmStatic
@@ -135,22 +144,22 @@ abstract class HybridGattSpec: HybridObject() {
     @JvmStatic
     @DoNotStrip
     @Keep
-    private fun readRssi_cxx(id: String, timeoutMs: Double): Promise<Double> {
-      return HybridGatt.readRssi(id, timeoutMs)
+    private fun readRssi_cxx(id: String, timeoutMs: Double, operation: Double?): Promise<Double> {
+      return HybridGatt.readRssi(id, timeoutMs, operation)
     }
 
     @JvmStatic
     @DoNotStrip
     @Keep
-    private fun readDescriptor_cxx(id: String, service: String, characteristic: String, descriptor: String, timeoutMs: Double): Promise<ArrayBuffer> {
-      return HybridGatt.readDescriptor(id, service, characteristic, descriptor, timeoutMs)
+    private fun readDescriptor_cxx(id: String, service: String, characteristic: String, descriptor: String, timeoutMs: Double, operation: Double?): Promise<ArrayBuffer> {
+      return HybridGatt.readDescriptor(id, service, characteristic, descriptor, timeoutMs, operation)
     }
 
     @JvmStatic
     @DoNotStrip
     @Keep
-    private fun writeDescriptor_cxx(id: String, service: String, characteristic: String, descriptor: String, value: ArrayBuffer, timeoutMs: Double): Promise<Unit> {
-      return HybridGatt.writeDescriptor(id, service, characteristic, descriptor, value, timeoutMs)
+    private fun writeDescriptor_cxx(id: String, service: String, characteristic: String, descriptor: String, value: ArrayBuffer, timeoutMs: Double, operation: Double?): Promise<Unit> {
+      return HybridGatt.writeDescriptor(id, service, characteristic, descriptor, value, timeoutMs, operation)
     }
   }
 }

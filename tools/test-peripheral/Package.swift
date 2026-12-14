@@ -7,6 +7,10 @@ let package = Package(
   name: "TestPeripheral",
   platforms: [.macOS(.v13)],
   targets: [
-    .executableTarget(name: "TestPeripheral", path: "Sources/TestPeripheral"),
+    .executableTarget(
+      name: "TestPeripheral",
+      path: "Sources/TestPeripheral",
+      linkerSettings: [.linkedFramework("IOBluetooth")]
+    ),
   ]
 )

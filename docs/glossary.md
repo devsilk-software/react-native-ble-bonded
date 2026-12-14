@@ -68,7 +68,9 @@ hold several at once; Android phones typically allow about seven.
 ### Connection priority (Android)
 
 Android's setting for how often the phone and device exchange packets. High priority is faster and uses more power;
-balanced is the default. See [Android connection workarounds](#android-connection-workarounds).
+low power is slower and saves it; balanced is the default. Bonded raises it while it sets a connection up (see
+[Android connection workarounds](#android-connection-workarounds)); `device.android.requestConnectionPriority()` sets
+it for the rest of the connection.
 
 ### Descriptor
 
@@ -258,7 +260,7 @@ Android when an associated device wakes it, on iOS at a background relaunch (dec
 
 The one error type every failure uses. Its `code` means the same on both platforms (`timeout`, `notConnected`,
 `pairingRequired`, `valueTooLong` and others; the full list is `BleErrorCode` in
-[`src/api/BleError.ts`](../src/api/BleError.ts) and decision 5). It can also carry `platformCode`, `deviceId`,
+[`src/api/BleError.ts`](https://github.com/devsilk-software/react-native-ble-bonded/blob/master/src/api/BleError.ts) and decision 5). It can also carry `platformCode`, `deviceId`,
 `operation`, `attError`, and for `valueTooLong` the `length` and `maxLength`.
 
 ### Chunked write
@@ -278,7 +280,8 @@ device; `{ name, services }`, the first device a scan finds that matches.
 
 The devices that are connected, connecting, reconnecting or disconnecting, which is every device that isn't
 `disconnected`: `ble.getConnectedDevices()` and `useConnectedDevices()`. A device out of range stays listed while
-Bonded reconnects.
+Bonded reconnects. Devices connected by the system or other apps are the
+[system-connected devices](#system-connected-devices).
 
 ### Connection state
 
@@ -304,8 +307,10 @@ changes identifiers after a network reset. Bonded then finds a remembered device
 ### `device.android`
 
 The device's calls that work on Android only: `getBondState()` (`bonded`, `bonding`, `none`), `removeBond()` and
-`onBondStateChange()`. On iOS the first two reject with `unsupported`, and `onBondStateChange()` throws it, because
-iOS doesn't let apps see or remove bonds; the user removes a device in Settings › Bluetooth. Android's settings live under `android` the same way, as in
+`onBondStateChange()`; `associate()`, `isAssociated()` and `disassociate()`; and `requestConnectionPriority()`. On
+iOS they reject with `unsupported`, and `onBondStateChange()` throws it: iOS doesn't let apps see or remove bonds
+(the user removes a device in Settings › Bluetooth), has no Companion Device Manager, and sets the connection
+interval itself. Android's settings live under `android` the same way, as in
 `ble.configure({ android })` (decision 7).
 
 ### Diagnostic event
@@ -367,8 +372,8 @@ events.
 
 ### Maximum write length
 
-The most one write carries without being split: MTU − 3 bytes, agreed each time the phone and the device connect,
-so it differs between devices and phones. `device.getMaxWriteLength()` reads it. A `write` with response still
+The most one write carries without being split: MTU − 3 bytes, and never more than 512, Bluetooth's limit. The MTU
+is agreed each time the phone and the device connect, so the length differs between devices and phones. `device.getMaxWriteLength()` reads it. A `write` with response still
 takes up to 512 bytes, Bluetooth's limit, as a long write; a `write` without response longer than this rejects with
 `valueTooLong`, giving both lengths. `write` never splits a value; [`writeChunked`](#chunked-write) does, when the
 app asks (decisions A11 and A13).
@@ -378,7 +383,8 @@ app asks (decisions A11 and A13).
 How long a read or a write waits for the device: 10 seconds by default, set with `{ timeout }`. After a timeout the
 caller stops waiting at once; the device's next operation still waits for the late answer, so no answer reaches the
 wrong caller (decision A11). Connecting and scanning have their own timeouts, 30 seconds by default, where `0`
-means no limit.
+means no limit. An `AbortSignal` passed as `{ signal }` cancels an operation the same way, rejecting with
+`cancelled`; an operation still queued is then never sent.
 
 ### Permission status
 
@@ -430,6 +436,13 @@ switches notifications back on after each reconnect) and ends when the app forge
 `onError` reports when notifications couldn't be switched back on. Values arrive in order, in batches about every
 16 ms (decision A12). It also continues after a restart: until the app subscribes again, Bonded keeps the values
 received, up to 1 MB per characteristic ([value buffer](#value-buffer)).
+
+### System-connected devices
+
+The devices connected to the phone by the system or other apps, Bonded's own included:
+`ble.getSystemConnectedDevices({ services })`. A connected device usually stops advertising, so no scan finds it; the
+app connects to it with `device.connect()` instead. iOS lists only devices that offer one of `services`; Android lists
+every device, since it can't tell a device's services without connecting to it.
 
 ### Trigger characteristic
 

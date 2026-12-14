@@ -22,9 +22,16 @@ namespace margelo::nitro::blebonded {
 
   // Static methods
 
-  Promise<ArrayBuffer> HybridGattSpecSwift::read(const swift::String& id, const swift::String& service, const swift::String& characteristic, double timeoutMs) {
+  void HybridGattSpecSwift::cancel(double operation) {
+    auto __result = ::NitroBleBonded::HybridGattSpec_cxx::cancel(operation);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  Promise<ArrayBuffer> HybridGattSpecSwift::read(const swift::String& id, const swift::String& service, const swift::String& characteristic, double timeoutMs, const swift::Optional<double>& operation) {
     auto __result = withCxxResult<Promise<ArrayBuffer>>([&](void* __outResult) {
-      return ::NitroBleBonded::HybridGattSpec_cxx::read(id, service, characteristic, timeoutMs, __outResult);
+      return ::NitroBleBonded::HybridGattSpec_cxx::read(id, service, characteristic, timeoutMs, operation, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
@@ -58,9 +65,9 @@ namespace margelo::nitro::blebonded {
     return std::move(__result.value());
   }
 
-  Promise<void> HybridGattSpecSwift::write(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs) {
+  Promise<void> HybridGattSpecSwift::write(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs, const swift::Optional<double>& operation) {
     auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
-      return ::NitroBleBonded::HybridGattSpec_cxx::write(id, service, characteristic, value, withResponse, timeoutMs, __outResult);
+      return ::NitroBleBonded::HybridGattSpec_cxx::write(id, service, characteristic, value, withResponse, timeoutMs, operation, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
@@ -68,9 +75,9 @@ namespace margelo::nitro::blebonded {
     return std::move(__result.value());
   }
 
-  Promise<void> HybridGattSpecSwift::writeChunked(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs) {
+  Promise<void> HybridGattSpecSwift::writeChunked(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs, const swift::Optional<double>& operation) {
     auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
-      return ::NitroBleBonded::HybridGattSpec_cxx::writeChunked(id, service, characteristic, value, withResponse, timeoutMs, __outResult);
+      return ::NitroBleBonded::HybridGattSpec_cxx::writeChunked(id, service, characteristic, value, withResponse, timeoutMs, operation, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
@@ -88,9 +95,9 @@ namespace margelo::nitro::blebonded {
     return std::move(__result.value());
   }
 
-  Promise<double> HybridGattSpecSwift::readRssi(const swift::String& id, double timeoutMs) {
+  Promise<double> HybridGattSpecSwift::readRssi(const swift::String& id, double timeoutMs, const swift::Optional<double>& operation) {
     auto __result = withCxxResult<Promise<double>>([&](void* __outResult) {
-      return ::NitroBleBonded::HybridGattSpec_cxx::readRssi(id, timeoutMs, __outResult);
+      return ::NitroBleBonded::HybridGattSpec_cxx::readRssi(id, timeoutMs, operation, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
@@ -98,9 +105,9 @@ namespace margelo::nitro::blebonded {
     return std::move(__result.value());
   }
 
-  Promise<ArrayBuffer> HybridGattSpecSwift::readDescriptor(const swift::String& id, const swift::String& service, const swift::String& characteristic, const swift::String& descriptor, double timeoutMs) {
+  Promise<ArrayBuffer> HybridGattSpecSwift::readDescriptor(const swift::String& id, const swift::String& service, const swift::String& characteristic, const swift::String& descriptor, double timeoutMs, const swift::Optional<double>& operation) {
     auto __result = withCxxResult<Promise<ArrayBuffer>>([&](void* __outResult) {
-      return ::NitroBleBonded::HybridGattSpec_cxx::readDescriptor(id, service, characteristic, descriptor, timeoutMs, __outResult);
+      return ::NitroBleBonded::HybridGattSpec_cxx::readDescriptor(id, service, characteristic, descriptor, timeoutMs, operation, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
@@ -108,9 +115,9 @@ namespace margelo::nitro::blebonded {
     return std::move(__result.value());
   }
 
-  Promise<void> HybridGattSpecSwift::writeDescriptor(const swift::String& id, const swift::String& service, const swift::String& characteristic, const swift::String& descriptor, const ArrayBuffer& value, double timeoutMs) {
+  Promise<void> HybridGattSpecSwift::writeDescriptor(const swift::String& id, const swift::String& service, const swift::String& characteristic, const swift::String& descriptor, const ArrayBuffer& value, double timeoutMs, const swift::Optional<double>& operation) {
     auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
-      return ::NitroBleBonded::HybridGattSpec_cxx::writeDescriptor(id, service, characteristic, descriptor, value, timeoutMs, __outResult);
+      return ::NitroBleBonded::HybridGattSpec_cxx::writeDescriptor(id, service, characteristic, descriptor, value, timeoutMs, operation, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
@@ -120,6 +127,7 @@ namespace margelo::nitro::blebonded {
 
   const std::shared_ptr<const HybridClass>& HybridGattSpecSwift::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+      clazz.registerStaticHybridMethod("cancel", &HybridGattSpecSwift::cancel);
       clazz.registerStaticHybridMethod("read", &HybridGattSpecSwift::read);
       clazz.registerStaticHybridMethod("subscribe", &HybridGattSpecSwift::subscribe);
       clazz.registerStaticHybridMethod("unsubscribe", &HybridGattSpecSwift::unsubscribe);

@@ -51,7 +51,7 @@ Then the [iOS and Android setup](https://devsilk-software.github.io/react-native
 
 ## Developing
 
-See [contributing](https://devsilk-software.github.io/react-native-ble-bonded/contributing).
+See [CONTRIBUTING.md](https://github.com/devsilk-software/react-native-ble-bonded/blob/master/CONTRIBUTING.md).
 
 ## Licence
 

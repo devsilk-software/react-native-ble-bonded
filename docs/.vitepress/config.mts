@@ -5,12 +5,13 @@ export default defineConfig({
   description: 'Bluetooth Low Energy for React Native, built for connections that stay up.',
   base: '/react-native-ble-bonded/',
   cleanUrls: true,
+  // Contributors read these in the repo; the site is for apps using Bonded.
+  srcExclude: ['architecture.md', 'decisions.md', 'behaviours.md'],
   lastUpdated: true,
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/guide/install' },
       { text: 'Glossary', link: '/glossary' },
-      { text: 'Contributing', link: '/contributing' },
     ],
     sidebar: [
       {
@@ -26,15 +27,6 @@ export default defineConfig({
         ],
       },
       { text: 'Reference', items: [{ text: 'Glossary', link: '/glossary' }] },
-      {
-        text: 'Contributing',
-        items: [
-          { text: 'Developing', link: '/contributing' },
-          { text: 'Architecture', link: '/architecture' },
-          { text: 'Decisions', link: '/decisions' },
-          { text: 'Behaviours', link: '/behaviours' },
-        ],
-      },
     ],
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/devsilk-software/react-native-ble-bonded' }],

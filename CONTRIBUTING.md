@@ -22,5 +22,5 @@ yarn ios                # the example; or: yarn android
 yarn ios:tester         # the tester; or: yarn android:tester
 ```
 
-Read the [architecture](./architecture.md) before adding a feature. The decisions behind the
-design are in the [decisions](./decisions.md).
+Read the [architecture](docs/architecture.md) before adding a feature. The decisions behind the
+design are in the [decisions](docs/decisions.md).

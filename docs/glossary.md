@@ -2,7 +2,7 @@
 
 The words Bonded's API and docs use, in plain language. The first part explains Bluetooth Low Energy terms; the
 second, terms that are Bonded's own. Each part is alphabetical. The reasons behind each behaviour are in
-[`decisions.md`](decisions.md), cited by number (A11 is row A11).
+[`decisions.md`](https://github.com/devsilk-software/react-native-ble-bonded/blob/master/docs/decisions.md), cited by number (A11 is row A11).
 
 - [Bluetooth terms](#bluetooth-terms)
 - [Bonded terms](#bonded-terms)

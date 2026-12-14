@@ -22,6 +22,7 @@ export default defineConfig({
           { text: 'In the background', link: '/guide/background' },
           { text: "What's in it", link: '/guide/status' },
           { text: 'Migrating from ble-plx', link: '/guide/migrating-from-ble-plx' },
+          { text: 'Migrating from ble-manager', link: '/guide/migrating-from-ble-manager' },
         ],
       },
       { text: 'Reference', items: [{ text: 'Glossary', link: '/glossary' }] },

@@ -63,6 +63,19 @@ export interface ConnectOptions extends PrepareOptions {
   timeout?: number
   /** Remember the device once connected, so `ble.connect()` finds it after a relaunch. Default `true`. */
   remember?: boolean
+  /**
+   * Connect again by itself when the connection drops without the app asking: out of range, the device ending the
+   * connection, Bluetooth going off. The state is `reconnecting` meanwhile; `disconnect()` and `forget()` stop it.
+   * Default `true`, or what `ble.configure({ autoReconnect })` set. It's taken from the `connect()` that made the
+   * connection; a later `connect()` on a device that's connected or reconnecting changes nothing.
+   */
+  autoReconnect?: boolean
+  /**
+   * Stop reconnecting this many milliseconds after a drop; the state is then `disconnected`, and `lastDisconnect`
+   * still says why the connection dropped. `0` keeps trying for as long as it takes, which is the default, or what
+   * `ble.configure({ reconnectTimeout })` set. Ignored when `autoReconnect` is `false`.
+   */
+  reconnectTimeout?: number
   /** This connection's Android workarounds, over those set with `ble.configure({ android })`. */
   android?: AndroidConnectionOptions
 }
@@ -90,6 +103,17 @@ export interface Service {
 }
 
 export const defaultConnectTimeout = 30_000
+
+/** How connections reconnect unless their own options say otherwise; `ble.configure()` changes it. */
+export const reconnectDefaults = { autoReconnect: true, reconnectTimeout: 0 }
+
+/** Checks a `reconnectTimeout`, in milliseconds; `0` for no limit. */
+export function checkedReconnectTimeout(timeout: number): number {
+  if (!(Number.isFinite(timeout) && timeout >= 0)) {
+    throw new RangeError(`reconnectTimeout must be 0 or more milliseconds, got ${timeout}`)
+  }
+  return Math.round(timeout)
+}
 
 /** How long a read or a write waits for the device by default. */
 export const defaultOperationTimeout = 10_000
@@ -318,6 +342,11 @@ export class Device {
    * so no scan is needed for a device seen before. Resolves at once when already connected and shares a running
    * attempt. Unless switched off, first asks for permission and to turn Bluetooth on. Rejects with a `BleError`
    * (`timeout` after 30 s by default, `cancelled` when `disconnect()` is called meanwhile).
+   *
+   * Once connected, the device stays connected: when the connection drops without the app asking, Bonded connects
+   * again by itself (`autoReconnect`), and switches the subscriptions back on. A first attempt that fails isn't
+   * retried. While `reconnecting`, `connect()` waits for the reconnection, up to its own `timeout`; when that runs
+   * out it rejects with `timeout` and Bonded keeps reconnecting.
    */
   async connect(options: ConnectOptions = {}): Promise<void> {
     const timeout = options.timeout ?? defaultConnectTimeout
@@ -325,17 +354,29 @@ export class Device {
       throw new RangeError(`timeout must be 0 or more milliseconds, got ${timeout}`)
     }
     const android = toNativeAndroid(options.android)
+    const autoReconnect = options.autoReconnect ?? reconnectDefaults.autoReconnect
+    const reconnectTimeoutMs = checkedReconnectTimeout(options.reconnectTimeout ?? reconnectDefaults.reconnectTimeout)
     await connectionStore.start()
     await prepare(options)
     try {
       const identity = connectionStore.scannedIdentity(this.id)
-      await Connection.connect(this.id, { timeoutMs: Math.round(timeout), remember: options.remember !== false, identity, android })
+      await Connection.connect(this.id, {
+        timeoutMs: Math.round(timeout),
+        remember: options.remember !== false,
+        autoReconnect,
+        reconnectTimeoutMs,
+        identity,
+        android,
+      })
     } catch (error) {
       throw toBleError(error, 'connect')
     }
   }
 
-  /** Disconnects, or cancels a connection attempt, also one `ble.connect()` is still finding; resolves once disconnected. */
+  /**
+   * Disconnects, or cancels a connection attempt, also one `ble.connect()` is still finding, and stops reconnecting;
+   * resolves once disconnected.
+   */
   disconnect(): Promise<void> {
     connectionStore.cancel(this.id)
     return Connection.disconnect(this.id)
@@ -545,8 +586,10 @@ export class Device {
 
   /** `action` is how the message words `operation`, when its name doesn't read as plain words. */
   private requireConnected(operation: string, action = operation): void {
-    if (this.connectionState === 'connected') return
-    throw new BleError('notConnected', `The device is ${this.connectionState}; connect it before you ${action}.`, {
+    const state = this.connectionState
+    if (state === 'connected') return
+    const fix = state === 'reconnecting' ? `wait until it's connected again before you ${action}` : `connect it before you ${action}`
+    throw new BleError('notConnected', `The device is ${state}; ${fix}.`, {
       deviceId: this.id,
       operation,
     })
@@ -575,8 +618,8 @@ function copyToBuffer(view: Uint8Array): ArrayBuffer {
 
 /**
  * A device's Android-only calls, as `device.android`. On iOS the promises reject with `unsupported` and
- * `onBondStateChange` throws it: iOS doesn't let apps see or remove bonds; the user removes a device in Settings ›
- * Bluetooth.
+ * `onBondStateChange` throws it: iOS doesn't let apps see or remove bonds, the user removes a device in Settings ›
+ * Bluetooth, and iOS has no Companion Device Manager.
  */
 export class AndroidDevice {
   constructor(readonly id: string) {}
@@ -600,6 +643,38 @@ export class AndroidDevice {
       await Bonding.removeBond(this.id)
     } catch (error) {
       throw toBleError(error, 'removeBond', this.id)
+    }
+  }
+
+  /**
+   * Shows Android's Companion Device Manager dialog for the device and resolves once the user allowed it; at once when
+   * it's already associated. The device must be nearby and advertising. Associated, it wakes the app when it comes
+   * near, even after the user swiped the app away (Android 12 and later), and Bonded continues the connection.
+   * Rejects with `cancelled` when the user declines. `forget()` ends the association too.
+   */
+  async associate(): Promise<void> {
+    try {
+      await Bonding.associate(this.id)
+    } catch (error) {
+      throw toBleError(error, 'associate', this.id)
+    }
+  }
+
+  /** Whether the app has an association with the device, from `associate()` until `disassociate()` or `forget()`. */
+  async isAssociated(): Promise<boolean> {
+    try {
+      return await Bonding.isAssociated(this.id)
+    } catch (error) {
+      throw toBleError(error, 'isAssociated', this.id)
+    }
+  }
+
+  /** Ends the device's association with the app; resolves at once when there's none. */
+  async disassociate(): Promise<void> {
+    try {
+      await Bonding.disassociate(this.id)
+    } catch (error) {
+      throw toBleError(error, 'disassociate', this.id)
     }
   }
 

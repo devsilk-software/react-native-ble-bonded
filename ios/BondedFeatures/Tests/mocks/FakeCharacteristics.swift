@@ -117,6 +117,18 @@ actor FakeCharacteristicSource: CharacteristicSource {
   }
 }
 
+/// A `SubscriptionStore` that keeps what's saved in memory.
+actor FakeSubscriptionStore: SubscriptionStore {
+  private(set) var saved: [SavedSubscription]
+
+  init(saved: [SavedSubscription] = []) {
+    self.saved = saved
+  }
+
+  func load() async -> [SavedSubscription] { saved }
+  func save(_ subscriptions: [SavedSubscription]) async { saved = subscriptions }
+}
+
 let testCharacteristic = CharacteristicAddress(service: ServiceUuid("B0ED0001-0000-4000-8000-00000000B0ED")!, characteristic: CharacteristicUuid("2A37")!)
 let readOnlyCharacteristic = CharacteristicAddress(service: ServiceUuid("180D")!, characteristic: CharacteristicUuid("2A38")!)
 

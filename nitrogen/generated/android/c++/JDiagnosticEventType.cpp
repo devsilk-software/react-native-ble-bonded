@@ -26,14 +26,15 @@ namespace margelo::nitro {
       case hashString("disconnected"): return 0;
       case hashString("connecting"): return 1;
       case hashString("connected"): return 2;
-      case hashString("stateChanged"): return 3;
-      case hashString("permissionChanged"): return 4;
-      case hashString("scanStarted"): return 5;
-      case hashString("scanStopped"): return 6;
-      case hashString("connectionRetried"): return 7;
-      case hashString("gattOperation"): return 8;
-      case hashString("forgotten"): return 9;
-      case hashString("bondStateChanged"): return 10;
+      case hashString("reconnecting"): return 3;
+      case hashString("stateChanged"): return 4;
+      case hashString("permissionChanged"): return 5;
+      case hashString("scanStarted"): return 6;
+      case hashString("scanStopped"): return 7;
+      case hashString("connectionRetried"): return 8;
+      case hashString("gattOperation"): return 9;
+      case hashString("forgotten"): return 10;
+      case hashString("bondStateChanged"): return 11;
       default: [[unlikely]]
         throw std::invalid_argument("Cannot convert \"" + string + "\" to enum DiagnosticEventType - invalid value!");
     }
@@ -44,14 +45,15 @@ namespace margelo::nitro {
       case 0: return createJSIString<"disconnected">(runtime);
       case 1: return createJSIString<"connecting">(runtime);
       case 2: return createJSIString<"connected">(runtime);
-      case 3: return createJSIString<"stateChanged">(runtime);
-      case 4: return createJSIString<"permissionChanged">(runtime);
-      case 5: return createJSIString<"scanStarted">(runtime);
-      case 6: return createJSIString<"scanStopped">(runtime);
-      case 7: return createJSIString<"connectionRetried">(runtime);
-      case 8: return createJSIString<"gattOperation">(runtime);
-      case 9: return createJSIString<"forgotten">(runtime);
-      case 10: return createJSIString<"bondStateChanged">(runtime);
+      case 3: return createJSIString<"reconnecting">(runtime);
+      case 4: return createJSIString<"stateChanged">(runtime);
+      case 5: return createJSIString<"permissionChanged">(runtime);
+      case 6: return createJSIString<"scanStarted">(runtime);
+      case 7: return createJSIString<"scanStopped">(runtime);
+      case 8: return createJSIString<"connectionRetried">(runtime);
+      case 9: return createJSIString<"gattOperation">(runtime);
+      case 10: return createJSIString<"forgotten">(runtime);
+      case 11: return createJSIString<"bondStateChanged">(runtime);
       default: [[unlikely]]
         throw std::invalid_argument("Cannot convert DiagnosticEventType to JS - invalid value: " + std::to_string(value->value()) + "!");
     }
@@ -64,6 +66,7 @@ namespace margelo::nitro {
       case hashString("disconnected"): return true;
       case hashString("connecting"): return true;
       case hashString("connected"): return true;
+      case hashString("reconnecting"): return true;
       case hashString("stateChanged"): return true;
       case hashString("permissionChanged"): return true;
       case hashString("scanStarted"): return true;

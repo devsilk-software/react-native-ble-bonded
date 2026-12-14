@@ -19,7 +19,8 @@ enum class ConnectionState(@DoNotStrip @Keep val value: Int) {
   DISCONNECTED(0),
   CONNECTING(1),
   CONNECTED(2),
-  DISCONNECTING(3);
+  DISCONNECTING(3),
+  RECONNECTING(4);
 
   /**
    * Get the String value this ConnectionState represents.
@@ -31,6 +32,7 @@ enum class ConnectionState(@DoNotStrip @Keep val value: Int) {
         CONNECTING -> "connecting"
         CONNECTED -> "connected"
         DISCONNECTING -> "disconnecting"
+        RECONNECTING -> "reconnecting"
       }
 
   override fun toString(): String = stringValue
@@ -46,6 +48,7 @@ enum class ConnectionState(@DoNotStrip @Keep val value: Int) {
         "connecting" -> CONNECTING
         "connected" -> CONNECTED
         "disconnecting" -> DISCONNECTING
+        "reconnecting" -> RECONNECTING
         else -> null
       }
   }

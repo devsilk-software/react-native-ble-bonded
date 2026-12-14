@@ -24,10 +24,10 @@ namespace margelo::nitro::blebonded {
   struct JNativeConnectOptions final : public jni::JavaClass<JNativeConnectOptions> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/blebonded/NativeConnectOptions;";
 
-    static jni::local_ref<JNativeConnectOptions> create(jdouble timeoutMs, jboolean remember, jni::alias_ref<JOptional<JNativeDeviceIdentity>> identity, jni::alias_ref<JOptional<JNativeAndroidConnectionOptions>> android) {
+    static jni::local_ref<JNativeConnectOptions> create(jdouble timeoutMs, jboolean remember, jboolean autoReconnect, jdouble reconnectTimeoutMs, jni::alias_ref<JOptional<JNativeDeviceIdentity>> identity, jni::alias_ref<JOptional<JNativeAndroidConnectionOptions>> android) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JNativeConnectOptions(jdouble, jboolean, jni::alias_ref<JOptional<JNativeDeviceIdentity>>, jni::alias_ref<JOptional<JNativeAndroidConnectionOptions>>)>("fromCpp");
-      return create(clazz, timeoutMs, remember, identity, android);
+      static const auto create = clazz->getStaticMethod<JNativeConnectOptions(jdouble, jboolean, jboolean, jdouble, jni::alias_ref<JOptional<JNativeDeviceIdentity>>, jni::alias_ref<JOptional<JNativeAndroidConnectionOptions>>)>("fromCpp");
+      return create(clazz, timeoutMs, remember, autoReconnect, reconnectTimeoutMs, identity, android);
     }
 
     jdouble getTimeoutMs() const {
@@ -37,6 +37,16 @@ namespace margelo::nitro::blebonded {
 
     jboolean getRemember() const {
       static const auto field = javaClassStatic()->getField<jboolean>("remember");
+      return getFieldValue(field);
+    }
+
+    jboolean getAutoReconnect() const {
+      static const auto field = javaClassStatic()->getField<jboolean>("autoReconnect");
+      return getFieldValue(field);
+    }
+
+    jdouble getReconnectTimeoutMs() const {
+      static const auto field = javaClassStatic()->getField<jdouble>("reconnectTimeoutMs");
       return getFieldValue(field);
     }
 

@@ -141,6 +141,7 @@ namespace margelo::nitro::blebonded::swift_bridge {
   void resolve_Promise___NitroBleBonded__BondState(const Promise___NitroBleBonded__BondState& promise, const void* NON_NULL value);
   void listen_Promise___NitroBleBonded__BondState(const Promise___NitroBleBonded__BondState& promise, std::function<void(const void* NON_NULL)> listener);
   using Promise_double = Promise<double>;
+  using Promise_bool = Promise<bool>;
   using Callback_void___NitroBleBonded__BondState = Callback<void(::NitroBleBonded::BondState)>;
   Result<void, margelo::nitro::blebonded::swift_bridge::ResultTag> callSync_Callback_void___NitroBleBonded__BondState(const Callback_void___NitroBleBonded__BondState& callback, const void* NON_NULL param0) noexcept;
   Promise<void> callAsync_Callback_void___NitroBleBonded__BondState(const Callback_void___NitroBleBonded__BondState& callback, const void* NON_NULL param0);

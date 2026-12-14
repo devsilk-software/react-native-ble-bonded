@@ -3,6 +3,7 @@ package com.margelo.nitro.blebonded.features.gatt
 import com.margelo.nitro.blebonded.features.gatt.application.services.SubscriptionRegistry
 import com.margelo.nitro.blebonded.features.gatt.domain.SubscriptionEvent
 import com.margelo.nitro.blebonded.mocks.FakeCharacteristicSource
+import com.margelo.nitro.blebonded.mocks.FakeSubscriptionStore
 import com.margelo.nitro.blebonded.mocks.eventually
 import com.margelo.nitro.blebonded.mocks.indicateOnlyCharacteristic
 import com.margelo.nitro.blebonded.mocks.readOnlyCharacteristic
@@ -36,7 +37,7 @@ private fun source() =
   )
 
 private fun registry(source: FakeCharacteristicSource, bus: EventBus = EventBus()) =
-  SubscriptionRegistry(source, bus, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+  SubscriptionRegistry(source, bus, CoroutineScope(SupervisorJob() + Dispatchers.Default), FakeSubscriptionStore())
 
 /** Collects a subscription's events. */
 private class Recorder(subscription: SubscriptionRegistry.Subscription) {

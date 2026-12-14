@@ -27,6 +27,7 @@ namespace margelo::nitro {
       case hashString("connecting"): return 1;
       case hashString("connected"): return 2;
       case hashString("disconnecting"): return 3;
+      case hashString("reconnecting"): return 4;
       default: [[unlikely]]
         throw std::invalid_argument("Cannot convert \"" + string + "\" to enum ConnectionState - invalid value!");
     }
@@ -38,6 +39,7 @@ namespace margelo::nitro {
       case 1: return createJSIString<"connecting">(runtime);
       case 2: return createJSIString<"connected">(runtime);
       case 3: return createJSIString<"disconnecting">(runtime);
+      case 4: return createJSIString<"reconnecting">(runtime);
       default: [[unlikely]]
         throw std::invalid_argument("Cannot convert ConnectionState to JS - invalid value: " + std::to_string(value->value()) + "!");
     }
@@ -51,6 +53,7 @@ namespace margelo::nitro {
       case hashString("connecting"): return true;
       case hashString("connected"): return true;
       case hashString("disconnecting"): return true;
+      case hashString("reconnecting"): return true;
       default: return false;
     }
   }

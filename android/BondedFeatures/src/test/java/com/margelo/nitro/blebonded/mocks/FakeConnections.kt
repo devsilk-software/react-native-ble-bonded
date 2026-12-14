@@ -1,10 +1,11 @@
 package com.margelo.nitro.blebonded.mocks
 
+import com.margelo.nitro.blebonded.features.connection.application.interfaces.ActiveConnectionStore
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ConnectionSource
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.PlatformDisconnect
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.RememberedDeviceStore
+import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
-import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectMode
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionChange
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionReadiness
@@ -14,6 +15,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.GattCharacteristic
 import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.RememberedDevice
 import com.margelo.nitro.blebonded.shared.domain.BleError
+import com.margelo.nitro.blebonded.shared.domain.CharacteristicProperty
 import com.margelo.nitro.blebonded.shared.domain.CharacteristicUuid
 import com.margelo.nitro.blebonded.shared.domain.DescriptorUuid
 import com.margelo.nitro.blebonded.shared.domain.DeviceId
@@ -23,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -33,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A [ConnectionSource] the test scripts: each attempt takes the next outcome, and an attempt without one waits for
- * the device until it's cancelled.
+ * the device until the test adds an outcome or the attempt is cancelled.
  */
 class FakeConnectionSource(
   @Volatile var currentReadiness: ConnectionReadiness = ConnectionReadiness.READY,
@@ -54,16 +55,23 @@ class FakeConnectionSource(
   override suspend fun attempt(id: DeviceId, mode: ConnectMode, options: AndroidConnectionOptions): List<GattService> {
     modes.add(mode)
     this.options.add(options)
-    outcomes.poll()?.let {
-      if (lateSuccessMs > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(lateSuccessMs) }
-      return it.getOrThrow()
+    while (true) {
+      outcomes.poll()?.let {
+        if (lateSuccessMs > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(lateSuccessMs) }
+        return it.getOrThrow()
+      }
+      try {
+        kotlinx.coroutines.delay(5)
+      } catch (cancelled: CancellationException) {
+        cancelledAttempts.incrementAndGet()
+        throw cancelled
+      }
     }
-    try {
-      awaitCancellation()
-    } catch (cancelled: CancellationException) {
-      cancelledAttempts.incrementAndGet()
-      throw cancelled
-    }
+  }
+
+  /** What the next attempt, or one already waiting for the device, ends with. */
+  fun add(outcome: Result<List<GattService>>) {
+    outcomes.add(outcome)
   }
 
   /** How long a disconnect takes, for tests of what happens meanwhile. */
@@ -76,6 +84,14 @@ class FakeConnectionSource(
     disconnectCount.incrementAndGet()
     if (disconnectPauseMs > 0) kotlinx.coroutines.delay(disconnectPauseMs)
   }
+
+  /**
+   * How many of the next connections are already gone when the coordinator checks, as after a drop that arrived while
+   * the attempt was finishing.
+   */
+  val lostOnArrival = AtomicInteger(0)
+
+  override fun isConnected(id: DeviceId): Boolean = lostOnArrival.getAndUpdate { maxOf(0, it - 1) } == 0
 
   override fun disconnections(): Flow<PlatformDisconnect> = drops
 
@@ -114,6 +130,17 @@ val heartRateService =
   )
 
 fun transientFailure() = BleError(BleError.Code.CONNECTION_FAILED, "GATT error", 133, operation = "connect")
+
+/** An [ActiveConnectionStore] in memory, starting with what a previous launch saved. */
+class FakeActiveConnectionStore(
+  @Volatile var saved: List<ActiveConnection> = emptyList(),
+) : ActiveConnectionStore {
+  override suspend fun load(): List<ActiveConnection> = saved
+
+  override suspend fun save(connections: List<ActiveConnection>) {
+    saved = connections
+  }
+}
 
 /** A [RememberedDeviceStore] in memory, starting with what a previous launch saved. */
 class FakeRememberedDeviceStore(

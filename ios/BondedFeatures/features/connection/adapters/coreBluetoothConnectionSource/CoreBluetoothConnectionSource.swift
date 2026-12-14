@@ -42,6 +42,11 @@ public struct CoreBluetoothConnectionSource: ConnectionSource {
     await central.disconnect(identifier)
   }
 
+  public func isConnected(_ id: DeviceId) async -> Bool {
+    guard let identifier = UUID(uuidString: id.rawValue) else { return false }
+    return await central.isConnected(identifier)
+  }
+
   public func disconnections() async -> AsyncStream<PlatformDisconnect> {
     let platform = await central.disconnections()
     let (stream, continuation) = AsyncStream<PlatformDisconnect>.makeStream()
@@ -107,6 +112,9 @@ public struct CoreBluetoothConnectionSource: ConnectionSource {
       return Disconnect(reason: .bluetoothOff, error: BleError(code: .bluetoothOff, message: "Bluetooth was switched off", deviceId: id))
     }
     let error = disconnection.error
+    if let error, Self.isBondRemoved(error) {
+      return Disconnect(reason: .failed, error: bondRemoved(error, id: id))
+    }
     let reason: DisconnectReason =
       switch error.flatMap({ $0.domain == CBErrorDomain ? CBError.Code(rawValue: $0.code) : nil }) {
       case .connectionTimeout?: .outOfRange
@@ -125,9 +133,25 @@ public struct CoreBluetoothConnectionSource: ConnectionSource {
     case .unknownPeripheral: notFound(id)
     case .notConnected, .notFound: BleError(code: .notConnected, message: "The device isn't connected", deviceId: id, operation: "connect")
     case .noAnswer: BleError(code: .timeout, message: "The device didn't answer within Bluetooth's 30 seconds", deviceId: id, operation: "connect")
+    case let .platform(info) where isBondRemoved(info): bondRemoved(info, id: id)
     case let .platform(info):
       BleError(code: .connectionFailed, message: info.message, platformCode: info.code, deviceId: id, operation: "connect")
     }
+  }
+
+  /// Core Bluetooth says the device no longer has its bond with this phone, so connecting again can't work.
+  private static func isBondRemoved(_ error: PlatformErrorInfo) -> Bool {
+    error.domain == CBErrorDomain && error.code == CBError.peerRemovedPairingInformation.rawValue
+  }
+
+  private static func bondRemoved(_ error: PlatformErrorInfo, id: DeviceId) -> BleError {
+    BleError(
+      code: .pairingRequired,
+      message: "The device no longer has its bond with this phone. Remove the device in Settings › Bluetooth, then pair again.",
+      platformCode: error.code,
+      deviceId: id,
+      operation: "connect"
+    )
   }
 
   private static func notFound(_ id: DeviceId) -> BleError {

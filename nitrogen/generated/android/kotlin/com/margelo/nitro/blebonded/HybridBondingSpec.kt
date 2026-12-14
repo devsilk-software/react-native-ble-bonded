@@ -72,6 +72,12 @@ abstract class HybridBondingSpec: HybridObject() {
     fun addBondStateListener(id: String, onChange: Callback<(state: BondState) -> Unit>): Promise<Double>
 
     fun removeBondStateListener(listener: Double): Unit
+
+    fun associate(id: String): Promise<Unit>
+
+    fun isAssociated(id: String): Promise<Boolean>
+
+    fun disassociate(id: String): Promise<Unit>
   }
 
   protected companion object Bridge {
@@ -114,6 +120,27 @@ abstract class HybridBondingSpec: HybridObject() {
     @Keep
     private fun removeBondStateListener_cxx(listener: Double): Unit {
       HybridBonding.removeBondStateListener(listener)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun associate_cxx(id: String): Promise<Unit> {
+      return HybridBonding.associate(id)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun isAssociated_cxx(id: String): Promise<Boolean> {
+      return HybridBonding.isAssociated(id)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun disassociate_cxx(id: String): Promise<Unit> {
+      return HybridBonding.disassociate(id)
     }
   }
 }

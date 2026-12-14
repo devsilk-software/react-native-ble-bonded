@@ -19,14 +19,15 @@ enum class DiagnosticEventType(@DoNotStrip @Keep val value: Int) {
   DISCONNECTED(0),
   CONNECTING(1),
   CONNECTED(2),
-  STATECHANGED(3),
-  PERMISSIONCHANGED(4),
-  SCANSTARTED(5),
-  SCANSTOPPED(6),
-  CONNECTIONRETRIED(7),
-  GATTOPERATION(8),
-  FORGOTTEN(9),
-  BONDSTATECHANGED(10);
+  RECONNECTING(3),
+  STATECHANGED(4),
+  PERMISSIONCHANGED(5),
+  SCANSTARTED(6),
+  SCANSTOPPED(7),
+  CONNECTIONRETRIED(8),
+  GATTOPERATION(9),
+  FORGOTTEN(10),
+  BONDSTATECHANGED(11);
 
   /**
    * Get the String value this DiagnosticEventType represents.
@@ -37,6 +38,7 @@ enum class DiagnosticEventType(@DoNotStrip @Keep val value: Int) {
         DISCONNECTED -> "disconnected"
         CONNECTING -> "connecting"
         CONNECTED -> "connected"
+        RECONNECTING -> "reconnecting"
         STATECHANGED -> "stateChanged"
         PERMISSIONCHANGED -> "permissionChanged"
         SCANSTARTED -> "scanStarted"
@@ -59,6 +61,7 @@ enum class DiagnosticEventType(@DoNotStrip @Keep val value: Int) {
         "disconnected" -> DISCONNECTED
         "connecting" -> CONNECTING
         "connected" -> CONNECTED
+        "reconnecting" -> RECONNECTING
         "stateChanged" -> STATECHANGED
         "permissionChanged" -> PERMISSIONCHANGED
         "scanStarted" -> SCANSTARTED

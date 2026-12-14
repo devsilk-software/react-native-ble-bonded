@@ -1,5 +1,8 @@
 package com.margelo.nitro.blebonded.compositionRoot
 
+import com.margelo.nitro.blebonded.features.background.adapters.androidConnectionService.AndroidConnectionService
+import com.margelo.nitro.blebonded.features.background.adapters.systemBackgroundEnvironment.SystemBackgroundEnvironment
+import com.margelo.nitro.blebonded.features.background.application.services.KeepAlive
 import com.margelo.nitro.blebonded.features.bonding.adapters.androidBondSource.AndroidBondSource
 import com.margelo.nitro.blebonded.features.bonding.application.useCases.createBond.CreateBond
 import com.margelo.nitro.blebonded.features.bonding.application.useCases.getBondState.GetBondState
@@ -11,6 +14,11 @@ import com.margelo.nitro.blebonded.features.bluetoothState.application.useCases.
 import com.margelo.nitro.blebonded.features.bluetoothState.application.useCases.observeAdapterState.ObserveAdapterState
 import com.margelo.nitro.blebonded.features.bluetoothState.application.useCases.publishAdapterStateEvents.PublishAdapterStateEvents
 import com.margelo.nitro.blebonded.features.bluetoothState.application.useCases.requestBluetoothOn.RequestBluetoothOn
+import com.margelo.nitro.blebonded.features.companion.adapters.androidCompanionSource.AndroidCompanionSource
+import com.margelo.nitro.blebonded.features.companion.application.services.DisassociateForgotten
+import com.margelo.nitro.blebonded.features.companion.application.useCases.associate.Associate
+import com.margelo.nitro.blebonded.features.companion.application.useCases.disassociate.Disassociate
+import com.margelo.nitro.blebonded.features.companion.application.useCases.checkAssociation.CheckAssociation
 import com.margelo.nitro.blebonded.features.connection.adapters.androidConnectionSource.AndroidConnectionSource
 import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferencesRememberedDeviceStore.SharedPreferencesRememberedDeviceStore
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
@@ -20,6 +28,7 @@ import com.margelo.nitro.blebonded.features.connection.application.useCases.disc
 import com.margelo.nitro.blebonded.features.connection.application.useCases.forgetDevice.ForgetDevice
 import com.margelo.nitro.blebonded.features.connection.application.useCases.getServices.GetServices
 import com.margelo.nitro.blebonded.features.connection.application.useCases.observeConnections.ObserveConnections
+import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferencesActiveConnectionStore.SharedPreferencesActiveConnectionStore
 import com.margelo.nitro.blebonded.features.diagnostics.adapters.fileDiagnosticsStore.FileDiagnosticsStore
 import com.margelo.nitro.blebonded.features.gatt.adapters.androidCharacteristicSource.AndroidCharacteristicSource
 import com.margelo.nitro.blebonded.features.gatt.application.services.SubscriptionRegistry
@@ -32,6 +41,7 @@ import com.margelo.nitro.blebonded.features.gatt.application.useCases.getMaxWrit
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.readRssi.ReadRssi
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.readDescriptor.ReadDescriptor
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.writeDescriptor.WriteDescriptor
+import com.margelo.nitro.blebonded.features.gatt.adapters.sharedPreferencesSubscriptionStore.SharedPreferencesSubscriptionStore
 import com.margelo.nitro.blebonded.features.diagnostics.adapters.systemDiagnosticsEnvironment.SystemDiagnosticsEnvironment
 import com.margelo.nitro.blebonded.features.diagnostics.application.services.DiagnosticsRecorder
 import com.margelo.nitro.blebonded.features.diagnostics.application.useCases.clearDiagnostics.ClearDiagnostics
@@ -48,6 +58,7 @@ import com.margelo.nitro.blebonded.features.scanning.adapters.systemScanEnvironm
 import com.margelo.nitro.blebonded.features.scanning.application.services.ScanCoordinator
 import com.margelo.nitro.blebonded.features.scanning.application.useCases.startScan.StartScan
 import com.margelo.nitro.blebonded.features.scanning.application.useCases.stopScan.StopScan
+import com.margelo.nitro.blebonded.infrastructure.companion.CompanionPrompt
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.BluetoothEnablePrompt
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.BluetoothRadio
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.GattClients
@@ -68,7 +79,12 @@ import kotlinx.coroutines.sync.withLock
  * controllers get their use cases from here, passing the application context and the system dialogs,
  * which only the Nitro module can show, on first use.
  */
-class CompositionRoot private constructor(context: Context, prompt: PermissionPrompt, enablePrompt: BluetoothEnablePrompt) {
+class CompositionRoot private constructor(
+  context: Context,
+  prompt: PermissionPrompt,
+  enablePrompt: BluetoothEnablePrompt,
+  companionPrompt: CompanionPrompt,
+) {
   private val radio = BluetoothRadio(context.applicationContext)
   private val foreground = AppForeground(context)
 
@@ -102,6 +118,8 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
       bus,
       scope,
       SharedPreferencesRememberedDeviceStore(context),
+      SharedPreferencesActiveConnectionStore(context),
+      elapsedNanos = android.os.SystemClock::elapsedRealtimeNanos,
     )
   val connect = Connect(connections)
   val disconnect = DisconnectDevice(connections)
@@ -118,7 +136,7 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   val readRssi = ReadRssi(characteristics)
   val readDescriptor = ReadDescriptor(characteristics, bus)
   val writeDescriptor = WriteDescriptor(characteristics, bus)
-  private val subscriptions = SubscriptionRegistry(characteristics, bus, scope)
+  private val subscriptions = SubscriptionRegistry(characteristics, bus, scope, SharedPreferencesSubscriptionStore(context))
   val subscribe = Subscribe(subscriptions)
   val unsubscribe = Unsubscribe(subscriptions)
 
@@ -126,12 +144,28 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   val createBond = CreateBond(bonds, bus)
   val getBondState = GetBondState(bonds)
   val removeBond = RemoveBond(bonds, bus)
+
+  private val companions = AndroidCompanionSource(context, companionPrompt)
+  val associate = Associate(companions)
+  val disassociate = Disassociate(companions)
+  val checkAssociation = CheckAssociation(companions)
   val observeBondState = ObserveBondState(bonds)
 
   private val publishAdapterStateEvents = PublishAdapterStateEvents(observeAdapterState, bus)
   private val publishPermissionEvents = PublishPermissionEvents(observePermission, bus)
   private val transitions = Mutex()
   private var publishers: List<Job> = emptyList()
+
+  init {
+    // Before anything connects, so it sees every connection the restore brings back.
+    KeepAlive(AndroidConnectionService(context), SystemBackgroundEnvironment(foreground), bus, scope).start()
+    DisassociateForgotten(disassociate, bus, scope).start()
+    // Subscriptions first, so they listen before the restored connections come up (decision A12).
+    scope.launch {
+      subscriptions.restore()
+      connections.restore()
+    }
+  }
 
   /**
    * Turns diagnostics on or off. While on, Bonded observes the features natively, even without a JavaScript
@@ -153,9 +187,9 @@ class CompositionRoot private constructor(context: Context, prompt: PermissionPr
   companion object {
     @Volatile private var instance: CompositionRoot? = null
 
-    fun get(context: Context, prompt: PermissionPrompt, enablePrompt: BluetoothEnablePrompt): CompositionRoot =
+    fun get(context: Context, prompt: PermissionPrompt, enablePrompt: BluetoothEnablePrompt, companionPrompt: CompanionPrompt): CompositionRoot =
       instance ?: synchronized(this) {
-        instance ?: CompositionRoot(context, prompt, enablePrompt).also { instance = it }
+        instance ?: CompositionRoot(context, prompt, enablePrompt, companionPrompt).also { instance = it }
       }
   }
 }

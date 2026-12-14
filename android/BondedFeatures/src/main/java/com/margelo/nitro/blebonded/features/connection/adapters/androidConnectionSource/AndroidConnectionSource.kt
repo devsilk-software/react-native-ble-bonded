@@ -17,6 +17,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.GattService
 import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefresh
 import com.margelo.nitro.blebonded.features.connection.domain.SetupStep
 import com.margelo.nitro.blebonded.features.connection.domain.disconnectReason
+import com.margelo.nitro.blebonded.features.connection.domain.isBondRemoved
 import com.margelo.nitro.blebonded.features.connection.domain.isTransientStatus
 import com.margelo.nitro.blebonded.features.connection.domain.setupSteps
 import com.margelo.nitro.blebonded.infrastructure.bluetooth.BluetoothRadio
@@ -48,6 +49,13 @@ class AndroidConnectionSource(
 ) : ConnectionSource {
   private val drops = MutableSharedFlow<PlatformDisconnect>(extraBufferCapacity = 16)
 
+  /**
+   * Devices seen bonded since the app last asked to disconnect them. Kept across the attempts of a reconnection:
+   * Android drops a bond the device removed some time after the link fails, and asking only then finds no bond and
+   * no sign there ever was one.
+   */
+  private val bonded: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
   override fun readiness(): ConnectionReadiness {
     val state = radio.radioState()
     return when {
@@ -64,14 +72,21 @@ class AndroidConnectionSource(
         ?: throw BleError(BleError.Code.DEVICE_NOT_FOUND, "Not a Bluetooth address: ${id.rawValue}", deviceId = id, operation = "connect")
     if (radio.radioState() != BluetoothAdapter.STATE_ON) throw bluetoothOff(id)
     connections.remove(id.rawValue)?.close()
+    if (isBonded(device)) bonded.add(id.rawValue)
     lateinit var connection: GattConnection
     connection = GattConnection(context, device, connections::notify) { status -> dropped(id, connection, status, options) }
     connections[id.rawValue] = connection
     try {
-      whileBluetoothOn(id) { setUp(connection, device, mode, options) }.let { return it }
+      val services = whileBluetoothOn(id) { setUp(connection, device, mode, options) }
+      // The device may have paired during setup, or connected without the bond it had.
+      if (isBonded(device)) bonded.add(id.rawValue) else bonded.remove(id.rawValue)
+      return services
     } catch (failure: GattStatusException) {
       connections.remove(id.rawValue, connection)
       connection.close()
+      // With Bluetooth off Android reports no bonds at all, which says nothing about this one.
+      if (radio.radioState() != BluetoothAdapter.STATE_ON) throw bluetoothOff(id)
+      if (isBondRemoved(wasBonded = id.rawValue in bonded, isBonded = isBonded(device))) throw bondRemoved(id, failure.status)
       throw BleError(BleError.Code.CONNECTION_FAILED, "Couldn't connect (GATT status ${failure.status})", failure.status, id, "connect")
     } catch (failure: SecurityException) {
       connections.remove(id.rawValue, connection)
@@ -100,6 +115,22 @@ class AndroidConnectionSource(
         }
       }
     }
+
+  /** Whether Android holds a bond with the device; false without the permission to ask. */
+  private fun isBonded(device: BluetoothDevice): Boolean = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
+
+  override fun isConnected(id: DeviceId): Boolean = connections[id.rawValue]?.isReady == true
+
+  private fun bondRemoved(id: DeviceId, status: Int): BleError {
+    bonded.remove(id.rawValue)
+    return BleError(
+      BleError.Code.PAIRING_REQUIRED,
+      "The device and the phone no longer share a bond (GATT status $status). Remove the bond, then pair again.",
+      status,
+      id,
+      "connect",
+    )
+  }
 
   private fun bluetoothOff(id: DeviceId) = BleError(BleError.Code.BLUETOOTH_OFF, "Bluetooth is off", deviceId = id, operation = "connect")
 
@@ -139,6 +170,8 @@ class AndroidConnectionSource(
     }
 
   override suspend fun disconnect(id: DeviceId) {
+    // The app asked, so what comes next is a new connection: whether the device is bonded is asked afresh then.
+    bonded.remove(id.rawValue)
     connections.remove(id.rawValue)?.disconnect()
   }
 
@@ -173,7 +206,8 @@ class AndroidConnectionSource(
       connections.remove(id.rawValue, connection)
       connection.close()
     }
-    val error = BleError(BleError.Code.DISCONNECTED, "Disconnected (GATT status $status)", status, id)
+    val isBondGone = !isBluetoothOff && isBondRemoved(wasBonded = id.rawValue in bonded, isBonded = isBonded(connection.device), linkEndedWith = status)
+    val error = if (isBondGone) bondRemoved(id, status) else BleError(BleError.Code.DISCONNECTED, "Disconnected (GATT status $status)", status, id)
     drops.tryEmit(PlatformDisconnect(id, Disconnect(disconnectReason(status, isBluetoothOff), error)))
   }
 

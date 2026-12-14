@@ -141,7 +141,49 @@ describe('Connections', () => {
 
     await ble.device('A').connect()
 
-    expect(native.connect).toHaveBeenCalledWith('A', { timeoutMs: 30_000, remember: true, identity: undefined, android: undefined })
+    expect(native.connect).toHaveBeenCalledWith('A', {
+      timeoutMs: 30_000,
+      remember: true,
+      autoReconnect: true,
+      reconnectTimeoutMs: 0,
+      identity: undefined,
+      android: undefined,
+    })
+  })
+
+  it('reconnects by default, without a time limit, unless the connection says otherwise', async () => {
+    native.connect.mockResolvedValue(undefined)
+
+    await ble.device('A').connect({ autoReconnect: false })
+    await ble.device('A').connect({ reconnectTimeout: 60_000 })
+
+    expect(native.connect).toHaveBeenNthCalledWith(1, 'A', expect.objectContaining({ autoReconnect: false, reconnectTimeoutMs: 0 }))
+    expect(native.connect).toHaveBeenNthCalledWith(2, 'A', expect.objectContaining({ autoReconnect: true, reconnectTimeoutMs: 60_000 }))
+  })
+
+  it('takes the reconnect defaults that ble.configure set', async () => {
+    native.connect.mockResolvedValue(undefined)
+
+    await ble.configure({ autoReconnect: false, reconnectTimeout: 5_000 })
+    await ble.device('A').connect()
+    await ble.device('A').connect({ autoReconnect: true })
+    await ble.configure({ autoReconnect: true, reconnectTimeout: 0 })
+
+    expect(native.connect).toHaveBeenNthCalledWith(1, 'A', expect.objectContaining({ autoReconnect: false, reconnectTimeoutMs: 5_000 }))
+    expect(native.connect).toHaveBeenNthCalledWith(2, 'A', expect.objectContaining({ autoReconnect: true, reconnectTimeoutMs: 5_000 }))
+  })
+
+  it('refuses a reconnect timeout below 0', async () => {
+    await expect(ble.device('A').connect({ reconnectTimeout: -1 })).rejects.toThrow(RangeError)
+    await expect(ble.configure({ reconnectTimeout: Number.NaN })).rejects.toThrow(RangeError)
+    expect(native.connect).not.toHaveBeenCalled()
+  })
+
+  it('reports a device that is reconnecting, with why its connection dropped', () => {
+    report({ id: 'A', state: 'reconnecting', reason: 'outOfRange', errorCode: 'disconnected', errorMessage: 'Out of range' })
+
+    expect(ble.device('A').connectionState).toBe('reconnecting')
+    expect(ble.device('A').lastDisconnect).toMatchObject({ reason: 'outOfRange', error: { code: 'disconnected' } })
   })
 
   it('rejects with a BleError when the connection fails', async () => {

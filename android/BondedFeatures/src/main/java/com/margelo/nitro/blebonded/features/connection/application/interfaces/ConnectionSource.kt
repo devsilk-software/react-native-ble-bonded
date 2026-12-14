@@ -22,6 +22,9 @@ interface ConnectionSource {
   /** Disconnects a connected device and returns once it has. */
   suspend fun disconnect(id: DeviceId)
 
+  /** Whether the platform holds a connection to the device right now. */
+  fun isConnected(id: DeviceId): Boolean
+
   /** Every disconnection the app didn't ask for. */
   fun disconnections(): Flow<PlatformDisconnect>
 

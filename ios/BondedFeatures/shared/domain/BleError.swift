@@ -22,6 +22,9 @@ public struct BleError: Error, Equatable, Sendable {
     case alreadySubscribed
     /// The characteristic has no such descriptor.
     case descriptorNotFound
+    /// Values a subscription received while nothing in the app listened were more than Bonded keeps; the oldest were
+    /// dropped.
+    case valuesDropped
   }
 
   public let code: Code

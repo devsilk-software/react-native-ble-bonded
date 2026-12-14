@@ -11,6 +11,7 @@ public struct DiagnosticEvent: Sendable, Equatable, Codable {
     case connectionRetried
     case gattOperation
     case forgotten
+    case reconnecting
     case bondStateChanged
   }
 

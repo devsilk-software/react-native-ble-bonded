@@ -9,6 +9,9 @@ public protocol ConnectionSource: Sendable {
   /// Disconnects a connected device and returns once it has.
   func disconnect(_ id: DeviceId) async
 
+  /// Whether the platform holds a connection to the device right now.
+  func isConnected(_ id: DeviceId) async -> Bool
+
   /// Every disconnection the app didn't ask for, from the moment this returns.
   func disconnections() async -> AsyncStream<PlatformDisconnect>
 

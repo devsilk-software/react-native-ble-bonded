@@ -34,4 +34,17 @@ export declare class Bonding extends HybridObject {
 
   /** Stops the listener `addBondStateListener` returned this ID for. */
   static removeBondStateListener(listener: number): void
+
+  /**
+   * Shows Android's Companion Device Manager dialog for the device and resolves once the user allowed it; at once when
+   * already associated. Rejects with a `BleError` message: `cancelled` when the user declines. iOS rejects with
+   * `unsupported`.
+   */
+  static associate(id: string): Promise<void>
+
+  /** Whether the app has an association with the device. iOS rejects with `unsupported`. */
+  static isAssociated(id: string): Promise<boolean>
+
+  /** Ends the device's association; resolves at once when there's none. iOS rejects with `unsupported`. */
+  static disassociate(id: string): Promise<void>
 }

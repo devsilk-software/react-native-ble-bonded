@@ -47,41 +47,46 @@ namespace margelo::nitro::blebonded {
           return instance_CONNECTED;
         }
         case 3: {
+          static const auto field_RECONNECTING = clazz->getStaticField<JDiagnosticEventType>("RECONNECTING");
+          static const auto instance_RECONNECTING = jni::make_global(clazz->getStaticFieldValue(field_RECONNECTING));
+          return instance_RECONNECTING;
+        }
+        case 4: {
           static const auto field_STATECHANGED = clazz->getStaticField<JDiagnosticEventType>("STATECHANGED");
           static const auto instance_STATECHANGED = jni::make_global(clazz->getStaticFieldValue(field_STATECHANGED));
           return instance_STATECHANGED;
         }
-        case 4: {
+        case 5: {
           static const auto field_PERMISSIONCHANGED = clazz->getStaticField<JDiagnosticEventType>("PERMISSIONCHANGED");
           static const auto instance_PERMISSIONCHANGED = jni::make_global(clazz->getStaticFieldValue(field_PERMISSIONCHANGED));
           return instance_PERMISSIONCHANGED;
         }
-        case 5: {
+        case 6: {
           static const auto field_SCANSTARTED = clazz->getStaticField<JDiagnosticEventType>("SCANSTARTED");
           static const auto instance_SCANSTARTED = jni::make_global(clazz->getStaticFieldValue(field_SCANSTARTED));
           return instance_SCANSTARTED;
         }
-        case 6: {
+        case 7: {
           static const auto field_SCANSTOPPED = clazz->getStaticField<JDiagnosticEventType>("SCANSTOPPED");
           static const auto instance_SCANSTOPPED = jni::make_global(clazz->getStaticFieldValue(field_SCANSTOPPED));
           return instance_SCANSTOPPED;
         }
-        case 7: {
+        case 8: {
           static const auto field_CONNECTIONRETRIED = clazz->getStaticField<JDiagnosticEventType>("CONNECTIONRETRIED");
           static const auto instance_CONNECTIONRETRIED = jni::make_global(clazz->getStaticFieldValue(field_CONNECTIONRETRIED));
           return instance_CONNECTIONRETRIED;
         }
-        case 8: {
+        case 9: {
           static const auto field_GATTOPERATION = clazz->getStaticField<JDiagnosticEventType>("GATTOPERATION");
           static const auto instance_GATTOPERATION = jni::make_global(clazz->getStaticFieldValue(field_GATTOPERATION));
           return instance_GATTOPERATION;
         }
-        case 9: {
+        case 10: {
           static const auto field_FORGOTTEN = clazz->getStaticField<JDiagnosticEventType>("FORGOTTEN");
           static const auto instance_FORGOTTEN = jni::make_global(clazz->getStaticFieldValue(field_FORGOTTEN));
           return instance_FORGOTTEN;
         }
-        case 10: {
+        case 11: {
           static const auto field_BONDSTATECHANGED = clazz->getStaticField<JDiagnosticEventType>("BONDSTATECHANGED");
           static const auto instance_BONDSTATECHANGED = jni::make_global(clazz->getStaticFieldValue(field_BONDSTATECHANGED));
           return instance_BONDSTATECHANGED;

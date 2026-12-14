@@ -208,4 +208,32 @@ public final class HybridConnectionSpec_cxx {
       return bridge.Result_void.withError(error.toCpp())
     }
   }
+
+  public class func start() -> bridge.Result_void {
+    do {
+      try HybridConnection.start()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public class func setHasBackgroundTask(hasTask: Bool) -> bridge.Result_void {
+    do {
+      try HybridConnection.setHasBackgroundTask(hasTask: hasTask)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public class func isLaunchedInBackground(__outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try HybridConnection.isLaunchedInBackground()
+      __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_bool.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
 }

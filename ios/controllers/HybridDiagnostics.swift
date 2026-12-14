@@ -52,6 +52,7 @@ extension DiagnosticEventType {
     case .gattOperation: self = .gattoperation
     case .forgotten: self = .forgotten
     case .bondStateChanged: self = .bondstatechanged
+    case .reconnecting: self = .reconnecting
     }
   }
 }

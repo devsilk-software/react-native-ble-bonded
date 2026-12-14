@@ -15,14 +15,15 @@ public enum DiagnosticEventType: Int32, CaseIterable, Sendable, CustomStringConv
   case `disconnected` = 0
   case `connecting` = 1
   case `connected` = 2
-  case `statechanged` = 3
-  case `permissionchanged` = 4
-  case `scanstarted` = 5
-  case `scanstopped` = 6
-  case `connectionretried` = 7
-  case `gattoperation` = 8
-  case `forgotten` = 9
-  case `bondstatechanged` = 10
+  case `reconnecting` = 3
+  case `statechanged` = 4
+  case `permissionchanged` = 5
+  case `scanstarted` = 6
+  case `scanstopped` = 7
+  case `connectionretried` = 8
+  case `gattoperation` = 9
+  case `forgotten` = 10
+  case `bondstatechanged` = 11
 
   public static func fromRawValue(_ value: Int32) -> Self {
     return Self(rawValue: value)!
@@ -42,6 +43,8 @@ public extension DiagnosticEventType {
         self = .connecting
       case "connected":
         self = .connected
+      case "reconnecting":
+        self = .reconnecting
       case "stateChanged":
         self = .statechanged
       case "permissionChanged":
@@ -74,6 +77,8 @@ public extension DiagnosticEventType {
         return "connecting"
       case .connected:
         return "connected"
+      case .reconnecting:
+        return "reconnecting"
       case .statechanged:
         return "stateChanged"
       case .permissionchanged:

@@ -36,6 +36,18 @@ final class HybridBonding: HybridBondingSpec {
 
   static func removeBondStateListener(listener: Double) throws {}
 
+  static func associate(id: String) throws -> any Promise<Void> {
+    throw androidOnly("associate", id: id, instead: "iOS has no Companion Device Manager; background connections come from Info.plist.")
+  }
+
+  static func isAssociated(id: String) throws -> any Promise<Bool> {
+    throw androidOnly("isAssociated", id: id, instead: "iOS has no Companion Device Manager.")
+  }
+
+  static func disassociate(id: String) throws -> any Promise<Void> {
+    throw androidOnly("disassociate", id: id, instead: "iOS has no Companion Device Manager.")
+  }
+
   private static func androidOnly(_ operation: String, id: String, instead: String) -> RuntimeError {
     RuntimeError(BleError(
       code: .unsupported,

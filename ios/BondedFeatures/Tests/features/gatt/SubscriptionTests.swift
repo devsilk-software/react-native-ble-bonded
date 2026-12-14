@@ -16,7 +16,7 @@ struct SubscriptionTests {
   @Test("subscribes and delivers each notification")
   func subscribesAndDeliversEachNotification() async throws {
     let source = source()
-    let registry = SubscriptionRegistry(source: source, bus: EventBus())
+    let registry = SubscriptionRegistry(source: source, bus: EventBus(), store: FakeSubscriptionStore())
 
     let subscription = try await registry.subscribe(to: testCharacteristic, on: device)
     let recorder = SubscriptionRecorder(subscription.events)
@@ -30,7 +30,7 @@ struct SubscriptionTests {
 
   @Test("refuses a second subscription to the same characteristic")
   func refusesASecondSubscriptionToTheSameCharacteristic() async throws {
-    let registry = SubscriptionRegistry(source: source(), bus: EventBus())
+    let registry = SubscriptionRegistry(source: source(), bus: EventBus(), store: FakeSubscriptionStore())
     _ = try await registry.subscribe(to: testCharacteristic, on: device)
 
     await #expect { try await registry.subscribe(to: testCharacteristic, on: device) } throws: { error in
@@ -41,7 +41,7 @@ struct SubscriptionTests {
 
   @Test("refuses to subscribe to a characteristic that neither notifies nor indicates")
   func refusesToSubscribeToACharacteristicThatNeitherNotifiesNorIndicates() async {
-    let registry = SubscriptionRegistry(source: source(), bus: EventBus())
+    let registry = SubscriptionRegistry(source: source(), bus: EventBus(), store: FakeSubscriptionStore())
 
     await #expect { try await registry.subscribe(to: readOnlyCharacteristic, on: device) } throws: {
       ($0 as? BleError)?.code == .unsupported
@@ -51,7 +51,7 @@ struct SubscriptionTests {
   @Test("uses notifications when it can and indications otherwise")
   func usesNotificationsWhenItCanAndIndicationsOtherwise() async throws {
     let source = source()
-    let registry = SubscriptionRegistry(source: source, bus: EventBus())
+    let registry = SubscriptionRegistry(source: source, bus: EventBus(), store: FakeSubscriptionStore())
 
     _ = try await registry.subscribe(to: testCharacteristic, on: device)
     _ = try await registry.subscribe(to: indicateOnlyCharacteristic, on: device)
@@ -63,7 +63,7 @@ struct SubscriptionTests {
   func switchesNotificationsBackOnAfterAReconnect() async throws {
     let source = source()
     let bus = EventBus()
-    let registry = SubscriptionRegistry(source: source, bus: bus)
+    let registry = SubscriptionRegistry(source: source, bus: bus, store: FakeSubscriptionStore())
     _ = try await registry.subscribe(to: testCharacteristic, on: device)
 
     await bus.publish(DomainEvent(kind: .connected, deviceId: device))
@@ -76,7 +76,7 @@ struct SubscriptionTests {
   func reportsWhenNotificationsCantBeSwitchedBackOn() async throws {
     let source = source()
     let bus = EventBus()
-    let registry = SubscriptionRegistry(source: source, bus: bus)
+    let registry = SubscriptionRegistry(source: source, bus: bus, store: FakeSubscriptionStore())
     let subscription = try await registry.subscribe(to: testCharacteristic, on: device)
     let recorder = SubscriptionRecorder(subscription.events)
     let refusal = BleError(code: .pairingRequired, message: "needs pairing")
@@ -95,7 +95,7 @@ struct SubscriptionTests {
   func doesntReportADisconnectWhileSwitchingNotificationsBackOn() async throws {
     let source = source()
     let bus = EventBus()
-    let registry = SubscriptionRegistry(source: source, bus: bus)
+    let registry = SubscriptionRegistry(source: source, bus: bus, store: FakeSubscriptionStore())
     let subscription = try await registry.subscribe(to: testCharacteristic, on: device)
     let recorder = SubscriptionRecorder(subscription.events)
 
@@ -115,7 +115,7 @@ struct SubscriptionTests {
   func doesntSwitchNotificationsBackOnForASubscriptionRemovedMeanwhile() async throws {
     let source = source()
     let bus = EventBus()
-    let registry = SubscriptionRegistry(source: source, bus: bus)
+    let registry = SubscriptionRegistry(source: source, bus: bus, store: FakeSubscriptionStore())
     let first = try await registry.subscribe(to: testCharacteristic, on: device)
     let second = try await registry.subscribe(to: indicateOnlyCharacteristic, on: device)
 
@@ -133,7 +133,7 @@ struct SubscriptionTests {
   @Test("stops notifications when the subscription is removed")
   func stopsNotificationsWhenTheSubscriptionIsRemoved() async throws {
     let source = source()
-    let registry = SubscriptionRegistry(source: source, bus: EventBus())
+    let registry = SubscriptionRegistry(source: source, bus: EventBus(), store: FakeSubscriptionStore())
     let subscription = try await registry.subscribe(to: testCharacteristic, on: device)
     let recorder = SubscriptionRecorder(subscription.events)
 
@@ -148,7 +148,7 @@ struct SubscriptionTests {
   func removesAForgottenDevicesSubscriptions() async throws {
     let source = source()
     let bus = EventBus()
-    let registry = SubscriptionRegistry(source: source, bus: bus)
+    let registry = SubscriptionRegistry(source: source, bus: bus, store: FakeSubscriptionStore())
     let subscription = try await registry.subscribe(to: testCharacteristic, on: device)
     let recorder = SubscriptionRecorder(subscription.events)
 

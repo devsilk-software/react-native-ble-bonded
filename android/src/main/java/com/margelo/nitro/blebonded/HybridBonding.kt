@@ -62,6 +62,26 @@ class HybridBonding : HybridBondingSpec() {
 
     override fun removeBondStateListener(listener: Double) = listeners.remove(listener)
 
+    override fun associate(id: String): Promise<Unit> =
+      Promise.async {
+        try {
+          root().associate(DeviceId(id))
+        } catch (error: BleError) {
+          throw Exception(error.jsMessage)
+        }
+      }
+
+    override fun isAssociated(id: String): Promise<Boolean> = Promise.async { root().checkAssociation(DeviceId(id)) }
+
+    override fun disassociate(id: String): Promise<Unit> =
+      Promise.async {
+        try {
+          root().disassociate(DeviceId(id))
+        } catch (error: BleError) {
+          throw Exception(error.jsMessage)
+        }
+      }
+
     private fun State.toSpec(): BondState =
       when (this) {
         State.BONDED -> BondState.BONDED

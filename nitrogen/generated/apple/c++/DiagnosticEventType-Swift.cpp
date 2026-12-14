@@ -20,14 +20,15 @@ namespace margelo::nitro {
       case hashString("disconnected"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(0);
       case hashString("connecting"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(1);
       case hashString("connected"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(2);
-      case hashString("stateChanged"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(3);
-      case hashString("permissionChanged"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(4);
-      case hashString("scanStarted"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(5);
-      case hashString("scanStopped"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(6);
-      case hashString("connectionRetried"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(7);
-      case hashString("gattOperation"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(8);
-      case hashString("forgotten"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(9);
-      case hashString("bondStateChanged"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(10);
+      case hashString("reconnecting"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(3);
+      case hashString("stateChanged"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(4);
+      case hashString("permissionChanged"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(5);
+      case hashString("scanStarted"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(6);
+      case hashString("scanStopped"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(7);
+      case hashString("connectionRetried"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(8);
+      case hashString("gattOperation"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(9);
+      case hashString("forgotten"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(10);
+      case hashString("bondStateChanged"): return ::NitroBleBonded::DiagnosticEventType::fromRawValue(11);
       default: [[unlikely]]
         throw std::invalid_argument("Cannot convert \"" + string + "\" to enum DiagnosticEventType - invalid value!");
     }
@@ -38,14 +39,15 @@ namespace margelo::nitro {
       case 0: return createJSIString<"disconnected">(runtime);
       case 1: return createJSIString<"connecting">(runtime);
       case 2: return createJSIString<"connected">(runtime);
-      case 3: return createJSIString<"stateChanged">(runtime);
-      case 4: return createJSIString<"permissionChanged">(runtime);
-      case 5: return createJSIString<"scanStarted">(runtime);
-      case 6: return createJSIString<"scanStopped">(runtime);
-      case 7: return createJSIString<"connectionRetried">(runtime);
-      case 8: return createJSIString<"gattOperation">(runtime);
-      case 9: return createJSIString<"forgotten">(runtime);
-      case 10: return createJSIString<"bondStateChanged">(runtime);
+      case 3: return createJSIString<"reconnecting">(runtime);
+      case 4: return createJSIString<"stateChanged">(runtime);
+      case 5: return createJSIString<"permissionChanged">(runtime);
+      case 6: return createJSIString<"scanStarted">(runtime);
+      case 7: return createJSIString<"scanStopped">(runtime);
+      case 8: return createJSIString<"connectionRetried">(runtime);
+      case 9: return createJSIString<"gattOperation">(runtime);
+      case 10: return createJSIString<"forgotten">(runtime);
+      case 11: return createJSIString<"bondStateChanged">(runtime);
       default: [[unlikely]]
         throw std::invalid_argument("Cannot convert DiagnosticEventType to JS - invalid value: " + std::to_string(value.getRawValue()) + "!");
     }
@@ -58,6 +60,7 @@ namespace margelo::nitro {
       case hashString("disconnected"): return true;
       case hashString("connecting"): return true;
       case hashString("connected"): return true;
+      case hashString("reconnecting"): return true;
       case hashString("stateChanged"): return true;
       case hashString("permissionChanged"): return true;
       case hashString("scanStarted"): return true;

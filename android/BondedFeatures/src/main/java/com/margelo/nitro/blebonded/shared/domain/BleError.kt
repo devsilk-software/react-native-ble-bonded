@@ -50,6 +50,9 @@ class BleError(
 
     /** The characteristic has no such descriptor. */
     DESCRIPTOR_NOT_FOUND,
+
+    /** Values a subscription received while nothing in the app listened were more than Bonded keeps; the oldest were dropped. */
+    VALUES_DROPPED,
     ;
 
     /** The code's public name, as JavaScript and iOS write it (`bluetoothOff`). */

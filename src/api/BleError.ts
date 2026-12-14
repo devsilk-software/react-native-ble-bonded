@@ -16,6 +16,7 @@ export type BleErrorCode =
   | 'characteristicNotFound'
   | 'alreadySubscribed'
   | 'descriptorNotFound'
+  | 'valuesDropped'
 
 const codes: readonly BleErrorCode[] = [
   'bluetoothOff',
@@ -34,6 +35,7 @@ const codes: readonly BleErrorCode[] = [
   'characteristicNotFound',
   'alreadySubscribed',
   'descriptorNotFound',
+  'valuesDropped',
 ]
 
 /** The details a `BleError` can carry beyond its code and message. */

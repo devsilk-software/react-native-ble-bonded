@@ -47,27 +47,32 @@ final class CancellableOperations: Sendable {
     _ body: @escaping @Sendable () async throws -> Result
   ) async throws -> Result {
     guard let operation else { return try await body() }
-    let task = Task { try await body() }
     let owner = Owner()
-    let isCancelled = states.withLock { states in
+    // Decided and started under one lock, so an operation cancelled before it runs never reaches the device.
+    let task: Task<Result, any Error>? = states.withLock { states in
       if case .cancelled = states[operation] {
         states[operation] = nil
-        return true
+        return nil
       }
+      let task = Task { try await body() }
       states[operation] = .running(owner) { task.cancel() }
-      return false
+      return task
     }
+    guard let task else { throw Self.cancelled(name, on: id) }
     defer {
       states.withLock { states in
         if case .running(let current, _) = states[operation], current === owner { states[operation] = nil }
       }
     }
-    if isCancelled { task.cancel() }
     do {
       return try await task.value
     } catch {
       guard task.isCancelled else { throw error }
-      throw RuntimeError(BleError(code: .cancelled, message: "The app cancelled the \(name)", deviceId: DeviceId(id), operation: name).jsMessage)
+      throw Self.cancelled(name, on: id)
     }
+  }
+
+  private static func cancelled(_ name: String, on id: String) -> RuntimeError {
+    RuntimeError(BleError(code: .cancelled, message: "The app cancelled the \(name)", deviceId: DeviceId(id), operation: name).jsMessage)
   }
 }

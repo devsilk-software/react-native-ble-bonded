@@ -202,7 +202,7 @@ struct ReconnectionTests {
   @Test("publishes the drop and the reconnection")
   func publishesTheDropAndTheReconnection() async throws {
     let bus = EventBus()
-    let published = await bus.events()
+    let published = bus.events()
     let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
     let coordinator = coordinator(source, bus: bus)
     try await coordinator.connect(device)
@@ -290,6 +290,49 @@ struct ReconnectionTests {
     try? await Task.sleep(for: .milliseconds(50))
 
     #expect(await recorder.states.isEmpty)
+    #expect(await active.saved.isEmpty)
+  }
+
+  @Test("ends a link iOS restored that the app didn't keep connected")
+  func endsALinkIOSRestoredThatTheAppDidntKeepConnected() async {
+    let other = DeviceId("B")
+    let active = FakeActiveConnectionStore(saved: [ActiveConnection(id: device, reconnectTimeoutMs: nil)])
+    let source = FakeConnectionSource()
+    await source.setRestoredLinks([device, other])
+    let coordinator = coordinator(source, active: active)
+
+    await coordinator.restore()
+
+    #expect(await source.endedRestoredLinks == [other])
+  }
+
+  @Test("keeps a link iOS restored when the app connects to it before Bluetooth is on")
+  func keepsALinkIOSRestoredWhenTheAppConnectsToItBeforeBluetoothIsOn() async throws {
+    let source = FakeConnectionSource()
+    await source.setRestoredLinks([device])
+    await source.holdReadiness()
+    let coordinator = coordinator(source)
+    let connecting = Task { try await coordinator.connect(device, options: ConnectOptions(autoReconnect: false)) }
+    await eventually { await source.heldReadiness == 1 }
+
+    await coordinator.restore()
+    await source.releaseReadiness()
+    await source.add(.succeed([heartRateService]))
+    try await connecting.value
+
+    #expect(await source.endedRestoredLinks.isEmpty)
+  }
+
+  @Test("disconnects a link iOS restored even before the restore ran")
+  func disconnectsALinkIOSRestoredEvenBeforeTheRestoreRan() async {
+    let active = FakeActiveConnectionStore(saved: [ActiveConnection(id: device, reconnectTimeoutMs: nil)])
+    let source = FakeConnectionSource()
+    await source.setRestoredLinks([device])
+    let coordinator = coordinator(source, active: active)
+
+    await coordinator.disconnect(device)
+
+    #expect(await source.restoredLinks.isEmpty)
     #expect(await active.saved.isEmpty)
   }
 

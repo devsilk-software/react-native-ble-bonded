@@ -2,29 +2,50 @@ import Foundation
 
 /// The in-process bus features publish domain events on (decision A2). The composition root creates one;
 /// a feature that reacts subscribes with `events()`. Publishing with nobody subscribed costs almost nothing.
-public actor EventBus {
-  private var subscribers: [UUID: AsyncStream<DomainEvent>.Continuation] = [:]
+///
+/// Subscribing, unsubscribing and publishing all go, in the order they happen, through one stream that a single
+/// task hands out, so a feature can subscribe synchronously, as when it's built, without missing what follows.
+public final class EventBus: Sendable {
+  private enum Message: Sendable {
+    case subscribe(UUID, AsyncStream<DomainEvent>.Continuation)
+    case unsubscribe(UUID)
+    case publish(DomainEvent)
+  }
 
-  public init() {}
+  private let inbox: AsyncStream<Message>.Continuation
 
-  public func publish(_ event: DomainEvent) {
-    for subscriber in subscribers.values {
-      subscriber.yield(event)
+  public init() {
+    let (messages, inbox) = AsyncStream<Message>.makeStream()
+    self.inbox = inbox
+    Task {
+      var subscribers: [UUID: AsyncStream<DomainEvent>.Continuation] = [:]
+      for await message in messages {
+        switch message {
+        case let .subscribe(id, subscriber): subscribers[id] = subscriber
+        case let .unsubscribe(id): subscribers[id] = nil
+        case let .publish(event): subscribers.values.forEach { $0.yield(event) }
+        }
+      }
     }
   }
 
-  /// Every event published from the moment this returns: the subscription is registered before it does.
+  deinit {
+    inbox.finish()
+  }
+
+  public func publish(_ event: DomainEvent) async {
+    inbox.yield(.publish(event))
+  }
+
+  /// Every event published from the moment this returns.
   public func events() -> AsyncStream<DomainEvent> {
     let (stream, continuation) = AsyncStream<DomainEvent>.makeStream()
     let id = UUID()
+    let inbox = self.inbox
     continuation.onTermination = { _ in
-      Task { await self.removeSubscriber(id) }
+      inbox.yield(.unsubscribe(id))
     }
-    subscribers[id] = continuation
+    inbox.yield(.subscribe(id, continuation))
     return stream
-  }
-
-  private func removeSubscriber(_ id: UUID) {
-    subscribers[id] = nil
   }
 }

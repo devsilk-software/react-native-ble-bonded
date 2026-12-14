@@ -42,6 +42,15 @@ public struct CoreBluetoothConnectionSource: ConnectionSource {
     await central.disconnect(identifier)
   }
 
+  public func keepRestored(_ id: DeviceId) async {
+    guard let identifier = UUID(uuidString: id.rawValue) else { return }
+    await central.keepRestored(identifier)
+  }
+
+  public func cancelRestored(keeping kept: Set<DeviceId>) async {
+    await central.cancelRestored(keeping: Set(kept.compactMap { UUID(uuidString: $0.rawValue) }))
+  }
+
   public func isConnected(_ id: DeviceId) async -> Bool {
     guard let identifier = UUID(uuidString: id.rawValue) else { return false }
     return await central.isConnected(identifier)

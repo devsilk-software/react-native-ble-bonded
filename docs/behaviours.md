@@ -95,10 +95,16 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - stops keeping a connection that ended without the app
 - continues the connections the app didn't end when it starts again
 - doesn't continue a connection the app ended before it was restored
+- ends a link iOS restored that the app didn't keep connected — iOS only
+- keeps a link iOS restored when the app connects to it before Bluetooth is on — iOS only
+- disconnects a link iOS restored even before the restore ran — iOS only
 - applies the options of a connect call to a connection that's already up
 - applies a connect call's options when another call connects the device first — iOS only
 - continues a connection after a restart with the priority the app chose — Android only
 - continues a connection after a restart with its own Android workarounds — Android only
+- continues a connection after a restart with the Android workarounds set for every connection — Android only
+- applies Android workarounds set after a restart to a continued connection's next reconnection — Android only
+- builds Android workarounds set after a restart on the built-in ones, not on those set before it — Android only
 - turns background connections on only when the app declares them — iOS only
 - publishes connection attempts, retries, connections and disconnections
 - maps platform disconnect errors to reasons
@@ -155,6 +161,8 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - says how many values it dropped when more arrived than it keeps
 - tells the app when notifications couldn't be switched back on before it subscribed again
 - drops a forgotten device's saved subscriptions
+- forgets a device's saved subscriptions even while they are still loading, and keeps the other devices'
+- forgets a device's saved subscriptions when the forget comes before they start loading
 - reports the most one write carries
 - cuts data to the maximum write length and sends the chunks in order
 - never writes more than 512 bytes at once, even when the connection allows more

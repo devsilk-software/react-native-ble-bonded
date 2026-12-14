@@ -138,7 +138,27 @@ val indicateOnlyCharacteristic = CharacteristicAddress(ServiceUuid.parse("180D")
 class FakeSubscriptionStore(
   @Volatile var saved: List<SavedSubscription> = emptyList(),
 ) : SubscriptionStore {
-  override suspend fun load(): List<SavedSubscription> = saved
+  /** While set, a load reads what is saved then waits until [releaseLoad], as a slow disk would. */
+  @Volatile private var hold: CompletableDeferred<Unit>? = null
+
+  @Volatile var isLoading = false
+
+  fun holdLoad() {
+    hold = CompletableDeferred()
+  }
+
+  fun releaseLoad() {
+    hold?.complete(Unit)
+    hold = null
+  }
+
+  override suspend fun load(): List<SavedSubscription> {
+    val read = saved
+    isLoading = true
+    hold?.await()
+    isLoading = false
+    return read
+  }
 
   override suspend fun save(subscriptions: List<SavedSubscription>) {
     saved = subscriptions

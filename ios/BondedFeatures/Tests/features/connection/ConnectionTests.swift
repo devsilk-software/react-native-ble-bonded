@@ -336,7 +336,7 @@ struct ConnectionTests {
   @Test("publishes connection attempts, retries, connections and disconnections")
   func publishesConnectionAttemptsRetriesConnectionsAndDisconnections() async throws {
     let bus = EventBus()
-    let published = await bus.events()
+    let published = bus.events()
     let coordinator = coordinator(FakeConnectionSource(outcomes: [.fail(transientFailure()), .succeed([])]), bus: bus)
 
     try await coordinator.connect(device)

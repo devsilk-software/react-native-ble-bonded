@@ -1,6 +1,7 @@
 package com.margelo.nitro.blebonded.mocks
 
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ActiveConnectionStore
+import com.margelo.nitro.blebonded.features.connection.application.interfaces.AndroidDefaultsStore
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ConnectionSource
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.PlatformDisconnect
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.RememberedDeviceStore
@@ -159,6 +160,17 @@ val heartRateService =
   )
 
 fun transientFailure() = BleError(BleError.Code.CONNECTION_FAILED, "GATT error", 133, operation = "connect")
+
+/** An [AndroidDefaultsStore] in memory, starting with what a previous launch saved. */
+class FakeAndroidDefaultsStore(
+  @Volatile var saved: AndroidConnectionOptions? = null,
+) : AndroidDefaultsStore {
+  override suspend fun load(): AndroidConnectionOptions? = saved
+
+  override suspend fun save(defaults: AndroidConnectionOptions) {
+    saved = defaults
+  }
+}
 
 /** An [ActiveConnectionStore] in memory, starting with what a previous launch saved. */
 class FakeActiveConnectionStore(

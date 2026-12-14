@@ -2,6 +2,7 @@ package com.margelo.nitro.blebonded.features.connection
 
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
 import com.margelo.nitro.blebonded.features.connection.domain.ActiveConnection
+import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOptions
 import com.margelo.nitro.blebonded.features.connection.domain.AndroidConnectionOverrides
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectOptions
 import com.margelo.nitro.blebonded.features.connection.domain.ConnectionPriority
@@ -14,6 +15,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.ServiceCacheRefres
 import com.margelo.nitro.blebonded.features.connection.domain.isBondRemoved
 import com.margelo.nitro.blebonded.mocks.ConnectionRecorder
 import com.margelo.nitro.blebonded.mocks.FakeActiveConnectionStore
+import com.margelo.nitro.blebonded.mocks.FakeAndroidDefaultsStore
 import com.margelo.nitro.blebonded.mocks.FakeConnectionSource
 import com.margelo.nitro.blebonded.mocks.FakeRememberedDeviceStore
 import com.margelo.nitro.blebonded.mocks.eventually
@@ -42,8 +44,12 @@ private val services = listOf(heartRateService)
 
 private fun background() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-private fun coordinator(source: FakeConnectionSource, bus: EventBus = EventBus(), active: FakeActiveConnectionStore = FakeActiveConnectionStore()) =
-  ConnectionCoordinator(source, bus, background(), FakeRememberedDeviceStore(), active, RetryPolicy(directAttempts = 2)) { 5_000 }
+private fun coordinator(
+  source: FakeConnectionSource,
+  bus: EventBus = EventBus(),
+  active: FakeActiveConnectionStore = FakeActiveConnectionStore(),
+  defaults: FakeAndroidDefaultsStore = FakeAndroidDefaultsStore(),
+) = ConnectionCoordinator(source, bus, background(), FakeRememberedDeviceStore(), active, defaults, RetryPolicy(directAttempts = 2)) { 5_000 }
 
 /** A connected device that then dropped, with the coordinator reconnecting. */
 private suspend fun dropped(source: FakeConnectionSource, options: ConnectOptions = ConnectOptions()): Pair<ConnectionCoordinator, ConnectionRecorder> {
@@ -331,6 +337,68 @@ class ReconnectionTest : BehaviorSpec({
 
       source.options.last().refreshServiceCache shouldBe ServiceCacheRefresh.ALWAYS
       source.options.last().mtu shouldBe 247
+    }
+
+    then("continues a connection after a restart with the Android workarounds set for every connection") {
+      val active = FakeActiveConnectionStore()
+      val defaults = FakeAndroidDefaultsStore()
+      val before = coordinator(FakeConnectionSource(outcomes = listOf(Result.success(services))), active = active, defaults = defaults)
+      before.configureAndroid(AndroidConnectionOverrides(mtu = 0, discoveryDelayMs = 0))
+      before.connect(device)
+      eventually { defaults.saved != null }
+
+      // A new start begins with the built-in workarounds: the restore comes before the app configures again.
+      val source = FakeConnectionSource()
+      val coordinator = coordinator(source, active = FakeActiveConnectionStore(active.saved), defaults = FakeAndroidDefaultsStore(defaults.saved))
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.restore()
+      eventually { recorder.states.lastOrNull() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+
+      source.options.last().mtu shouldBe 0
+      source.options.last().discoveryDelayMs shouldBe 0
+    }
+
+    then("applies Android workarounds set after a restart to a continued connection's next reconnection") {
+      val saved = AndroidConnectionOptions(mtu = 0)
+      val source = FakeConnectionSource()
+      val coordinator =
+        coordinator(source, active = FakeActiveConnectionStore(listOf(ActiveConnection(device, null))), defaults = FakeAndroidDefaultsStore(saved))
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.restore()
+      eventually { recorder.states.lastOrNull() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+
+      coordinator.configureAndroid(AndroidConnectionOverrides(mtu = 185))
+      source.drop(device, lost)
+      eventually { recorder.states.last() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+
+      source.options.map { it.mtu } shouldBe listOf(0, 185)
+    }
+
+    then("builds Android workarounds set after a restart on the built-in ones, not on those set before it") {
+      val defaults = FakeAndroidDefaultsStore(AndroidConnectionOptions(discoveryDelayMs = 0))
+      val source = FakeConnectionSource()
+      val coordinator = coordinator(source, active = FakeActiveConnectionStore(listOf(ActiveConnection(device, null))), defaults = defaults)
+      val recorder = ConnectionRecorder(coordinator.changes())
+      coordinator.restore()
+      eventually { recorder.states.lastOrNull() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+
+      coordinator.configureAndroid(AndroidConnectionOverrides(mtu = 185))
+      source.drop(device, lost)
+      eventually { recorder.states.last() == ConnectionState.RECONNECTING }
+      source.add(Result.success(services))
+      eventually { recorder.states.last() == ConnectionState.CONNECTED }
+      eventually { defaults.saved == AndroidConnectionOptions(mtu = 185) }
+
+      source.options.map { it.discoveryDelayMs to it.mtu } shouldBe listOf(0L to 517, 600L to 185)
+      defaults.saved shouldBe AndroidConnectionOptions(mtu = 185)
     }
 
     then("tells a removed bond from other failures") {

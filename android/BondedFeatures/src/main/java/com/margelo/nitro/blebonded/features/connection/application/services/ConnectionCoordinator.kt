@@ -1,6 +1,7 @@
 package com.margelo.nitro.blebonded.features.connection.application.services
 
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ActiveConnectionStore
+import com.margelo.nitro.blebonded.features.connection.application.interfaces.AndroidDefaultsStore
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.ConnectionSource
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.PlatformDisconnect
 import com.margelo.nitro.blebonded.features.connection.application.interfaces.RememberedDeviceStore
@@ -54,6 +55,7 @@ class ConnectionCoordinator(
   private val scope: CoroutineScope,
   private val store: RememberedDeviceStore,
   private val activeStore: ActiveConnectionStore,
+  private val defaultsStore: AndroidDefaultsStore,
   private val retry: RetryPolicy = RetryPolicy(),
   /** Nanoseconds that keep counting while the phone sleeps, to tell how long a connection lasted. */
   private val elapsedNanos: () -> Long = System::nanoTime,
@@ -81,6 +83,15 @@ class ConnectionCoordinator(
   /** The workarounds every connection uses unless its own options say otherwise. */
   @Volatile var androidDefaults = AndroidConnectionOptions()
     private set
+  private val configuring = Any()
+  private var isConfigured = false
+
+  /**
+   * The workarounds the app set before this start, loaded by the restore. Only the connections it continues use them,
+   * until the app sets workarounds again, which start from the built-in ones like at any start.
+   */
+  @Volatile private var savedDefaults: AndroidConnectionOptions? = null
+  private val savingDefaults = Mutex()
 
   private class Entry {
     var name: String? = null
@@ -108,11 +119,32 @@ class ConnectionCoordinator(
 
     /** The priority the app chose, applied again after each reconnection; a new `connect()` starts without one. */
     var priority: ConnectionPriority? = null
+
+    /** Continued by the restore, and not connected again by the app since. */
+    var isRestored = false
   }
 
   fun configureAndroid(overrides: AndroidConnectionOverrides) {
-    androidDefaults = androidDefaults.with(overrides)
+    synchronized(configuring) {
+      androidDefaults = androidDefaults.with(overrides)
+      isConfigured = true
+    }
+    scope.launch { saveDefaults() }
   }
+
+  /** Saves the workarounds as they are once the previous save has finished, so the last one set is the one kept. */
+  private suspend fun saveDefaults() {
+    savingDefaults.withLock { defaultsStore.save(androidDefaults) }
+  }
+
+  private suspend fun loadDefaults() {
+    savedDefaults = defaultsStore.load()
+  }
+
+  private fun defaults(isRestored: Boolean): AndroidConnectionOptions =
+    synchronized(configuring) {
+      if (isRestored && !isConfigured) savedDefaults ?: androidDefaults else androidDefaults
+    }
 
   /** Disconnects the device and forgets it. The system's pairing stays. */
   suspend fun forget(id: DeviceId) {
@@ -132,6 +164,8 @@ class ConnectionCoordinator(
    */
   suspend fun restore() {
     loadRemembered()
+    // Before reconnecting: the app sets the workarounds only once its JavaScript runs, after the restore.
+    loadDefaults()
     watchDisconnections()
     loadActive()
     val reconnections =
@@ -149,6 +183,7 @@ class ConnectionCoordinator(
           entry.attempt = reconnection
           entry.options = options
           entry.priority = connection.priority
+          entry.isRestored = true
           emit(connection.id, entry)
           reconnection
         }
@@ -249,6 +284,7 @@ class ConnectionCoordinator(
         entry.attempt ?: scope.async(start = CoroutineStart.LAZY) { run(id, options) }.also {
           isNew = true
           entry.attempt = it
+          entry.isRestored = false
           entry.name = source.name(id) ?: entry.name
           entry.state = ConnectionState.CONNECTING
           emit(id, entry)
@@ -378,7 +414,7 @@ class ConnectionCoordinator(
    */
   private suspend fun run(id: DeviceId, options: ConnectOptions, isReconnecting: Boolean = false, drop: Disconnect? = null): List<GattService> {
     val started = System.currentTimeMillis()
-    val android = androidDefaults.with(options.android)
+    val android = defaults(lock.withLock { devices[id]?.isRestored == true }).with(options.android)
     if (isReconnecting) {
       // Published from here, in order, so diagnostics never show `reconnecting` after what ended it.
       drop?.let { publish(it, id) }

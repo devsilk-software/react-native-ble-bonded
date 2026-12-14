@@ -89,7 +89,7 @@ public actor DiagnosticsRecorder {
       log = EventLog(capacity: log.capacity, events: stored + log.events)
       hasLoaded = true
     }
-    let events = await bus.events()
+    let events = bus.events()
     recording = Task { [weak self] in
       for await event in events {
         await self?.record(event)

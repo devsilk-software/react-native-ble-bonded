@@ -27,6 +27,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 private val device = DeviceId("A")
 private val saved = SavedSubscription(device, testCharacteristic, isIndication = false)
+private val otherSaved = SavedSubscription(DeviceId("B"), testCharacteristic, isIndication = false)
 
 private fun source() =
   FakeCharacteristicSource(mapOf(testCharacteristic to listOf(CharacteristicProperty.READ, CharacteristicProperty.NOTIFY)))
@@ -130,6 +131,41 @@ class RestoredSubscriptionTest : BehaviorSpec({
       eventually { store.saved.isEmpty() }
 
       store.saved shouldBe emptyList()
+    }
+
+    then("forgets a device's saved subscriptions even while they are still loading, and keeps the other devices'") {
+      val store = FakeSubscriptionStore(listOf(saved, otherSaved)).apply { holdLoad() }
+      val bus = EventBus()
+      val source = source()
+      val registry = registry(source, store, bus)
+      val restoring = CoroutineScope(Dispatchers.Default).launch { registry.restore() }
+      eventually { store.isLoading }
+
+      bus.publish(DomainEvent(DomainEvent.Kind.FORGOTTEN, device))
+      delay(20)
+      store.releaseLoad()
+      restoring.join()
+      eventually { store.saved == listOf(otherSaved) }
+
+      store.saved shouldBe listOf(otherSaved)
+      // Nothing of the forgotten device came back, so subscribing again asks the device.
+      registry.subscribe(testCharacteristic, device)
+      source.switchAttempts.get() shouldBe 1
+    }
+
+    then("forgets a device's saved subscriptions when the forget comes before they start loading") {
+      val store = FakeSubscriptionStore(listOf(saved, otherSaved))
+      val bus = EventBus()
+      val source = source()
+      val registry = registry(source, store, bus)
+
+      bus.publish(DomainEvent(DomainEvent.Kind.FORGOTTEN, device))
+      registry.restore()
+      eventually { store.saved == listOf(otherSaved) }
+
+      store.saved shouldBe listOf(otherSaved)
+      registry.subscribe(testCharacteristic, device)
+      source.switchAttempts.get() shouldBe 1
     }
   }
 })

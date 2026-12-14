@@ -96,6 +96,9 @@ public actor ConnectionCoordinator {
         $0.options = options
       }
     }
+    // iOS hands back every link the app had, including those opened without autoReconnect and those the app ended
+    // before this ran; nothing would report them, so they mustn't stay up.
+    await source.cancelRestored(keeping: Set(devices.filter { $0.value.state != .disconnected }.keys))
   }
 
   /// Loads the saved connections once, before anything changes them; every caller waits for the same load, so a
@@ -196,6 +199,8 @@ public actor ConnectionCoordinator {
   /// Connects and discovers the device's services; returns once it's ready. Returns at once when it's already
   /// connected, and shares the running attempt when one is under way, a reconnection included. Throws a `BleError`.
   public func connect(_ id: DeviceId, options: ConnectOptions = ConnectOptions()) async throws {
+    // First, since the device has no entry until Bluetooth is ready, and a restore meanwhile would end its link.
+    await source.keepRestored(id)
     await loadRemembered()
     await loadActive()
     await watchDisconnections()
@@ -269,9 +274,10 @@ public actor ConnectionCoordinator {
   public func disconnect(_ id: DeviceId) async {
     await loadActive()
     guard let entry = devices[id] else {
-      // Not restored yet: it mustn't be.
+      // Not restored yet: it mustn't be, and iOS may already have handed its link back.
       markActive(id, nil)
       await saveActive()
+      await source.disconnect(id)
       return
     }
     if let attempt = entry.attempt {

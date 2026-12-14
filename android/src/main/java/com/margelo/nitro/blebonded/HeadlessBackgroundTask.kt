@@ -10,6 +10,7 @@ import com.facebook.react.common.LifecycleState
 import com.facebook.react.interfaces.TaskInterface
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
+import java.lang.ref.WeakReference
 
 /**
  * Runs the app's background task, `ble.setBackgroundTask()`, through React Native's Headless JS when Android starts
@@ -28,6 +29,11 @@ internal object HeadlessBackgroundTask {
   // The React start in progress, if any; once it's done, a later wake without React starts it again.
   private var starting: TaskInterface<Void>? = null
   private var listener: ReactInstanceEventListener? = null
+
+  // The task Bonded started last, with its context, since task IDs count from 1 again in each context; weak, so a
+  // destroyed context isn't kept. Used on the main thread only.
+  private var taskContext: WeakReference<ReactContext>? = null
+  private var taskId = 0
 
   fun setHasTask(context: Context, hasTask: Boolean) {
     context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(HAS_TASK, hasTask).apply()
@@ -67,7 +73,10 @@ internal object HeadlessBackgroundTask {
   private fun runIfNoScreen(context: ReactContext) {
     if (!context.hasActiveReactInstance()) return
     val tasks = HeadlessJsTaskContext.getInstance(context)
-    if (context.lifecycleState == LifecycleState.RESUMED || tasks.hasActiveTasks()) return
-    tasks.startTask(HeadlessJsTaskConfig(TASK_KEY, Arguments.createMap(), 0, false))
+    // Only Bonded's own task counts: other libraries' Headless JS tasks, such as a push handler, may be running.
+    val isRunning = taskContext?.get() === context && tasks.isTaskRunning(taskId)
+    if (context.lifecycleState == LifecycleState.RESUMED || isRunning) return
+    taskId = tasks.startTask(HeadlessJsTaskConfig(TASK_KEY, Arguments.createMap(), 0, false))
+    taskContext = WeakReference(context)
   }
 }

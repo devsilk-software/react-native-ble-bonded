@@ -164,7 +164,7 @@ class CompositionRoot private constructor(
     // Before anything connects, so it sees every connection the restore brings back.
     KeepAlive(AndroidConnectionService(context), SystemBackgroundEnvironment(foreground), bus, scope).start()
     DisassociateForgotten(disassociate, bus, scope).start()
-    // Subscriptions first, so they listen before the restored connections come up (decision A12).
+    // Subscriptions first, so the restored connections find them loaded (decision A12).
     scope.launch {
       subscriptions.restore()
       connections.restore()

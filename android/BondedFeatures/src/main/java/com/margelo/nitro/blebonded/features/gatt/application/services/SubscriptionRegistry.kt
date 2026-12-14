@@ -41,7 +41,6 @@ class SubscriptionRegistry(
   private val lock = Mutex()
   private var nextId = 1
   private val entries = HashMap<Int, SubscriptionEntry>()
-  private var isListening = false
 
   /** Held through each save, which writes the list as it is then, so saves never land out of order. */
   private val saving = Mutex()
@@ -49,6 +48,12 @@ class SubscriptionRegistry(
   /** Held through the load of the saved subscriptions, so every caller waits for it and nothing saves before it. */
   private val loading = Mutex()
   private var hasLoaded = false
+
+  init {
+    // From the moment it exists, so an event published before the restore runs, such as a forget, isn't missed.
+    scope.launch(start = CoroutineStart.UNDISPATCHED) { source.notifications().collect { deliver(it) } }
+    scope.launch(start = CoroutineStart.UNDISPATCHED) { bus.events().collect { handle(it) } }
+  }
 
   private class SubscriptionEntry(val device: DeviceId, val address: CharacteristicAddress, val isIndication: Boolean, bufferLimit: Int) {
     /** Where values go; null while nothing in the app listens, when they wait in [buffer]. */
@@ -65,7 +70,6 @@ class SubscriptionRegistry(
    * feature restores the connections.
    */
   suspend fun restore() {
-    listen()
     loadSaved()
   }
 
@@ -92,7 +96,6 @@ class SubscriptionRegistry(
    * characteristic has one, or the usual checks' errors.
    */
   suspend fun subscribe(address: CharacteristicAddress, id: DeviceId): Subscription {
-    listen()
     loadSaved()
     lock.withLock {
       val existing = entries.entries.firstOrNull { (_, entry) -> entry.device == id && entry.address == address }
@@ -177,15 +180,6 @@ class SubscriptionRegistry(
   }
 
   private fun isSubscribed(address: CharacteristicAddress, id: DeviceId) = entries.values.any { it.device == id && it.address == address }
-
-  private suspend fun listen() {
-    lock.withLock {
-      if (isListening) return
-      isListening = true
-    }
-    scope.launch(start = CoroutineStart.UNDISPATCHED) { source.notifications().collect { deliver(it) } }
-    scope.launch(start = CoroutineStart.UNDISPATCHED) { bus.events().collect { handle(it) } }
-  }
 
   private suspend fun deliver(notification: CharacteristicNotification) {
     lock.withLock {

@@ -152,5 +152,20 @@ class RestoredSubscriptionTest : BehaviorSpec({
       registry.subscribe(testCharacteristic, device)
       source.switchAttempts.get() shouldBe 1
     }
+
+    then("forgets a device's saved subscriptions when the forget comes before they start loading") {
+      val store = FakeSubscriptionStore(listOf(saved, otherSaved))
+      val bus = EventBus()
+      val source = source()
+      val registry = registry(source, store, bus)
+
+      bus.publish(DomainEvent(DomainEvent.Kind.FORGOTTEN, device))
+      registry.restore()
+      eventually { store.saved == listOf(otherSaved) }
+
+      store.saved shouldBe listOf(otherSaved)
+      registry.subscribe(testCharacteristic, device)
+      source.switchAttempts.get() shouldBe 1
+    }
   }
 })

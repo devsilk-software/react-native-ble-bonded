@@ -34,6 +34,7 @@ public final class CompositionRoot: Sendable {
   public let createBond: CreateBond
 
   private let central: BluetoothCentral
+  private let subscriptionsRestored: Task<Void, Never>
   private let configure: ConfigureDiagnostics
   private let publishers: EventPublishers
   private let transitions = Transitions()
@@ -100,9 +101,12 @@ public final class CompositionRoot: Sendable {
     createBond = CreateBond(source: CoreBluetoothBondSource(central: central), bus: bus)
 
     // What the app left connected and subscribed when it last stopped continues now, before JavaScript asks: the
-    // subscriptions first, so they're there to switch back on when each device connects.
+    // subscriptions first, so they're there to switch back on when each device connects, and to take the values a
+    // restored link delivers as soon as Core Bluetooth starts.
+    let subscriptionsRestored = Task { await subscriptions.restore() }
+    self.subscriptionsRestored = subscriptionsRestored
     Task {
-      await subscriptions.restore()
+      await subscriptionsRestored.value
       await connections.restore()
     }
 
@@ -113,11 +117,16 @@ public final class CompositionRoot: Sendable {
   }
 
   /// Starts Bonded when the app loads it: creating the root restores what the app left connected and subscribed, and
-  /// with background connections declared, Core Bluetooth starts now to hand back the connections iOS kept, as long
-  /// as the user has allowed Bluetooth, so this never prompts. Calling it again does nothing.
+  /// with background connections declared, Core Bluetooth starts once the subscriptions are back to hand back the
+  /// connections iOS kept, as long as the user has allowed Bluetooth, so this never prompts. Calling it again does
+  /// nothing.
   public func start() {
     let central = self.central
-    Task { await central.activateForRestoring() }
+    let subscriptionsRestored = self.subscriptionsRestored
+    Task {
+      await subscriptionsRestored.value
+      await central.activateForRestoring()
+    }
   }
 
   /// Turns diagnostics on or off. While on, Bonded observes the features natively, even without a JavaScript

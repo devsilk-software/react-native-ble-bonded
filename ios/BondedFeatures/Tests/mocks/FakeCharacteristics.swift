@@ -122,13 +122,31 @@ actor FakeCharacteristicSource: CharacteristicSource {
 /// A `SubscriptionStore` that keeps what's saved in memory.
 actor FakeSubscriptionStore: SubscriptionStore {
   private(set) var saved: [SavedSubscription]
+  /// While true, a load waits until `releaseLoads()`, then reads what's saved then; `heldLoads` counts the waiting.
+  private var isHoldingLoads = false
+  private(set) var heldLoads = 0
+  private var heldContinuations: [CheckedContinuation<Void, Never>] = []
 
   init(saved: [SavedSubscription] = []) {
     self.saved = saved
   }
 
-  func load() async -> [SavedSubscription] { saved }
+  func load() async -> [SavedSubscription] {
+    if isHoldingLoads {
+      heldLoads += 1
+      await withCheckedContinuation { heldContinuations.append($0) }
+    }
+    return saved
+  }
+
   func save(_ subscriptions: [SavedSubscription]) async { saved = subscriptions }
+
+  func holdLoads() { isHoldingLoads = true }
+  func releaseLoads() {
+    isHoldingLoads = false
+    heldContinuations.forEach { $0.resume() }
+    heldContinuations = []
+  }
 }
 
 let testCharacteristic = CharacteristicAddress(service: ServiceUuid("B0ED0001-0000-4000-8000-00000000B0ED")!, characteristic: CharacteristicUuid("2A37")!)

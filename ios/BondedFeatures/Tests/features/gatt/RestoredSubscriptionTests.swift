@@ -109,4 +109,30 @@ struct RestoredSubscriptionTests {
 
     #expect(await store.saved.isEmpty)
   }
+
+  @Test("forgets a device's saved subscriptions even while they are still loading, and keeps the other devices'")
+  func forgetsADevicesSavedSubscriptionsEvenWhileTheyAreStillLoading() async throws {
+    let source = source()
+    let store = FakeSubscriptionStore(saved: [saved(), savedOnOtherDevice()])
+    await store.holdLoads()
+    let bus = EventBus()
+    let registry = SubscriptionRegistry(source: source, bus: bus, store: store)
+    let restoring = Task { await registry.restore() }
+    await eventually { await store.heldLoads == 1 }
+
+    await bus.publish(DomainEvent(kind: .forgotten, deviceId: device))
+    try? await Task.sleep(for: .milliseconds(20))
+    await store.releaseLoads()
+    await restoring.value
+    await eventually { await store.saved == [savedOnOtherDevice()] }
+
+    #expect(await store.saved == [savedOnOtherDevice()])
+    // Had the load put it back, subscribing would take it over without asking the device.
+    _ = try await registry.subscribe(to: testCharacteristic, on: device)
+    #expect(await source.switchAttempts == 1)
+  }
+
+  private func savedOnOtherDevice() -> SavedSubscription {
+    SavedSubscription(device: DeviceId("B"), address: testCharacteristic, isIndication: false)
+  }
 }

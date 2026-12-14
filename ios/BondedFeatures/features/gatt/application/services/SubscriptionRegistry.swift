@@ -193,6 +193,8 @@ public actor SubscriptionRegistry {
         }
       }
     case .forgotten:
+      // A load still under way would put the device's subscriptions back, and a save before it would erase the rest.
+      await loadSaved()
       for (subscription, entry) in entries where entry.device == device {
         entries[subscription] = nil
         entry.continuation?.yield(.ended)

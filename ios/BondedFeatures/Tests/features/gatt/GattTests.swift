@@ -121,7 +121,7 @@ struct GattTests {
   @Test("publishes each operation for diagnostics")
   func publishesEachOperationForDiagnostics() async throws {
     let bus = EventBus()
-    let published = await bus.events()
+    let published = bus.events()
     let source = source()
 
     _ = try await ReadCharacteristic(source: source, bus: bus)(testCharacteristic, on: device)

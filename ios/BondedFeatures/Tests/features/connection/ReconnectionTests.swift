@@ -202,7 +202,7 @@ struct ReconnectionTests {
   @Test("publishes the drop and the reconnection")
   func publishesTheDropAndTheReconnection() async throws {
     let bus = EventBus()
-    let published = await bus.events()
+    let published = bus.events()
     let source = FakeConnectionSource(outcomes: [.succeed([heartRateService])])
     let coordinator = coordinator(source, bus: bus)
     try await coordinator.connect(device)

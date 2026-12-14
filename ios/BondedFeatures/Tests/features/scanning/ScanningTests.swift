@@ -174,7 +174,7 @@ struct ScanningTests {
   @Test("publishes when a scan starts and stops")
   func publishesWhenAScanStartsAndStops() async throws {
     let bus = EventBus()
-    let published = await bus.events()
+    let published = bus.events()
     let coordinator = coordinator(bus: bus)
 
     let session = try await coordinator.start(ScanRequest())

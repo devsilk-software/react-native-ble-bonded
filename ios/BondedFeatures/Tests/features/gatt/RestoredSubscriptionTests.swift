@@ -132,6 +132,22 @@ struct RestoredSubscriptionTests {
     #expect(await source.switchAttempts == 1)
   }
 
+  @Test("forgets a device's saved subscriptions when the forget comes before they start loading")
+  func forgetsADevicesSavedSubscriptionsWhenTheForgetComesBeforeTheyStartLoading() async throws {
+    let source = source()
+    let store = FakeSubscriptionStore(saved: [saved(), savedOnOtherDevice()])
+    let bus = EventBus()
+    let registry = SubscriptionRegistry(source: source, bus: bus, store: store)
+
+    await bus.publish(DomainEvent(kind: .forgotten, deviceId: device))
+    await registry.restore()
+    await eventually { await store.saved == [savedOnOtherDevice()] }
+
+    #expect(await store.saved == [savedOnOtherDevice()])
+    _ = try await registry.subscribe(to: testCharacteristic, on: device)
+    #expect(await source.switchAttempts == 1)
+  }
+
   private func savedOnOtherDevice() -> SavedSubscription {
     SavedSubscription(device: DeviceId("B"), address: testCharacteristic, isIndication: false)
   }

@@ -6,7 +6,8 @@ import Foundation
 /// the app started again, keeps every value it receives until the app subscribes again (decision A12).
 public actor SubscriptionRegistry {
   private let source: any CharacteristicSource
-  private let bus: EventBus
+  /// Subscribed when the registry is built, so a forget published before it starts listening still reaches it.
+  private let events: AsyncStream<DomainEvent>
   private let store: any SubscriptionStore
   private let bufferLimit: Int
   private var nextId = 1
@@ -30,7 +31,7 @@ public actor SubscriptionRegistry {
 
   public init(source: any CharacteristicSource, bus: EventBus, store: any SubscriptionStore, bufferLimit: Int = ValueBuffer.defaultLimit) {
     self.source = source
-    self.bus = bus
+    events = bus.events()
     self.store = store
     self.bufferLimit = bufferLimit
   }
@@ -147,7 +148,7 @@ public actor SubscriptionRegistry {
     guard !isListening else { return }
     isListening = true
     let notifications = await source.notifications()
-    let events = await bus.events()
+    let events = self.events
     Task { [weak self] in
       for await notification in notifications {
         await self?.deliver(notification)

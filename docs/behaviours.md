@@ -155,6 +155,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - says how many values it dropped when more arrived than it keeps
 - tells the app when notifications couldn't be switched back on before it subscribed again
 - drops a forgotten device's saved subscriptions
+- forgets a device's saved subscriptions even while they are still loading, and keeps the other devices'
 - reports the most one write carries
 - cuts data to the maximum write length and sends the chunks in order
 - never writes more than 512 bytes at once, even when the connection allows more

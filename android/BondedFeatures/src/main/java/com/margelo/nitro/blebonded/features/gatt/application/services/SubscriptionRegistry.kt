@@ -215,6 +215,9 @@ class SubscriptionRegistry(
         }
       }
       DomainEvent.Kind.FORGOTTEN -> {
+        // A load still running would bring the forgotten device's subscriptions back, and a save before it would
+        // write only what had loaded, erasing the other devices'.
+        loadSaved()
         lock.withLock {
           entries.entries.removeAll { (_, entry) ->
             (entry.device == device).also {

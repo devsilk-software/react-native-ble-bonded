@@ -27,7 +27,26 @@ actor FakeConnectionSource: ConnectionSource {
 
   var attemptCount: Int { modes.count }
 
-  func readiness() async -> ConnectionReadiness { currentReadiness }
+  func readiness() async -> ConnectionReadiness {
+    if isHoldingReadiness {
+      heldReadiness += 1
+      await withCheckedContinuation { heldReadinessContinuations.append($0) }
+    }
+    return currentReadiness
+  }
+
+  /// While true, readiness waits until `releaseReadiness()`, as iOS does until Bluetooth reports its state;
+  /// `heldReadiness` counts the waiting.
+  private var isHoldingReadiness = false
+  private(set) var heldReadiness = 0
+  private var heldReadinessContinuations: [CheckedContinuation<Void, Never>] = []
+
+  func holdReadiness() { isHoldingReadiness = true }
+  func releaseReadiness() {
+    isHoldingReadiness = false
+    heldReadinessContinuations.forEach { $0.resume() }
+    heldReadinessContinuations = []
+  }
 
   func attempt(_ id: DeviceId, mode: ConnectMode) async throws -> [GattService] {
     modes.append(mode)
@@ -60,7 +79,25 @@ actor FakeConnectionSource: ConnectionSource {
 
   func disconnect(_ id: DeviceId) async {
     disconnectCount += 1
+    restoredLinks.remove(id)
     if let disconnectPause { try? await Task.sleep(for: disconnectPause) }
+  }
+
+  /// The links the platform handed back when it relaunched the app, and those `cancelRestored` ended.
+  private(set) var restoredLinks: Set<DeviceId> = []
+  private(set) var endedRestoredLinks: [DeviceId] = []
+
+  func setRestoredLinks(_ ids: Set<DeviceId>) {
+    restoredLinks = ids
+  }
+
+  func keepRestored(_ id: DeviceId) async {
+    restoredLinks.remove(id)
+  }
+
+  func cancelRestored(keeping kept: Set<DeviceId>) async {
+    endedRestoredLinks += restoredLinks.subtracting(kept).sorted { $0.rawValue < $1.rawValue }
+    restoredLinks = []
   }
 
   /// How long a disconnect takes, for tests of what happens meanwhile.

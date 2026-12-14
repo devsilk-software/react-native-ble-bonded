@@ -9,6 +9,13 @@ public protocol ConnectionSource: Sendable {
   /// Disconnects a connected device and returns once it has.
   func disconnect(_ id: DeviceId) async
 
+  /// Keeps the connection the platform handed back for the device when it relaunched the app, if any, whatever
+  /// `cancelRestored` is told.
+  func keepRestored(_ id: DeviceId) async
+
+  /// Ends the connections the platform handed back when it relaunched the app, except `kept`, as soon as it can.
+  func cancelRestored(keeping kept: Set<DeviceId>) async
+
   /// Whether the platform holds a connection to the device right now.
   func isConnected(_ id: DeviceId) async -> Bool
 

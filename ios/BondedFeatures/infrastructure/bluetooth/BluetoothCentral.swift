@@ -28,6 +28,16 @@ public actor BluetoothCentral {
   /// Peripherals connected or being connected. Tracked here because when Bluetooth goes off, Core Bluetooth marks
   /// every peripheral disconnected without telling each one.
   private var connections: Set<UUID> = []
+  /// Peripherals iOS handed back at relaunch that the app hasn't taken over yet, and those to keep of them, once
+  /// told; the others are cancelled as soon as both are known and Bluetooth is on.
+  private var restored: Set<UUID> = []
+  private var keptOfRestored: Set<UUID>?
+  /// Peripherals the app asked to connect, which a restored link is never cancelled for.
+  private var keptByApp: Set<UUID> = []
+  /// Restored peripherals cancelled and not yet disconnected, and whether each was connected or still connecting.
+  /// A connect waits for a connected one to go down; a connecting one may never report, so its report is ignored
+  /// whenever it comes before the peripheral connects again.
+  private var cancellingRestored: [UUID: CBPeripheralState] = [:]
   private var connectWaiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
   private var disconnectWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
   private var serviceWaiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
@@ -162,6 +172,11 @@ public actor BluetoothCentral {
     peripherals[identifier] = peripheral
     peripheral.delegate = delegate
     connections.insert(identifier)
+    restored.remove(identifier)
+    if cancellingRestored[identifier] == .connected {
+      await withCheckedContinuation { disconnectWaiters[identifier, default: []].append($0) }
+      guard state == .poweredOn else { throw CentralError.notReady }
+    }
     if peripheral.state == .connected { return }
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
@@ -202,11 +217,39 @@ public actor BluetoothCentral {
 
   /// Disconnects a peripheral and returns once it has, or at once when it isn't connected.
   public func disconnect(_ identifier: UUID) async {
-    guard let manager, let peripheral = peripherals[identifier], peripheral.state != .disconnected else { return }
+    // Before Bluetooth is on, as just after a relaunch, Core Bluetooth would ignore the cancel and never answer.
+    guard let manager, state == .poweredOn, let peripheral = peripherals[identifier], peripheral.state != .disconnected else { return }
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
       disconnectWaiters[identifier, default: []].append(continuation)
       manager.cancelPeripheralConnection(peripheral)
     }
+  }
+
+  /// Keeps the link iOS handed back at relaunch for a peripheral the app asks to connect, whatever
+  /// `cancelRestored` is told.
+  public func keepRestored(_ identifier: UUID) {
+    keptByApp.insert(identifier)
+    restored.remove(identifier)
+  }
+
+  /// Cancels the peripherals iOS handed back at relaunch, except `kept` and those the app asked to connect, as soon
+  /// as Bluetooth is on; those handed back later are decided the same way.
+  public func cancelRestored(keeping kept: Set<UUID>) {
+    keptOfRestored = kept
+    cancelUnkeptRestored()
+  }
+
+  private func cancelUnkeptRestored() {
+    // Before Bluetooth is on, Core Bluetooth ignores a cancel.
+    guard let kept = keptOfRestored, let manager, state == .poweredOn else { return }
+    for identifier in restored.subtracting(kept).subtracting(keptByApp) {
+      connections.remove(identifier)
+      if let peripheral = peripherals[identifier] {
+        cancellingRestored[identifier] = peripheral.state
+        manager.cancelPeripheralConnection(peripheral)
+      }
+    }
+    restored.removeAll()
   }
 
   /// Every disconnection of a connected peripheral that `disconnect` didn't cause, from the moment this returns.
@@ -267,14 +310,25 @@ public actor BluetoothCentral {
         peripheral.delegate = delegate
         if peripheral.state == .connected || peripheral.state == .connecting {
           connections.insert(peripheral.identifier)
+          restored.insert(peripheral.identifier)
         }
       }
+      cancelUnkeptRestored()
     case let .connected(identifier):
-      connectWaiters.removeValue(forKey: identifier)?.resume()
+      // Only a connect the app started makes a disconnection from now on a real one: a restored link being cancelled
+      // may still report connecting late, and its cancel's disconnection must stay absorbed.
+      guard let waiter = connectWaiters.removeValue(forKey: identifier) else { return }
+      cancellingRestored[identifier] = nil
+      waiter.resume()
     case let .failedToConnect(identifier, error):
       connections.remove(identifier)
       fail(identifier, with: CentralError.platform(error))
     case let .disconnected(identifier, error):
+      if cancellingRestored.removeValue(forKey: identifier) != nil {
+        // The cancel of a restored link the app didn't keep: nobody reported it, and a connect may wait for it.
+        disconnectWaiters.removeValue(forKey: identifier)?.forEach { $0.resume() }
+        return
+      }
       connections.remove(identifier)
       let wasRequested = disconnectWaiters[identifier] != nil
       disconnectWaiters.removeValue(forKey: identifier)?.forEach { $0.resume() }
@@ -312,6 +366,10 @@ public actor BluetoothCentral {
 
   /// Bluetooth left the powered-on state: Core Bluetooth drops every connection without telling each one.
   private func dropConnections() {
+    for identifier in cancellingRestored.keys {
+      disconnectWaiters.removeValue(forKey: identifier)?.forEach { $0.resume() }
+    }
+    cancellingRestored.removeAll()
     let dropped = connections
     connections.removeAll()
     for identifier in dropped {
@@ -891,6 +949,8 @@ public actor BluetoothCentral {
         discoveries?.finish()
         discoveries = nil
         dropConnections()
+      } else {
+        cancelUnkeptRestored()
       }
       hasReceivedState = true
       let waiters = stateWaiters

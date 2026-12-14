@@ -95,6 +95,9 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - stops keeping a connection that ended without the app
 - continues the connections the app didn't end when it starts again
 - doesn't continue a connection the app ended before it was restored
+- ends a link iOS restored that the app didn't keep connected — iOS only
+- keeps a link iOS restored when the app connects to it before Bluetooth is on — iOS only
+- disconnects a link iOS restored even before the restore ran — iOS only
 - applies the options of a connect call to a connection that's already up
 - applies a connect call's options when another call connects the device first — iOS only
 - continues a connection after a restart with the priority the app chose — Android only

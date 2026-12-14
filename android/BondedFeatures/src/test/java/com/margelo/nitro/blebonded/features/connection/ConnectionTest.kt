@@ -25,6 +25,7 @@ import com.margelo.nitro.blebonded.features.connection.domain.disconnectReason
 import com.margelo.nitro.blebonded.features.connection.domain.setupSteps
 import com.margelo.nitro.blebonded.mocks.ConnectionRecorder
 import com.margelo.nitro.blebonded.mocks.FakeActiveConnectionStore
+import com.margelo.nitro.blebonded.mocks.FakeAndroidDefaultsStore
 import com.margelo.nitro.blebonded.mocks.FakeConnectionSource
 import com.margelo.nitro.blebonded.mocks.FakeRememberedDeviceStore
 import com.margelo.nitro.blebonded.mocks.eventually
@@ -62,6 +63,7 @@ private fun coordinator(
   CoroutineScope(SupervisorJob() + Dispatchers.Default),
   store,
   FakeActiveConnectionStore(),
+  FakeAndroidDefaultsStore(),
   RetryPolicy(directAttempts = 2),
 ) { 5_000 }
 

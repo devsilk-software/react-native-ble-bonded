@@ -99,6 +99,9 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - applies a connect call's options when another call connects the device first — iOS only
 - continues a connection after a restart with the priority the app chose — Android only
 - continues a connection after a restart with its own Android workarounds — Android only
+- continues a connection after a restart with the Android workarounds set for every connection — Android only
+- applies Android workarounds set after a restart to a continued connection's next reconnection — Android only
+- builds Android workarounds set after a restart on the built-in ones, not on those set before it — Android only
 - turns background connections on only when the app declares them — iOS only
 - publishes connection attempts, retries, connections and disconnections
 - maps platform disconnect errors to reasons

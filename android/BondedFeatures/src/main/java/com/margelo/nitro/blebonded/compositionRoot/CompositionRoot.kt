@@ -20,6 +20,7 @@ import com.margelo.nitro.blebonded.features.companion.application.useCases.assoc
 import com.margelo.nitro.blebonded.features.companion.application.useCases.disassociate.Disassociate
 import com.margelo.nitro.blebonded.features.companion.application.useCases.checkAssociation.CheckAssociation
 import com.margelo.nitro.blebonded.features.connection.adapters.androidConnectionSource.AndroidConnectionSource
+import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferencesAndroidDefaultsStore.SharedPreferencesAndroidDefaultsStore
 import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreferencesRememberedDeviceStore.SharedPreferencesRememberedDeviceStore
 import com.margelo.nitro.blebonded.features.connection.application.services.ConnectionCoordinator
 import com.margelo.nitro.blebonded.features.connection.application.useCases.configureConnections.ConfigureConnections
@@ -121,6 +122,7 @@ class CompositionRoot private constructor(
       scope,
       SharedPreferencesRememberedDeviceStore(context),
       SharedPreferencesActiveConnectionStore(context),
+      SharedPreferencesAndroidDefaultsStore(context),
       elapsedNanos = android.os.SystemClock::elapsedRealtimeNanos,
     )
   val connect = Connect(connections)

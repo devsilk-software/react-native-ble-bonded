@@ -5,8 +5,8 @@ export default defineConfig({
   description: 'Bluetooth Low Energy for React Native, built for connections that stay up.',
   base: '/react-native-ble-bonded/',
   cleanUrls: true,
-  // Contributors read these in the repo; the site is for apps using Bonded.
-  srcExclude: ['architecture.md', 'decisions.md', 'behaviours.md'],
+  // Contributors and their agents read these in the repo; the site is for apps using Bonded.
+  srcExclude: ['architecture.md', 'decisions.md', 'behaviours.md', 'agents/**'],
   lastUpdated: true,
   themeConfig: {
     nav: [

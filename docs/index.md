@@ -32,9 +32,9 @@ import pkg from '../package.json'
 <p>Connections stay up while the app is in the background and continue after the system relaunches it. Values that arrive meanwhile wait natively.</p>
 </div>
 <div>
-<p class="eyebrow">03 / Errors</p>
-<h2>One error, both platforms</h2>
-<p>Every failure is a <code>BleError</code> whose code means the same on iOS and Android, with a message written for people.</p>
+<p class="eyebrow">03 / Android</p>
+<h2>Android's quirks handled</h2>
+<p>Status 133 and the other passing errors are retried with a backoff. The foreground service and the Companion Device Manager are built in.</p>
 </div>
 </section>
 

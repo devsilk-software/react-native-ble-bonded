@@ -8,7 +8,20 @@ export default defineConfig({
   // Contributors and their agents read these in the repo; the site is for apps using Bonded.
   srcExclude: ['architecture.md', 'decisions.md', 'behaviours.md', 'agents/**'],
   lastUpdated: true,
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/react-native-ble-bonded/logo.svg' }]],
+  sitemap: { hostname: 'https://devsilk-software.github.io/react-native-ble-bonded/' },
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/react-native-ble-bonded/logo.svg' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'Bonded' }],
+    ['meta', { name: 'twitter:card', content: 'summary' }],
+  ],
+  transformPageData(pageData) {
+    pageData.frontmatter.head ??= []
+    pageData.frontmatter.head.push(
+      ['meta', { property: 'og:title', content: pageData.frontmatter.title ?? pageData.title }],
+      ['meta', { property: 'og:description', content: pageData.frontmatter.description ?? pageData.description }]
+    )
+  },
   themeConfig: {
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: '' },
     nav: [

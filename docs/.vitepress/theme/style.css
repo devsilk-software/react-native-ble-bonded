@@ -82,6 +82,10 @@
   color: var(--vp-c-text-1);
 }
 
+.bonded-hero h1 .name {
+  color: var(--vp-c-brand-1);
+}
+
 .bonded-hero .lead {
   max-width: 36rem;
   margin: 24px 0 0;

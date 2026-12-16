@@ -487,6 +487,8 @@ export class Device {
     const deviceId = this.id
     const key = `${deviceId}\n${service.toLowerCase()}\n${characteristic.toLowerCase()}`
     let isRemoved = false
+    // Set while detaching: native's onEnd then says every value on its way has arrived, not that the device was forgotten.
+    let onDetached: (() => void) | undefined
     let id: number
     try {
       // Removing or detaching a subscription finishes natively a moment later; subscribing again waits for it.
@@ -505,7 +507,8 @@ export class Device {
         () => {
           if (isRemoved) return
           isRemoved = true
-          options.onEnd?.()
+          if (onDetached != null) onDetached()
+          else options.onEnd?.()
         }
       )
     } catch (error) {
@@ -527,13 +530,14 @@ export class Device {
       },
       detach() {
         if (isRemoved || isEnding) return
-        // Values native sent before it stopped still reach onValue; the detach resolves once they have.
         end(
-          Gatt.detach(id)
-            .catch(() => {})
-            .then(() => {
+          new Promise<void>((resolve) => {
+            onDetached = resolve
+            Gatt.detach(id).catch(() => {
               isRemoved = true
+              resolve()
             })
+          })
         )
       },
     }

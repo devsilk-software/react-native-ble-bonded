@@ -31,8 +31,8 @@ export declare class Gatt extends HybridObject {
   /**
    * Subscribes to a characteristic's notifications and resolves with the subscription's ID once the device switched
    * them on. `onValues` gets the values in order, in batches about every 16 ms; `onError` a `BleError` message when
-   * switching them back on after a reconnect failed; `onEnd` once when Bonded removed the subscription itself, because
-   * the app forgot the device. Rejects with a `BleError` message, also `alreadySubscribed`.
+   * switching them back on after a reconnect failed; `onEnd` once after the last value, when the subscription stops
+   * handing values over: unsubscribed, detached, or removed by Bonded because the app forgot the device. Rejects with a `BleError` message, also `alreadySubscribed`.
    */
   static subscribe(
     id: string,
@@ -48,8 +48,7 @@ export declare class Gatt extends HybridObject {
 
   /**
    * Stops handing the subscription's values to its callbacks and keeps it: notifications stay on, and values wait
-   * natively until `subscribe` on the characteristic attaches again. Resolves once every value already sent to
-   * `onValues` was handed over.
+   * natively until `subscribe` on the characteristic attaches again. `onEnd` follows the values already on their way.
    */
   static detach(subscription: number): Promise<void>
 

@@ -156,13 +156,15 @@ describe('Cancelling an operation', () => {
 describe('Subscriptions', () => {
   /** Makes the native side subscribe and hands the test its callbacks. */
   function subscribing() {
-    const callbacks: { onValues?: (values: ArrayBuffer[]) => void; onError?: (message: string) => void } = {}
-    native.subscribe.mockImplementation(async (_id, _service, _characteristic, onValues, onError) => {
+    const callbacks: { onValues?: (values: ArrayBuffer[]) => void; onError?: (message: string) => void; onEnd?: () => void } = {}
+    native.subscribe.mockImplementation(async (_id, _service, _characteristic, onValues, onError, onEnd) => {
       callbacks.onValues = onValues
       callbacks.onError = onError
+      callbacks.onEnd = onEnd
       return 3
     })
     native.unsubscribe.mockResolvedValue(undefined)
+    native.detach.mockResolvedValue(undefined)
     return callbacks
   }
 
@@ -192,41 +194,50 @@ describe('Subscriptions', () => {
     expect(onValue).not.toHaveBeenCalled()
   })
 
-  it('keeps calling onValue with what was on its way until detach() finished, then stops, and keeps the subscription', async () => {
+  it('keeps calling onValue with what was on its way until native ends the stream, then stops, and keeps the subscription', async () => {
     const callbacks = subscribing()
-    let finishDetach: () => void = () => {}
-    native.detach.mockReturnValue(new Promise<void>((resolve) => (finishDetach = resolve)))
     const onValue = jest.fn()
+    const onEnd = jest.fn()
     const [onItsWay, afterwards] = [new ArrayBuffer(1), new ArrayBuffer(2)]
 
-    const subscription = await ble.device('A').subscribe(service, '2a37', onValue)
+    const subscription = await ble.device('A').subscribe(service, '2a37', onValue, { onEnd })
     subscription.detach()
     subscription.remove()
+    await Promise.resolve()
     callbacks.onValues?.([onItsWay])
-    finishDetach()
-    await Promise.resolve()
-    await Promise.resolve()
+    callbacks.onEnd?.()
     callbacks.onValues?.([afterwards])
 
     expect(native.detach).toHaveBeenCalledWith(3)
     expect(native.unsubscribe).not.toHaveBeenCalled()
     expect(onValue.mock.calls.map(([value]) => value)).toEqual([onItsWay])
+    expect(onEnd).not.toHaveBeenCalled()
   })
 
-  it('subscribes again only once the detached subscription stopped handing over values', async () => {
-    subscribing()
-    let finishDetach: () => void = () => {}
-    native.detach.mockReturnValue(new Promise<void>((resolve) => (finishDetach = resolve)))
+  it('subscribes again only once the detached subscription handed over its last value', async () => {
+    const callbacks = subscribing()
 
     const first = await ble.device('A').subscribe(service, '2a37', jest.fn())
     first.detach()
     const second = ble.device('A').subscribe(service, '2a37', jest.fn())
     await Promise.resolve()
+    await Promise.resolve()
     expect(native.subscribe).toHaveBeenCalledTimes(1)
 
-    finishDetach()
+    callbacks.onEnd?.()
     await second
     expect(native.subscribe).toHaveBeenCalledTimes(2)
+  })
+
+  it('calls onEnd when the device is forgotten', async () => {
+    const callbacks = subscribing()
+    const onEnd = jest.fn()
+
+    await ble.device('A').subscribe(service, '2a37', jest.fn(), { onEnd })
+    callbacks.onEnd?.()
+    callbacks.onEnd?.()
+
+    expect(onEnd).toHaveBeenCalledTimes(1)
   })
 
   it('reports a failure to switch notifications back on as a BleError', async () => {

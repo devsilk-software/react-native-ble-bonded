@@ -6,7 +6,6 @@ import NitroModules
 /// Nothing else lives here (decision A5).
 final class HybridGatt: HybridGattSpec {
   private static let operations = CancellableOperations()
-  private static let deliveries = SubscriptionDeliveries()
 
   static func cancel(operation: Double) throws {
     operations.cancel(operation)
@@ -191,7 +190,7 @@ extension HybridGatt {
       }
       // The stream ends when the subscription is removed or detached or the device is forgotten; so does this task.
       let events = subscription.events
-      let delivery = Task {
+      Task {
         for await event in events {
           switch event {
           case let .value(value):
@@ -200,14 +199,13 @@ extension HybridGatt {
             await batcher.flush()
             onError.callAndForget(error.jsMessage)
           case .ended:
-            await batcher.flush()
-            onEnd.callAndForget()
+            break
           }
         }
+        // After the last value, so JavaScript knows a detach is complete once onEnd arrives.
         await batcher.flush()
-        await deliveries.remove(subscription.id)
+        onEnd.callAndForget()
       }
-      await deliveries.add(delivery, for: subscription.id)
       return Double(subscription.id)
     }
   }
@@ -220,27 +218,8 @@ extension HybridGatt {
 
   static func detach(subscription: Double) throws -> any Promise<Void> {
     Promise_void.async {
-      let delivery = await deliveries.task(for: Int(subscription))
       await CompositionRoot.shared.detach(Int(subscription))
-      await delivery?.value
     }
-  }
-}
-
-/// What hands each subscription's values to JavaScript, so detaching can wait until the last one is handed over.
-actor SubscriptionDeliveries {
-  private var tasks: [Int: Task<Void, Never>] = [:]
-
-  func add(_ task: Task<Void, Never>, for subscription: Int) {
-    tasks[subscription] = task
-  }
-
-  func remove(_ subscription: Int) {
-    tasks[subscription] = nil
-  }
-
-  func task(for subscription: Int) -> Task<Void, Never>? {
-    tasks[subscription]
   }
 }
 

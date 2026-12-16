@@ -1,5 +1,7 @@
 ---
 layout: home
+title: 'Bonded: Bluetooth connections that stay up'
+titleTemplate: false
 ---
 
 <script setup>

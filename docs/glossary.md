@@ -437,7 +437,8 @@ switches notifications back on after each reconnect) and ends when the app forge
 16 ms (decision A12). It also continues after a restart: until the app subscribes again, Bonded keeps the values
 received, up to 1 MB per characteristic ([value buffer](#value-buffer)). `detach()` puts it in that state on
 purpose: `onValue` stops, notifications stay on, and the next `subscribe` on the characteristic gets the values kept
-meanwhile, so a background task can hand it to a screen without a gap.
+meanwhile, so a background task can hand it to a screen without a gap. Until something subscribes again, the device
+keeps sending and the values take memory, so `remove()` is how to stop for good.
 
 ### System-connected devices
 

@@ -476,6 +476,8 @@ export class Device {
    * `remove()` ends the subscription and switches notifications off. `detach()` only stops calling `onValue` and keeps
    * the subscription: notifications stay on, values wait natively, and the next `subscribe` on the characteristic
    * gets them in order, then the new ones. A value already on its way still reaches `onValue`. Either ends this handle.
+   * Detach only when something subscribes again soon: until then the device keeps sending, and Bonded keeps up to 1 MB
+   * of values per characteristic. To stop for good, use `remove()`.
    */
   async subscribe(
     service: string,

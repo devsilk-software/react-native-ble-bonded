@@ -73,6 +73,7 @@ ble.setBackgroundTask(async () => {
   // Subscribe once the device is connected again; the values received meanwhile arrive first.
   // Detach the subscription when the app opens, so a screen can subscribe: one subscription per characteristic.
   // detach(), unlike remove(), keeps notifications on, and the screen's subscribe gets the values in between.
+  // Detach only when something subscribes again soon; to stop for good, use remove().
 })
 ```
 

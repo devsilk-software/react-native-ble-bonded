@@ -52,7 +52,7 @@ when its log hasn't changed for 5 minutes.
 | `flows/notifications` | values arrive every second, stop on unsubscribe, and come back after connecting again |
 | `flows/diagnostics` | the record of a connection and why it ended |
 | `flows/extras` | connection priority on Android, devices the phone has connected, what iOS doesn't offer |
-| `flows/background` | a minute in the background with the connection and its values kept, and what a restart does to a connection the app ended or didn't end |
+| `flows/background` | a minute in the background with the connection and its values kept, what a restart does to a connection the app ended or didn't end, and the system ending the app: the connection comes back, and on iOS the background relaunch receives values |
 | `flows/reconnection` | with `--drops`: a drop reconnects by itself and the values resume, Disconnect stops it, so does `reconnectTimeout`, nothing reconnects without `autoReconnect`, a read or a connect with a timeout fails while reconnecting, diagnostics record it. On Android also the phone's own Bluetooth going off and on |
 
 Pairing, a second device, walking out of range and anything else that needs hands or other hardware isn't here.
@@ -67,7 +67,8 @@ Pairing, a second device, walking out of range and anything else that needs hand
   `<id>-code` and `<id>-text`.
 - Talk to the peripheral with `scripts/peripheral.js` (one request; its state lands in `output.peripheral`) and
   `scripts/peripheralUntil.js` (waits for a state). `scripts/wait.js` pauses when nothing on screen can be waited
-  for. `scripts/phone.js` switches an Android phone's Bluetooth.
+  for. `scripts/phone.js` switches an Android phone's Bluetooth. `scripts/endApp.js` ends the app as the system does
+  to free memory; send it to the background first (`pressKey: Home`).
 - Tags decide where a flow runs: `android` or `ios` for one platform only, `slow`, `drops`.
 - Keep to what both Maestro and maestro-runner understand: no `json()` (use `JSON.parse`), no shell commands.
 - Anchor every `id` and `text`: `id: '^read$'`, `text: '^(?:connected)$'`. maestro-runner matches part of the text, so

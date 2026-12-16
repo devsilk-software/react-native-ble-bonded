@@ -8,7 +8,9 @@ export default defineConfig({
   // Contributors and their agents read these in the repo; the site is for apps using Bonded.
   srcExclude: ['architecture.md', 'decisions.md', 'behaviours.md', 'agents/**'],
   lastUpdated: true,
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/react-native-ble-bonded/logo.svg' }]],
   themeConfig: {
+    logo: '/logo.svg',
     nav: [
       { text: 'Guide', link: '/guide/install' },
       { text: 'Glossary', link: '/glossary' },
@@ -30,6 +32,10 @@ export default defineConfig({
     ],
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/devsilk-software/react-native-ble-bonded' }],
+    footer: {
+      message: 'MIT licensed. Maintained by Albert Liberski.',
+      copyright: 'Made by <a href="https://devsilk.com">Devsilk</a>',
+    },
     editLink: {
       pattern: 'https://github.com/devsilk-software/react-native-ble-bonded/edit/master/docs/:path',
       text: 'Edit this page on GitHub',

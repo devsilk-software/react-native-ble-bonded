@@ -53,6 +53,12 @@ name: A connection continues after the system ends the app, and on iOS the relau
       - tapOn:
           id: '^tab-device$'
 
+# Opening the app handed the background task's subscription over without switching notifications off.
+- runScript:
+    file: ../../scripts/peripheralUntil.js
+    env:
+      EXPECT: '{"subscribers":1}'
+
 # The screen subscribes again, as an app does after a restart, and the values keep coming.
 - runFlow:
     file: ../../helpers/tap.yaml

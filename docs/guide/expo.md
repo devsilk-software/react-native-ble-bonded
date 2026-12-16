@@ -11,7 +11,8 @@ once prebuild handles it alone.
 
 ## Configure the app
 
-Install Bonded as in [Install](./install.md), then put the Bluetooth settings in `app.json`:
+Install Bonded as in [Install](./install.md), then put the iOS settings in `app.json`, and the Android permissions
+through a config plugin in your app:
 
 ```json
 {
@@ -22,18 +23,45 @@ Install Bonded as in [Install](./install.md), then put the Bluetooth settings in
         "UIBackgroundModes": ["bluetooth-central"]
       }
     },
-    "android": {
-      "permissions": ["android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT"]
-    }
+    "plugins": ["./plugins/bluetooth"]
   }
 }
 ```
 
-Leave out `UIBackgroundModes` if the app uses Bluetooth only on screen. The two Android permissions cover Android 12
-and later. Android 11 and older also need `BLUETOOTH`, `BLUETOOTH_ADMIN` and `ACCESS_FINE_LOCATION`, and
-`app.json` can't limit them to those versions with `maxSdkVersion` or mark the scan `neverForLocation`, as the
-manifest in [Install](./install.md) does; that needs a config plugin. For the background on Android, add the
-permissions [In the background](./background.md) lists the same way.
+Leave out `UIBackgroundModes` if the app uses Bluetooth only on screen.
+
+Android's permissions need a plugin, not `app.json`'s `android.permissions`: without the `neverForLocation` flag on
+`BLUETOOTH_SCAN`, Android 12 and later return no scan results to an app that has no location permission, and
+`app.json` can't set that flag, nor limit the older permissions to Android 11 and older. This plugin writes the
+manifest entries from [Install](./install.md):
+
+```js
+// plugins/bluetooth.js
+const { withAndroidManifest } = require('expo/config-plugins')
+
+const permissions = [
+  { 'android:name': 'android.permission.BLUETOOTH_SCAN', 'android:usesPermissionFlags': 'neverForLocation' },
+  { 'android:name': 'android.permission.BLUETOOTH_CONNECT' },
+  { 'android:name': 'android.permission.BLUETOOTH', 'android:maxSdkVersion': '30' },
+  { 'android:name': 'android.permission.BLUETOOTH_ADMIN', 'android:maxSdkVersion': '30' },
+  { 'android:name': 'android.permission.ACCESS_FINE_LOCATION', 'android:maxSdkVersion': '30' },
+]
+
+module.exports = (config) =>
+  withAndroidManifest(config, (config) => {
+    const manifest = config.modResults.manifest
+    const names = permissions.map((permission) => permission['android:name'])
+    manifest['uses-permission'] = [
+      ...(manifest['uses-permission'] ?? []).filter((entry) => !names.includes(entry.$['android:name'])),
+      ...permissions.map((permission) => ({ $: permission })),
+    ]
+    return config
+  })
+```
+
+If your app derives location from scans, drop the flag and ask for location permission. For the background on
+Android, list the permissions [In the background](./background.md) names in `app.json`'s `android.permissions`;
+they need no flags.
 
 ## Android
 

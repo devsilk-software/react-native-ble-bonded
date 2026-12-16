@@ -121,6 +121,10 @@
     "jsxSingleQuote": true,
     "proseWrap": "always"
   },
+  "create-react-native-library": {
+    "type": "nitro-module",
+    "languages": "kotlin-swift"
+  },
   "swiftpmConfig": {
     "name": "NitroBleBonded",
     "dependencies": [

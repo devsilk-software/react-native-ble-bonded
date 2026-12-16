@@ -25,7 +25,7 @@ export default defineConfig({
   themeConfig: {
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: '' },
     nav: [
-      { text: 'Guide', link: '/guide/install' },
+      { text: 'Docs', link: '/guide/install' },
       { text: 'Glossary', link: '/glossary' },
     ],
     sidebar: [

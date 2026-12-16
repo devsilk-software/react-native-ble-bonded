@@ -19,6 +19,6 @@
 - Android's foreground service and Companion Device Manager; a background task for your own code
 - Typed errors and native diagnostics
 
-Not in 1.0:
+Experimental:
 
-- Expo: Expo can't build Nitro v1 modules yet
+- Expo, in a development build: on iOS it needs a manual step after each prebuild ([Expo](./expo.md))

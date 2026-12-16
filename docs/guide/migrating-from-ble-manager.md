@@ -4,7 +4,7 @@ Bonded does what most apps use react-native-ble-manager for, with a different sh
 an ID on every call, a callback per subscription instead of one global event, values as `ArrayBuffer` instead of
 `number[]`, and reconnection, permissions and background restore built in. Most migrations remove code.
 
-An Expo app can't use Bonded: Expo can't build Nitro v1 modules yet.
+An Expo app needs a development build, and on iOS an experimental setup: see [Expo](./expo.md).
 
 ## What you can delete
 

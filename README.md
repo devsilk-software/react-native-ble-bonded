@@ -44,7 +44,7 @@ react-native-ble-plx.
 | iOS | 16.0, built with Xcode 27 (Swift 6.4) or newer, through Swift Package Manager (not CocoaPods) |
 | Android | 7.0 (API 24); compileSdk 36; JDK 17 |
 | Node | 22.13, React Native 0.88's own minimum |
-| Expo | not supported yet: Expo can't build Nitro v1 modules |
+| Expo | SDK 58, in a development build; experimental on iOS: see [Expo](https://devsilk-software.github.io/react-native-ble-bonded/guide/expo) |
 
 ## Install
 

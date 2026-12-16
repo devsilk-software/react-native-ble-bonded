@@ -1,0 +1,75 @@
+appId: ${APP_ID}
+name: A connection continues after the system ends the app, and on iOS the relaunch receives values in the background
+---
+- runFlow: ../../helpers/start.yaml
+- runFlow: ../../helpers/connect.yaml
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: notifications-toggle
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notified-value
+      TEXT: 'tick \d+'
+
+- pressKey: Home
+- runScript: ../../scripts/endApp.js
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 10000
+
+# Not stopApp: on iOS the system may have relaunched the app in the background already, and that launch is the one
+# under test.
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: '^remembered-device-.*$'
+    timeout: 30000
+- tapOn:
+    id: '^remembered-device-.*$'
+# Nobody taps Connect: Bonded brings the connection back as the app starts.
+- extendedWaitUntil:
+    visible:
+      id: '^connection-state$'
+      text: '^(?:connected)$'
+    timeout: 120000
+
+# iOS relaunched the app in the background as soon as a value came, and the tester's background task logged them.
+# Android runs that task only when an associated device wakes the app.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: '^tab-diagnostics$'
+      - runFlow:
+          file: ../../helpers/expect.yaml
+          env:
+            ID: background-log
+            TEXT: '[1-9]\d* values logged, the last .*'
+      - tapOn:
+          id: '^tab-device$'
+
+# The screen subscribes again, as an app does after a restart, and the values keep coming.
+- runFlow:
+    file: ../../helpers/tap.yaml
+    env:
+      ID: notifications-toggle
+- runFlow:
+    file: ../../helpers/expect.yaml
+    env:
+      ID: notified-value
+      TEXT: 'tick \d+'
+- copyTextFrom:
+    id: '^notified-value$'
+- evalScript: ${output.earlier = maestro.copiedText}
+- runScript:
+    file: ../../scripts/wait.js
+    env:
+      MS: 3000
+- copyTextFrom:
+    id: '^notified-value$'
+- assertTrue: ${maestro.copiedText !== output.earlier}

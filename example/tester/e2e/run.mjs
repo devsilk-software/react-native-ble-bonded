@@ -51,7 +51,7 @@ try {
   const app = isOn('--no-build') ? undefined : build()
   if (app != null && platform === 'android') run('adb', ['-s', device, 'install', '-r', app])
   peripheral = await startPeripheral()
-  phone = platform === 'android' ? controlPhone(device) : undefined
+  phone = controlPhone(device)
   if (process.exitCode == null) {
     const status = await runFlows(device, app)
     process.exitCode ??= status
@@ -182,18 +182,36 @@ async function startPeripheral() {
   )
 }
 
-// Flows can't run commands on the Mac, so they ask this server to switch the Android phone's Bluetooth through adb:
-// POST /bluetooth?on=false. An iPhone has nothing like it.
+// Flows can't run commands on the Mac, so they ask this server to act on the phone. POST /bluetooth?on=false switches
+// an Android phone's Bluetooth through adb; an iPhone has nothing like it. POST /app/end ends the app as the system
+// does to free memory, on either phone.
 function controlPhone(device) {
   return createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1')
     const on = url.searchParams.get('on')
-    if (request.method !== 'POST' || url.pathname !== '/bluetooth' || (on !== 'true' && on !== 'false')) {
+    const answer = (isDone) => response.writeHead(isDone ? 200 : 500, { 'Content-Type': 'application/json' }).end('{}')
+    if (request.method === 'POST' && url.pathname === '/bluetooth' && platform === 'android' && (on === 'true' || on === 'false')) {
+      answer(switchPhoneBluetooth(device, on === 'true'))
+    } else if (request.method === 'POST' && url.pathname === '/app/end') {
+      answer(endApp(device))
+    } else {
       response.writeHead(404).end('{}')
-      return
     }
-    response.writeHead(switchPhoneBluetooth(device, on === 'true') ? 200 : 500, { 'Content-Type': 'application/json' }).end('{}')
   }).listen(phonePort, '127.0.0.1')
+}
+
+// Flows send the app to the background first, as the system ends only apps there. On Android `am kill` spares a
+// process running a foreground service, which Bonded's is, so `am crash` ends it instead. On iOS the system sends
+// SIGKILL, and Core Bluetooth's state restoration then relaunches the app.
+function endApp(device) {
+  if (platform === 'android') return spawnSync('adb', ['-s', device, 'shell', 'am', 'crash', appId()]).status === 0
+  const list = join(results, 'processes.json')
+  read('xcrun', ['devicectl', 'device', 'info', 'processes', '--device', device, '--json-output', list])
+  const processes = JSON.parse(readFileSync(list, 'utf8')).result?.runningProcesses ?? []
+  const app = processes.find((process) => process.executable?.endsWith('/BondedExample.app/BondedExample'))
+  if (app == null) return false
+  const kill = ['devicectl', 'device', 'process', 'terminate', '--device', device, '--pid', String(app.processIdentifier), '--kill']
+  return spawnSync('xcrun', kill).status === 0
 }
 
 function switchPhoneBluetooth(device, isOn) {

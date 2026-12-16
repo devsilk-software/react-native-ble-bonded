@@ -75,7 +75,7 @@
   "bugs": {
     "url": "https://github.com/devsilk-software/react-native-ble-bonded/issues"
   },
-  "homepage": "https://github.com/devsilk-software/react-native-ble-bonded#readme",
+  "homepage": "https://devsilk-software.github.io/react-native-ble-bonded/",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/"
   },

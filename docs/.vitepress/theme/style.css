@@ -19,6 +19,7 @@
 
   --vp-code-bg: #f3f0e8;
   --vp-code-block-bg: #f3f0e8;
+  --vp-code-color: var(--vp-c-text-1);
   --vp-button-brand-bg: #0082fc;
   --vp-button-brand-hover-bg: #0070dc;
   --vp-button-brand-active-bg: #0061bf;
@@ -69,7 +70,7 @@
   font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-2);
 }
 
 .bonded-hero h1 {
@@ -80,10 +81,6 @@
   line-height: 1.05;
   letter-spacing: -0.01em;
   color: var(--vp-c-text-1);
-}
-
-.bonded-hero h1 .name {
-  color: var(--vp-c-brand-1);
 }
 
 .bonded-hero .lead {
@@ -138,7 +135,7 @@
 }
 
 .bonded-meta .version {
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-1);
 }
 
 .bonded-features {

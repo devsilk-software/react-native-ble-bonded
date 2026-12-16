@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/devsilk-software/react-native-ble-bonded/master/docs/public/logo-dark.svg">
+  <img src="https://raw.githubusercontent.com/devsilk-software/react-native-ble-bonded/master/docs/public/logo.svg" alt="" width="88">
+</picture>
+
 # react-native-ble-bonded
 
 Bluetooth Low Energy for React Native, built for connections that stay up.

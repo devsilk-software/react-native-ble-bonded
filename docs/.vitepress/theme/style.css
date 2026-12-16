@@ -1,4 +1,4 @@
-/* The Devsilk look: paper and slate ink, the logo's red as the only accent, serif headings, mono details. */
+/* Paper and slate ink, Devsilk's red as the only accent, serif headings, mono details. */
 :root {
   --vp-font-family-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --bonded-serif: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, 'Times New Roman', serif;
@@ -19,6 +19,7 @@
 
   --vp-code-bg: #f3f0e8;
   --vp-code-block-bg: #f3f0e8;
+  --vp-code-color: var(--vp-c-text-1);
   --vp-button-brand-bg: #c62829;
   --vp-button-brand-hover-bg: #a82223;
   --vp-button-brand-active-bg: #8f1c1d;
@@ -69,7 +70,7 @@
   font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-2);
 }
 
 .bonded-hero h1 {
@@ -134,7 +135,7 @@
 }
 
 .bonded-meta .version {
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-1);
 }
 
 .bonded-features {
@@ -277,4 +278,9 @@
     gap: 24px;
     margin-top: 64px;
   }
+}
+
+.VPNavBarTitle .logo {
+  height: 22px;
+  margin-right: 10px;
 }

@@ -1,5 +1,8 @@
 ---
 layout: home
+title: 'Bonded: Bluetooth connections that stay up'
+titleTemplate: false
+description: 'A React Native BLE library for iOS and Android. Bluetooth Low Energy connections that reconnect by themselves, keep running in the background and come back after the app restarts.'
 ---
 
 <script setup>

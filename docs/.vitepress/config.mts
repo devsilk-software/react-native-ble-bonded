@@ -30,6 +30,10 @@ export default defineConfig({
     ],
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/devsilk-software/react-native-ble-bonded' }],
+    footer: {
+      message: 'MIT licensed. Maintained by Albert Liberski.',
+      copyright: 'Made by <a href="https://devsilk.com">Devsilk</a>',
+    },
     editLink: {
       pattern: 'https://github.com/devsilk-software/react-native-ble-bonded/edit/master/docs/:path',
       text: 'Edit this page on GitHub',

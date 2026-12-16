@@ -12,7 +12,7 @@ import pkg from '../package.json'
 
 <section class="bonded-hero">
 <p class="eyebrow">React Native · Bluetooth Low Energy</p>
-<h1>Bonded:<br>Bluetooth connections<br>that stay up.</h1>
+<h1>Bluetooth connections<br>that stay up.</h1>
 <p class="lead">Bonded reconnects by itself, keeps connections in the background and picks them up after the app restarts. Your app says which device it wants and reads its data.</p>
 <div class="bonded-actions">
 <a class="primary" href="./guide/getting-started">Get started →</a>

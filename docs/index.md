@@ -32,9 +32,9 @@ import pkg from '../package.json'
 <p>Connections stay up while the app is in the background and continue after the system relaunches it. Values that arrive meanwhile wait natively.</p>
 </div>
 <div>
-<p class="eyebrow">03 / Android</p>
-<h2>Android's quirks handled</h2>
-<p>Status 133 and the other passing errors are retried with a backoff. The foreground service and the Companion Device Manager are built in.</p>
+<p class="eyebrow">03 / Remembers</p>
+<h2>Remembers the device</h2>
+<p>On the next launch <code>ble.connect()</code> finds it again, with no scan and no ID for your app to store.</p>
 </div>
 </section>
 

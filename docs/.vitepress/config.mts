@@ -8,9 +8,7 @@ export default defineConfig({
   // Contributors and their agents read these in the repo; the site is for apps using Bonded.
   srcExclude: ['architecture.md', 'decisions.md', 'behaviours.md', 'agents/**'],
   lastUpdated: true,
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/react-native-ble-bonded/logo.svg' }]],
   themeConfig: {
-    logo: '/logo.svg',
     nav: [
       { text: 'Guide', link: '/guide/install' },
       { text: 'Glossary', link: '/glossary' },

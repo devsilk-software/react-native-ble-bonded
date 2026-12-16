@@ -65,6 +65,16 @@ namespace margelo::nitro::blebonded {
     return std::move(__result.value());
   }
 
+  Promise<void> HybridGattSpecSwift::detach(double subscription) {
+    auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
+      return ::NitroBleBonded::HybridGattSpec_cxx::detach(subscription, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   Promise<void> HybridGattSpecSwift::write(const swift::String& id, const swift::String& service, const swift::String& characteristic, const ArrayBuffer& value, bool withResponse, double timeoutMs, const swift::Optional<double>& operation) {
     auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
       return ::NitroBleBonded::HybridGattSpec_cxx::write(id, service, characteristic, value, withResponse, timeoutMs, operation, __outResult);
@@ -131,6 +141,7 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("read", &HybridGattSpecSwift::read);
       clazz.registerStaticHybridMethod("subscribe", &HybridGattSpecSwift::subscribe);
       clazz.registerStaticHybridMethod("unsubscribe", &HybridGattSpecSwift::unsubscribe);
+      clazz.registerStaticHybridMethod("detach", &HybridGattSpecSwift::detach);
       clazz.registerStaticHybridMethod("write", &HybridGattSpecSwift::write);
       clazz.registerStaticHybridMethod("writeChunked", &HybridGattSpecSwift::writeChunked);
       clazz.registerStaticHybridMethod("getMaxWriteLength", &HybridGattSpecSwift::getMaxWriteLength);

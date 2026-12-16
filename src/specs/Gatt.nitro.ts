@@ -47,6 +47,13 @@ export declare class Gatt extends HybridObject {
   static unsubscribe(subscription: number): Promise<void>
 
   /**
+   * Stops handing the subscription's values to its callbacks and keeps it: notifications stay on, and values wait
+   * natively until `subscribe` on the characteristic attaches again. Resolves once every value already sent to
+   * `onValues` was handed over.
+   */
+  static detach(subscription: number): Promise<void>
+
+  /**
    * Writes a value; without response, resolves once the platform accepted it. Rejects with a `BleError` message, also
    * `valueTooLong`.
    */

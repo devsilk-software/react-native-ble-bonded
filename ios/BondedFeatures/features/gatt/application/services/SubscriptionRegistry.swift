@@ -136,6 +136,13 @@ public actor SubscriptionRegistry {
     entries.sorted { $0.key < $1.key }.map { SavedSubscription(device: $0.value.device, address: $0.value.address, isIndication: $0.value.isIndication) }
   }
 
+  /// Stops listening to the subscription and keeps it: notifications stay on, and its values wait until the app
+  /// subscribes again.
+  public func detach(_ subscription: Int) {
+    entries[subscription]?.continuation?.finish()
+    entries[subscription]?.continuation = nil
+  }
+
   /// Removes the subscription and switches notifications off when the device is connected.
   public func remove(_ subscription: Int) async {
     guard let entry = entries.removeValue(forKey: subscription) else { return }

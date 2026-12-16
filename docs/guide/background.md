@@ -71,7 +71,8 @@ background task in `index.js` for code that should:
 AppRegistry.registerComponent(appName, () => App)
 ble.setBackgroundTask(async () => {
   // Subscribe once the device is connected again; the values received meanwhile arrive first.
-  // Remove the subscription when the app opens, so a screen can subscribe: one subscription per characteristic.
+  // Detach the subscription when the app opens, so a screen can subscribe: one subscription per characteristic.
+  // detach(), unlike remove(), keeps notifications on, and the screen's subscribe gets the values in between.
 })
 ```
 

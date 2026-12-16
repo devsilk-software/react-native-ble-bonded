@@ -170,6 +170,16 @@ public final class HybridGattSpec_cxx {
     }
   }
 
+  public class func detach(subscription: Double, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try HybridGatt.detach(subscription: subscription)
+      __outResult.initializeMemory(as: margelo.nitro.blebonded.swift_bridge.Promise_void.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public class func write(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Bool, timeoutMs: Double, operation: Double?, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
       let value = try HybridGatt.write(id: id, service: service, characteristic: characteristic, value: value, withResponse: withResponse, timeoutMs: timeoutMs, operation: operation)

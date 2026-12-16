@@ -11,6 +11,7 @@ import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.invoke
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -125,29 +126,42 @@ class HybridGatt : HybridGattSpec() {
           } catch (error: BleError) {
             throw Exception(error.jsMessage)
           }
-        // The flow ends when the subscription is removed or the device is forgotten; so does this collection.
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-          val batch = ValueBatch(scope) { values -> onValues(values.map { ArrayBuffer.copy(it) }.toTypedArray()) }
-          subscription.events.collect { event ->
-            when (event) {
-              is SubscriptionEvent.Value -> batch.add(event.value)
-              is SubscriptionEvent.Failed -> {
-                batch.flush()
-                onError(event.error.jsMessage)
-              }
-              SubscriptionEvent.Ended -> {
-                batch.flush()
-                onEnd()
+        // The flow ends when the subscription is removed or detached or the device is forgotten; so does this collection.
+        val delivery =
+          scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val batch = ValueBatch(scope) { values -> onValues(values.map { ArrayBuffer.copy(it) }.toTypedArray()) }
+            subscription.events.collect { event ->
+              when (event) {
+                is SubscriptionEvent.Value -> batch.add(event.value)
+                is SubscriptionEvent.Failed -> {
+                  batch.flush()
+                  onError(event.error.jsMessage)
+                }
+                SubscriptionEvent.Ended -> {
+                  batch.flush()
+                  onEnd()
+                }
               }
             }
+            batch.flush()
           }
-          batch.flush()
-        }
+        deliveries[subscription.id] = delivery
+        delivery.invokeOnCompletion { deliveries.remove(subscription.id, delivery) }
         subscription.id.toDouble()
       }
     }
 
     override fun unsubscribe(subscription: Double): Promise<Unit> = Promise.async { root().unsubscribe(subscription.toInt()) }
+
+    override fun detach(subscription: Double): Promise<Unit> =
+      Promise.async {
+        val delivery = deliveries[subscription.toInt()]
+        root().detach(subscription.toInt())
+        delivery?.join()
+      }
+
+    /** What hands each subscription's values to JavaScript, so detaching can wait until the last one is handed over. */
+    private val deliveries = ConcurrentHashMap<Int, Job>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

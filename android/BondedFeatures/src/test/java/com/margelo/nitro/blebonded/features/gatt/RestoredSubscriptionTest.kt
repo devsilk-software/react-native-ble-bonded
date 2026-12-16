@@ -76,6 +76,28 @@ class RestoredSubscriptionTest : BehaviorSpec({
       source.switchAttempts.get() shouldBe 0
     }
 
+    then("keeps a detached subscription's notifications on and hands its values to the next subscribe, in order") {
+      val source = source()
+      val store = FakeSubscriptionStore()
+      val registry = registry(source, store)
+      val first = registry.subscribe(testCharacteristic, device)
+      val before = record(first)
+      source.notify(byteArrayOf(1), testCharacteristic, device)
+      eventually { before.size == 1 }
+
+      registry.detach(first.id)
+      for (value in 2..3) source.notify(byteArrayOf(value.toByte()), testCharacteristic, device)
+      delay(20)
+      val after = record(registry.subscribe(testCharacteristic, device))
+      source.notify(byteArrayOf(4), testCharacteristic, device)
+      eventually { after.size == 3 }
+
+      before.values() shouldBe listOf(listOf<Byte>(1))
+      after.values() shouldBe (2..4).map { listOf(it.toByte()) }
+      source.notificationSwitches.map { it.first } shouldBe listOf(true)
+      store.saved shouldBe listOf(saved)
+    }
+
     then("switches a restored subscription back on when its device connects") {
       val source = source()
       val bus = EventBus()

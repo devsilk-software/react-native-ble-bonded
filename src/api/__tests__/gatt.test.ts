@@ -20,6 +20,7 @@ jest.mock('../../specs/Gatt.nitro', () => ({
     writeDescriptor: jest.fn(),
     subscribe: jest.fn(),
     unsubscribe: jest.fn(),
+    detach: jest.fn(),
     cancel: jest.fn(),
   },
 }))
@@ -189,6 +190,43 @@ describe('Subscriptions', () => {
     expect(native.unsubscribe).toHaveBeenCalledTimes(1)
     expect(native.unsubscribe).toHaveBeenCalledWith(3)
     expect(onValue).not.toHaveBeenCalled()
+  })
+
+  it('keeps calling onValue with what was on its way until detach() finished, then stops, and keeps the subscription', async () => {
+    const callbacks = subscribing()
+    let finishDetach: () => void = () => {}
+    native.detach.mockReturnValue(new Promise<void>((resolve) => (finishDetach = resolve)))
+    const onValue = jest.fn()
+    const [onItsWay, afterwards] = [new ArrayBuffer(1), new ArrayBuffer(2)]
+
+    const subscription = await ble.device('A').subscribe(service, '2a37', onValue)
+    subscription.detach()
+    subscription.remove()
+    callbacks.onValues?.([onItsWay])
+    finishDetach()
+    await Promise.resolve()
+    await Promise.resolve()
+    callbacks.onValues?.([afterwards])
+
+    expect(native.detach).toHaveBeenCalledWith(3)
+    expect(native.unsubscribe).not.toHaveBeenCalled()
+    expect(onValue.mock.calls.map(([value]) => value)).toEqual([onItsWay])
+  })
+
+  it('subscribes again only once the detached subscription stopped handing over values', async () => {
+    subscribing()
+    let finishDetach: () => void = () => {}
+    native.detach.mockReturnValue(new Promise<void>((resolve) => (finishDetach = resolve)))
+
+    const first = await ble.device('A').subscribe(service, '2a37', jest.fn())
+    first.detach()
+    const second = ble.device('A').subscribe(service, '2a37', jest.fn())
+    await Promise.resolve()
+    expect(native.subscribe).toHaveBeenCalledTimes(1)
+
+    finishDetach()
+    await second
+    expect(native.subscribe).toHaveBeenCalledTimes(2)
   })
 
   it('reports a failure to switch notifications back on as a BleError', async () => {

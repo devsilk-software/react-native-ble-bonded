@@ -472,20 +472,24 @@ export class Device {
    * disconnects: after every reconnect Bonded switches notifications back on, and `onValue` keeps firing. One
    * subscription per characteristic: a second rejects with `alreadySubscribed`. The device must be connected;
    * otherwise it rejects at once with `notConnected`. `forget()` removes the device's subscriptions.
+   *
+   * `remove()` ends the subscription and switches notifications off. `detach()` only stops calling `onValue` and keeps
+   * the subscription: notifications stay on, values wait natively, and the next `subscribe` on the characteristic
+   * gets them in order, then the new ones. A value already on its way still reaches `onValue`. Either ends this handle.
    */
   async subscribe(
     service: string,
     characteristic: string,
     onValue: (value: ArrayBuffer) => void,
     options: SubscribeOptions = {}
-  ): Promise<{ remove(): void }> {
+  ): Promise<{ remove(): void; detach(): void }> {
     this.requireConnected('subscribe')
     const deviceId = this.id
     const key = `${deviceId}\n${service.toLowerCase()}\n${characteristic.toLowerCase()}`
     let isRemoved = false
     let id: number
     try {
-      // Removing a subscription finishes natively a moment later; subscribing again waits for it.
+      // Removing or detaching a subscription finishes natively a moment later; subscribing again waits for it.
       await unsubscribing.get(key)
       id = await Gatt.subscribe(
         deviceId,
@@ -507,15 +511,30 @@ export class Device {
     } catch (error) {
       throw toBleError(error, 'subscribe', deviceId)
     }
+    let isEnding = false
+    const end = (ending: Promise<void>) => {
+      isEnding = true
+      unsubscribing.set(key, ending)
+      void ending.then(() => {
+        if (unsubscribing.get(key) === ending) unsubscribing.delete(key)
+      })
+    }
     return {
       remove() {
-        if (isRemoved) return
+        if (isRemoved || isEnding) return
         isRemoved = true
-        const removal = Gatt.unsubscribe(id).catch(() => {})
-        unsubscribing.set(key, removal)
-        void removal.then(() => {
-          if (unsubscribing.get(key) === removal) unsubscribing.delete(key)
-        })
+        end(Gatt.unsubscribe(id).catch(() => {}))
+      },
+      detach() {
+        if (isRemoved || isEnding) return
+        // Values native sent before it stopped still reach onValue; the detach resolves once they have.
+        end(
+          Gatt.detach(id)
+            .catch(() => {})
+            .then(() => {
+              isRemoved = true
+            })
+        )
       },
     }
   }

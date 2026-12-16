@@ -43,6 +43,30 @@ struct RestoredSubscriptionTests {
     #expect(await source.switchAttempts == 0)
   }
 
+  @Test("keeps a detached subscription's notifications on and hands its values to the next subscribe, in order")
+  func keepsADetachedSubscriptionsNotificationsOn() async throws {
+    let source = source()
+    let store = FakeSubscriptionStore()
+    let registry = SubscriptionRegistry(source: source, bus: EventBus(), store: store)
+    let first = try await registry.subscribe(to: testCharacteristic, on: device)
+    let before = SubscriptionRecorder(first.events)
+    await source.notify([1], at: testCharacteristic, on: device)
+    await eventually { await before.events.count == 1 }
+
+    await registry.detach(first.id)
+    for value in 2...3 { await source.notify([UInt8(value)], at: testCharacteristic, on: device) }
+    try? await Task.sleep(for: .milliseconds(20))
+    let second = try await registry.subscribe(to: testCharacteristic, on: device)
+    let after = SubscriptionRecorder(second.events)
+    await source.notify([4], at: testCharacteristic, on: device)
+    await eventually { await after.events.count == 3 }
+
+    #expect(await before.events == [.value([1])])
+    #expect(await after.events == (2...4).map { .value([UInt8($0)]) })
+    #expect(await source.notificationSwitches.map(\.isOn) == [true])
+    #expect(await store.saved == [saved()])
+  }
+
   @Test("switches a restored subscription back on when its device connects")
   func switchesARestoredSubscriptionBackOnWhenItsDeviceConnects() async {
     let source = source()

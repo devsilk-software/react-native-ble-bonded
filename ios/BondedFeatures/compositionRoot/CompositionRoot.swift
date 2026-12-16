@@ -31,6 +31,7 @@ public final class CompositionRoot: Sendable {
   public let writeDescriptor: WriteDescriptor
   public let subscribe: Subscribe
   public let unsubscribe: Unsubscribe
+  public let detach: Detach
   public let createBond: CreateBond
 
   private let central: BluetoothCentral
@@ -97,6 +98,7 @@ public final class CompositionRoot: Sendable {
     let subscriptions = SubscriptionRegistry(source: characteristics, bus: bus, store: UserDefaultsSubscriptionStore())
     subscribe = Subscribe(registry: subscriptions)
     unsubscribe = Unsubscribe(registry: subscriptions)
+    detach = Detach(registry: subscriptions)
 
     createBond = CreateBond(source: CoreBluetoothBondSource(central: central), bus: bus)
 

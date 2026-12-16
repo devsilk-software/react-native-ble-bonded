@@ -51,6 +51,12 @@ namespace margelo::nitro::blebonded {
     return __result;
   }
 
+  jni::local_ref<JTypedPromise<void>> JHybridGattSpec::detach(jdouble subscription) {
+    static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jdouble /* subscription */)>("detach_cxx");
+    auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), subscription);
+    return __result;
+  }
+
   jni::local_ref<JTypedPromise<void>> JHybridGattSpec::write(const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& service, const jni::local_ref<jni::JString>& characteristic, const jni::local_ref<JArrayBuffer::JavaPart>& value, jboolean withResponse, jdouble timeoutMs, const jni::local_ref<JOptional<jni::JDouble>>& operation) {
     static const auto __method = JHybridGattSpec::JavaPart::javaClassStatic()->getStaticMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* id */, jni::alias_ref<jni::JString> /* service */, jni::alias_ref<jni::JString> /* characteristic */, jni::alias_ref<JArrayBuffer::JavaPart> /* value */, jboolean /* withResponse */, jdouble /* timeoutMs */, jni::alias_ref<JOptional<jni::JDouble>> /* operation */)>("write_cxx");
     auto __result = __method(JHybridGattSpec::JavaPart::javaClassStatic(), id, service, characteristic, value, withResponse, timeoutMs, operation);
@@ -93,6 +99,7 @@ namespace margelo::nitro::blebonded {
       clazz.registerStaticHybridMethod("read", &JHybridGattSpec::read);
       clazz.registerStaticHybridMethod("subscribe", &JHybridGattSpec::subscribe);
       clazz.registerStaticHybridMethod("unsubscribe", &JHybridGattSpec::unsubscribe);
+      clazz.registerStaticHybridMethod("detach", &JHybridGattSpec::detach);
       clazz.registerStaticHybridMethod("write", &JHybridGattSpec::write);
       clazz.registerStaticHybridMethod("writeChunked", &JHybridGattSpec::writeChunked);
       clazz.registerStaticHybridMethod("getMaxWriteLength", &JHybridGattSpec::getMaxWriteLength);

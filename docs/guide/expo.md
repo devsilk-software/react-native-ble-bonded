@@ -97,12 +97,30 @@ npx expo run:android
 Run step 2 again after every `npx expo prebuild --clean`, which sets the project up for CocoaPods again. After adding
 or removing a native package, run the script with `update` instead of `add --deintegrate`, with the same variable.
 
-This page covers local builds; EAS Build isn't covered yet.
+## EAS Build
+
+EAS builds Android as any Expo app. On iOS, EAS can't generate the project itself: when the `ios` folder isn't
+committed, it runs `expo prebuild` and then `pod install`, and CocoaPods can't install Bonded. Commit the switched
+iOS project instead; EAS then skips both and builds it as it is:
+
+1. Run the iOS steps above, then delete `ios/Podfile` and `ios/<your app>.xcworkspace`, which the switch leaves
+   behind and nothing uses.
+2. Remove `/ios` from `.gitignore` and commit the `ios` folder. Its own `.gitignore` leaves out `ios/build`, where
+   the generated packages live.
+3. Let EAS generate those packages after it installs your dependencies, with a script in `package.json`:
+
+   ```json
+   "eas-build-post-install": "if [ \"$EAS_BUILD_PLATFORM\" = \"ios\" ]; then RCT_SPM_AUTOLINKING_CONFIG_COMMAND='[\"npx\",\"expo-modules-autolinking\",\"react-native-config\",\"--json\",\"--platform\",\"ios\"]' node node_modules/react-native/scripts/setup-apple-spm.js update --yes; fi"
+   ```
+
+With the `ios` folder committed, `app.json` no longer reaches the iOS project on its own: after changing its iOS
+settings, run the iOS steps again and commit the result.
 
 ## When the iOS build fails
 
 - **"Unable to resolve module dependency: 'SwiftSyntax'" in `ExpoModulesMacrosCore`:** the build is for every
-  simulator architecture at once, as with `-destination 'generic/platform=iOS Simulator'`. Build for one simulator
-  or a phone instead, as `npx expo run:ios` and Xcode's Run do.
+  simulator architecture at once, as with `-destination 'generic/platform=iOS Simulator'`, or the build forces the
+  simulator SDK on every target with `-sdk iphonesimulator`. Build for one simulator or a phone without `-sdk`, as
+  `npx expo run:ios` and Xcode's Run do.
 - **"expo-constants could not be resolved":** npm installed `expo-constants` inside `expo` instead of next to it.
   Run `npx expo install expo-constants`, then step 2's script with `update`.

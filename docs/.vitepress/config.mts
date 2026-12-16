@@ -10,7 +10,7 @@ export default defineConfig({
   lastUpdated: true,
   sitemap: { hostname: 'https://devsilk-software.github.io/react-native-ble-bonded/' },
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/react-native-ble-bonded/logo.svg' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/react-native-ble-bonded/favicon.svg' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'Bonded' }],
     ['meta', { name: 'twitter:card', content: 'summary' }],

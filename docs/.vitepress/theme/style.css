@@ -279,3 +279,8 @@
     margin-top: 64px;
   }
 }
+
+.VPNavBarTitle .logo {
+  height: 22px;
+  margin-right: 10px;
+}

@@ -72,6 +72,8 @@ abstract class HybridGattSpec: HybridObject() {
 
     fun unsubscribe(subscription: Double): Promise<Unit>
 
+    fun detach(subscription: Double): Promise<Unit>
+
     fun write(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double, operation: Double?): Promise<Unit>
 
     fun writeChunked(id: String, service: String, characteristic: String, value: ArrayBuffer, withResponse: Boolean, timeoutMs: Double, operation: Double?): Promise<Unit>
@@ -118,6 +120,13 @@ abstract class HybridGattSpec: HybridObject() {
     @Keep
     private fun unsubscribe_cxx(subscription: Double): Promise<Unit> {
       return HybridGatt.unsubscribe(subscription)
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun detach_cxx(subscription: Double): Promise<Unit> {
+      return HybridGatt.detach(subscription)
     }
 
     @JvmStatic

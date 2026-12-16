@@ -35,6 +35,7 @@ import com.margelo.nitro.blebonded.features.connection.adapters.sharedPreference
 import com.margelo.nitro.blebonded.features.diagnostics.adapters.fileDiagnosticsStore.FileDiagnosticsStore
 import com.margelo.nitro.blebonded.features.gatt.adapters.androidCharacteristicSource.AndroidCharacteristicSource
 import com.margelo.nitro.blebonded.features.gatt.application.services.SubscriptionRegistry
+import com.margelo.nitro.blebonded.features.gatt.application.useCases.detach.Detach
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.readCharacteristic.ReadCharacteristic
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.subscribe.Subscribe
 import com.margelo.nitro.blebonded.features.gatt.application.useCases.unsubscribe.Unsubscribe
@@ -145,6 +146,7 @@ class CompositionRoot private constructor(
   private val subscriptions = SubscriptionRegistry(characteristics, bus, scope, SharedPreferencesSubscriptionStore(context))
   val subscribe = Subscribe(subscriptions)
   val unsubscribe = Unsubscribe(subscriptions)
+  val detach = Detach(subscriptions)
 
   private val bonds = AndroidBondSource(radio, gattClients)
   val createBond = CreateBond(bonds, bus)

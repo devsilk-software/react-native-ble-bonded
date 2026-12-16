@@ -157,6 +157,7 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - removes a forgotten device's subscriptions
 - keeps a subscription the app didn't remove for the next start
 - delivers every value received before the app subscribed again, in order, then the new ones
+- keeps a detached subscription's notifications on and hands its values to the next subscribe, in order
 - switches a restored subscription back on when its device connects
 - says how many values it dropped when more arrived than it keeps
 - tells the app when notifications couldn't be switched back on before it subscribed again

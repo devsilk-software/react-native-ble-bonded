@@ -20,11 +20,12 @@ export function useBackgroundLog(): string[] {
 }
 
 /**
- * Logs the test peripheral's counter while the app runs without a screen, and stops when the user opens the app, so
- * the device screen can subscribe to the counter itself (one subscription per characteristic).
+ * Logs the test peripheral's counter while the app runs without a screen, and detaches when the user opens the app, so
+ * the device screen can subscribe to the counter itself (one subscription per characteristic) and gets the values
+ * received in between.
  */
 export async function logCounterInBackground(): Promise<void> {
-  const subscriptions = new Map<string, Promise<{ remove(): void } | undefined>>()
+  const subscriptions = new Map<string, Promise<{ detach(): void } | undefined>>()
   // Bonded brings back the connections the app didn't end; each is connected a moment after JavaScript starts.
   const connections: Subscription = ble.onConnectionStateChange((id, { state }) => {
     if (state !== 'connected' || subscriptions.has(id)) return
@@ -46,5 +47,5 @@ export async function logCounterInBackground(): Promise<void> {
     })
   })
   connections.remove()
-  for (const subscribing of subscriptions.values()) (await subscribing)?.remove()
+  for (const subscribing of subscriptions.values()) (await subscribing)?.detach()
 }

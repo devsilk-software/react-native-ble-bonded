@@ -125,7 +125,7 @@ class HybridGatt : HybridGattSpec() {
           } catch (error: BleError) {
             throw Exception(error.jsMessage)
           }
-        // The flow ends when the subscription is removed or the device is forgotten; so does this collection.
+        // The flow ends when the subscription is removed or detached or the device is forgotten; so does this collection.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
           val batch = ValueBatch(scope) { values -> onValues(values.map { ArrayBuffer.copy(it) }.toTypedArray()) }
           subscription.events.collect { event ->
@@ -135,19 +135,20 @@ class HybridGatt : HybridGattSpec() {
                 batch.flush()
                 onError(event.error.jsMessage)
               }
-              SubscriptionEvent.Ended -> {
-                batch.flush()
-                onEnd()
-              }
+              SubscriptionEvent.Ended -> Unit
             }
           }
+          // After the last value, so JavaScript knows a detach is complete once onEnd arrives.
           batch.flush()
+          onEnd()
         }
         subscription.id.toDouble()
       }
     }
 
     override fun unsubscribe(subscription: Double): Promise<Unit> = Promise.async { root().unsubscribe(subscription.toInt()) }
+
+    override fun detach(subscription: Double): Promise<Unit> = Promise.async { root().detach(subscription.toInt()) }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

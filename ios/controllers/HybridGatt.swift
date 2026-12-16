@@ -188,7 +188,7 @@ extension HybridGatt {
         let buffers = values.compactMap { try? ArrayBuffer.copy(data: Data($0)) }
         onValues.callAndForget(buffers)
       }
-      // The stream ends when the subscription is removed or the device is forgotten; so does this task.
+      // The stream ends when the subscription is removed or detached or the device is forgotten; so does this task.
       let events = subscription.events
       Task {
         for await event in events {
@@ -199,11 +199,12 @@ extension HybridGatt {
             await batcher.flush()
             onError.callAndForget(error.jsMessage)
           case .ended:
-            await batcher.flush()
-            onEnd.callAndForget()
+            break
           }
         }
+        // After the last value, so JavaScript knows a detach is complete once onEnd arrives.
         await batcher.flush()
+        onEnd.callAndForget()
       }
       return Double(subscription.id)
     }
@@ -212,6 +213,12 @@ extension HybridGatt {
   static func unsubscribe(subscription: Double) throws -> any Promise<Void> {
     Promise_void.async {
       await CompositionRoot.shared.unsubscribe(Int(subscription))
+    }
+  }
+
+  static func detach(subscription: Double) throws -> any Promise<Void> {
+    Promise_void.async {
+      await CompositionRoot.shared.detach(Int(subscription))
     }
   }
 }

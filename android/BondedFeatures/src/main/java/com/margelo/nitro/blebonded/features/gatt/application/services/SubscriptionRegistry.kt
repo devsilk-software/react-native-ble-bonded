@@ -157,6 +157,15 @@ class SubscriptionRegistry(
     }
   }
 
+  /** Stops listening to the subscription and keeps it: notifications stay on, and its values wait until the app subscribes again. */
+  suspend fun detach(subscription: Int) {
+    lock.withLock {
+      val entry = entries[subscription] ?: return
+      entry.events?.close()
+      entry.events = null
+    }
+  }
+
   /** Removes the subscription and switches notifications off when the device is connected. */
   suspend fun remove(subscription: Int) {
     val entry = lock.withLock { entries.remove(subscription) } ?: return

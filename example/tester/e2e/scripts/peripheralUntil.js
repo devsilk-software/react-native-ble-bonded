@@ -1,6 +1,8 @@
 // Waits until the test peripheral's state has every field in EXPECT, for example '{"subscribers":0}', and fails
-// after ten seconds. What a phone sends without waiting for an answer reaches the Mac a moment later.
-var expected = JSON.parse(EXPECT)
+// after ten seconds. What a phone sends without waiting for an answer reaches the Mac a moment later. SUBSCRIBERS
+// adds a subscriber count taken from an earlier step, which Maestro can't put inside EXPECT's braces.
+var expected = JSON.parse(typeof EXPECT === 'undefined' ? '{}' : EXPECT)
+if (typeof SUBSCRIBERS !== 'undefined') expected.subscribers = Number(SUBSCRIBERS)
 var state = {}
 var isMet = false
 for (var attempt = 0; attempt < 20 && !isMet; attempt++) {

@@ -12,6 +12,9 @@ name: A connection continues after the system ends the app, and on iOS the relau
     env:
       ID: notified-value
       TEXT: 'tick \d+'
+# Another phone may be subscribed to the test peripheral too; what counts is that this one's subscription stays.
+- runScript: ../../scripts/peripheralUntil.js
+- evalScript: ${output.subscribers = output.peripheral.subscribers}
 
 - pressKey: Home
 - runScript: ../../scripts/endApp.js
@@ -57,7 +60,7 @@ name: A connection continues after the system ends the app, and on iOS the relau
 - runScript:
     file: ../../scripts/peripheralUntil.js
     env:
-      EXPECT: '{"subscribers":1}'
+      SUBSCRIBERS: ${output.subscribers}
 
 # The screen subscribes again, as an app does after a restart, and the values keep coming.
 - runFlow:

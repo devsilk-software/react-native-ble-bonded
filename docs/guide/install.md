@@ -9,7 +9,7 @@
 | iOS | 16.0, built with Xcode 27 (Swift 6.4) or newer, through Swift Package Manager (not CocoaPods) |
 | Android | 7.0 (API 24); compileSdk 36; JDK 17 |
 | Node | 22.13, React Native 0.88's own minimum |
-| Expo | SDK 58, in a development build; experimental on iOS: see [Expo](./expo.md) |
+| Expo | SDK 59 and later, in a development build: see [Expo](./expo.md) |
 
 ## Steps
 

@@ -18,7 +18,4 @@
   listens
 - Android's foreground service and Companion Device Manager; a background task for your own code
 - Typed errors and native diagnostics
-
-Experimental:
-
-- Expo, in a development build: on iOS it needs a manual step after each prebuild ([Expo](./expo.md))
+- Expo apps on Expo SDK 59 and later, in a development build ([Expo](./expo.md))

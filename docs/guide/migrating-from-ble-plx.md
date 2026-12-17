@@ -4,7 +4,7 @@ Bonded does what most apps use react-native-ble-plx for, with a different shape:
 `ArrayBuffer` instead of base64, and reconnection, permissions and background restore built in. Most migrations remove
 code.
 
-An Expo app can't use Bonded: Expo can't build Nitro v1 modules yet.
+An Expo app needs Expo SDK 59 or later and a development build: see [Expo](./expo.md).
 
 ## What you can delete
 

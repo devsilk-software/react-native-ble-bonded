@@ -113,6 +113,23 @@ android {
   }
 }
 
+// TODO: Remove once react-native-nitro-modules sets these itself (https://github.com/margelo/nitro/issues/2104).
+// From React Native 0.89, Nitro's own C++ includes folly through React Native's headers, and react-android ships folly
+// without folly-config.h, so NitroModules doesn't compile without folly's flags.
+def nitroModules = rootProject.findProject(":react-native-nitro-modules")
+nitroModules?.pluginManager?.withPlugin("com.android.library") {
+  nitroModules.android.defaultConfig.externalNativeBuild.cmake.cppFlags(
+    "-DFOLLY_NO_CONFIG=1",
+    "-DFOLLY_HAVE_CLOCK_GETTIME=1",
+    "-DFOLLY_USE_LIBCPP=1",
+    "-DFOLLY_CFG_NO_COROUTINES=1",
+    "-DFOLLY_MOBILE=1",
+    "-DFOLLY_HAVE_RECVMMSG=1",
+    "-DFOLLY_HAVE_PTHREAD=1",
+    "-DFOLLY_HAVE_XSI_STRERROR_R=1"
+  )
+}
+
 repositories {
   mavenCentral()
   google()

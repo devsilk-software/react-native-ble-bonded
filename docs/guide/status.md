@@ -18,7 +18,4 @@
   listens
 - Android's foreground service and Companion Device Manager; a background task for your own code
 - Typed errors and native diagnostics
-
-Not in 1.0:
-
-- Expo: Expo can't build Nitro v1 modules yet
+- Expo apps on Expo SDK 59 and later, not in Expo Go ([Expo](./expo.md))

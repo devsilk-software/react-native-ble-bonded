@@ -18,4 +18,4 @@
   listens
 - Android's foreground service and Companion Device Manager; a background task for your own code
 - Typed errors and native diagnostics
-- Expo apps on Expo SDK 59 and later, in a development build ([Expo](./expo.md))
+- Expo apps on Expo SDK 59 and later, not in Expo Go ([Expo](./expo.md))

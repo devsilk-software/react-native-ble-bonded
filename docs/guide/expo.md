@@ -1,8 +1,7 @@
 # Expo
 
-Bonded works in an Expo app on Expo SDK 59 and later, in a
-[development build](https://docs.expo.dev/develop/development-builds/introduction/). Expo Go can't load it: it only
-runs the native modules built into it.
+Bonded 1.2.0 and later works in an Expo app on Expo SDK 59 and later, built with its own native code, locally or on
+EAS Build. Expo Go can't load it: it only runs the native modules built into it.
 
 Bonded is built on Nitro v1, which builds on iOS only through Swift Package Manager, so the app's iOS project uses
 Swift Package Manager instead of CocoaPods. Expo sets that up itself.

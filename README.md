@@ -40,7 +40,7 @@ react-native-ble-plx.
 | | Minimum |
 |---|---|
 | React Native | 0.88, New Architecture (the old architecture isn't supported) |
-| Nitro Modules | `react-native-nitro-modules` and `nitro-core` `1.0.0-alpha.nightly.138.g43e09c161101`, exactly |
+| Nitro Modules | `react-native-nitro-modules` and `nitro-core` `1.0.0-nightly.145.g8bde43445887`, exactly |
 | iOS | 16.0, built with Xcode 27 (Swift 6.4) or newer, through Swift Package Manager (not CocoaPods) |
 | Android | 7.0 (API 24); compileSdk 36; JDK 17 |
 | Node | 22.13, React Native 0.88's own minimum |
@@ -49,7 +49,7 @@ react-native-ble-plx.
 ## Install
 
 ```sh
-npm install react-native-ble-bonded react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 nitro-core@1.0.0-alpha.nightly.138.g43e09c161101
+npm install react-native-ble-bonded react-native-nitro-modules@1.0.0-nightly.145.g8bde43445887 nitro-core@1.0.0-nightly.145.g8bde43445887
 ```
 
 Then the [iOS and Android setup](https://devsilk-software.github.io/react-native-ble-bonded/guide/install#steps).

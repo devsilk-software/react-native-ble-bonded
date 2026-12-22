@@ -9,7 +9,7 @@ Bluetooth Low Energy for React Native, built for connections that stay up.
 
 Feedback and bug reports are welcome in [issues](https://github.com/devsilk-software/react-native-ble-bonded/issues).
 
-Maintained by [Albert Liberski](https://github.com/aliberski) ([Devsilk](https://github.com/devsilk-software)), a former maintainer of
+Maintained by [Albert Liberski](https://github.com/aliberski) ([Devsilk](https://devsilk.com)), a former maintainer of
 react-native-ble-plx.
 
 ## Built on

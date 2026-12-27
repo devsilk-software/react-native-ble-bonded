@@ -13,6 +13,8 @@
 
 ## Steps
 
+In an Expo app, install the packages, then follow [Expo](./expo.md) instead of the iOS and Android steps.
+
 ```sh
 npm install react-native-ble-bonded react-native-nitro-modules@1.0.0-nightly.145.g8bde43445887 nitro-core@1.0.0-nightly.145.g8bde43445887
 ```

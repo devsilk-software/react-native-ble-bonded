@@ -8,7 +8,8 @@ asks, with the options they connected with; there's nothing to call. `disconnect
 wait natively and reach your `onValue` first, in order, once you subscribe again. Each subscription keeps up to 1 MB,
 counting 32 bytes per value on top of its length; past that the oldest values go, and `onError` reports how many.
 
-You turn the background on in the native project; JavaScript has no switch for it.
+You turn the background on in the native project; JavaScript has no switch for it. In an Expo app, the config plugin's
+[`background` and `foregroundService` options](./expo.md#configure-the-app) write the entries below.
 
 **iOS:** add the `bluetooth-central` background mode to `Info.plist`:
 

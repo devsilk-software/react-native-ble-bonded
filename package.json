@@ -55,6 +55,8 @@
   },
   "keywords": [
     "react-native",
+    "react-native-ble",
+    "expo",
     "ble",
     "bluetooth",
     "bluetooth-low-energy",

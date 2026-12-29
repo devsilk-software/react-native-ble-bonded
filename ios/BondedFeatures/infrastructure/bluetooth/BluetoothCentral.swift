@@ -50,7 +50,8 @@ public actor BluetoothCentral {
   private var writeCallers: [UUID: (identifier: UUID, continuation: CheckedContinuation<Void, any Error>)] = [:]
   /// The request each peripheral is waiting on, and for which characteristic.
   private var answerWaiters: [UUID: (request: UUID, key: String, continuation: CheckedContinuation<Result<Data?, any Error>, Never>)] = [:]
-  private var readyWaiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
+  /// The write without response waiting for room on each peripheral; it resumes with whether iOS said there is room.
+  private var readyWaiters: [UUID: (wait: UUID, continuation: CheckedContinuation<Bool, any Error>)] = [:]
   /// Callers waiting for a signal strength reading, by token, and the tokens waiting on each peripheral.
   private var rssiCallers: [UUID: (identifier: UUID, continuation: CheckedContinuation<Int, any Error>)] = [:]
   private var rssiRequests: [UUID: [UUID]] = [:]
@@ -612,13 +613,9 @@ public actor BluetoothCentral {
           peripheral.writeValue(data, for: target, type: .withResponse)
         }.map { _ in () }
       } else {
-        while !peripheral.canSendWriteWithoutResponse {
-          try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            readyWaiters[identifier] = continuation
-          }
-          // The caller may have given up while waiting for room.
-          guard writeCallers[token] != nil else { return }
-        }
+        try await waitForRoom(on: peripheral, identifier)
+        // The caller may have given up while waiting for room.
+        guard writeCallers[token] != nil else { return }
         peripheral.writeValue(data, for: target, type: .withoutResponse)
         result = .success(())
       }
@@ -728,14 +725,10 @@ public actor BluetoothCentral {
             peripheral.writeValue(data, for: target, type: .withResponse)
           }.get()
         } else {
-          while !peripheral.canSendWriteWithoutResponse {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-              readyWaiters[identifier] = continuation
-            }
-            guard writeCallers[token] != nil else {
-              timer.cancel()
-              return
-            }
+          try await waitForRoom(on: peripheral, identifier)
+          guard writeCallers[token] != nil else {
+            timer.cancel()
+            return
           }
           peripheral.writeValue(data, for: target, type: .withoutResponse)
         }
@@ -763,6 +756,36 @@ public actor BluetoothCentral {
   private func expirePiece(_ token: UUID, index: Int) {
     guard pieceProgress[token] == index else { return }
     failPiece(token, index: index, error: nil)
+  }
+
+  /// How long a write without response waits for iOS to say it has room. When iOS says so, it does within
+  /// milliseconds.
+  private static let roomLimit: Duration = .seconds(1)
+
+  /// Waits until iOS has room for a write without response, at most `roomLimit`. With the app in the background
+  /// iOS sometimes never says it has room again, and only the next write gets it going: without the limit that
+  /// write, and every operation behind it, would wait until the peripheral disconnects.
+  private func waitForRoom(on peripheral: CBPeripheral, _ identifier: UUID) async throws {
+    while !peripheral.canSendWriteWithoutResponse {
+      let wait = UUID()
+      let timer = Task {
+        try await Task.sleep(for: Self.roomLimit)
+        self.expireRoomWait(identifier, wait: wait)
+      }
+      defer { timer.cancel() }
+      let hasRoom = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, any Error>) in
+        readyWaiters[identifier] = (wait, continuation)
+      }
+      guard hasRoom else { return }
+    }
+  }
+
+  /// The wait for room ran out. Cancelling its timer can't stop one already waiting for the actor, so a timer for a
+  /// wait that has ended meanwhile does nothing.
+  private func expireRoomWait(_ identifier: UUID, wait: UUID) {
+    guard let waiter = readyWaiters[identifier], waiter.wait == wait else { return }
+    readyWaiters[identifier] = nil
+    waiter.continuation.resume(returning: false)
   }
 
   /// Sends a request and waits for the answer for this characteristic, at most Bluetooth's own 30 seconds, or until
@@ -845,7 +868,7 @@ public actor BluetoothCentral {
       caller.continuation.resume(throwing: error)
     }
     answerWaiters.removeValue(forKey: identifier)?.continuation.resume(returning: .failure(error))
-    readyWaiters.removeValue(forKey: identifier)?.resume(throwing: error)
+    readyWaiters.removeValue(forKey: identifier)?.continuation.resume(throwing: error)
     for token in rssiRequests.removeValue(forKey: identifier) ?? [] {
       rssiCallers.removeValue(forKey: token)?.continuation.resume(throwing: error)
     }
@@ -874,7 +897,7 @@ public actor BluetoothCentral {
       answerWaiters[identifier] = nil
       waiter.continuation.resume(returning: error.map { .failure(CentralError.platform($0)) } ?? .success(nil))
     case let .readyToWrite(identifier):
-      readyWaiters.removeValue(forKey: identifier)?.resume()
+      readyWaiters.removeValue(forKey: identifier)?.continuation.resume(returning: true)
     case let .descriptorsDiscovered(identifier, key, error), let .descriptorWrote(identifier, key, error):
       guard let waiter = answerWaiters[identifier], waiter.key == key else { return }
       answerWaiters[identifier] = nil

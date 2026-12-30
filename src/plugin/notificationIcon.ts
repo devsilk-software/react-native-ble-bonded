@@ -1,7 +1,8 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 
-export const ICON_RESOURCE = 'bonded_notification_icon'
+// Not bonded_notification_icon: that's Bonded's own drawable, and Android would show it on some screens instead.
+export const ICON_RESOURCE = 'bonded_app_notification_icon'
 
 // A notification icon is 24 dp: 96 pixels at xxxhdpi, which Android scales down for other screens.
 const FOLDERS: Record<string, string> = { '.png': 'drawable-xxxhdpi', '.xml': 'drawable' }

@@ -106,6 +106,19 @@ describe('AndroidManifest.xml', () => {
     expect(named(permissions, LOCATION)).toEqual([{ 'android:name': LOCATION }])
   })
 
+  it('keeps a higher limit another plugin gave location', async () => {
+    const limited = { 'android:name': LOCATION, 'android:maxSdkVersion': '32' }
+    const { permissions } = await androidManifest(undefined, manifestWith([limited]))
+    expect(named(permissions, LOCATION)).toEqual([limited])
+  })
+
+  it('leaves out the permissions the app blocks', async () => {
+    const blocked = [LOCATION, 'android.permission.POST_NOTIFICATIONS'].map((name) => ({ 'android:name': name, 'tools:node': 'remove' }))
+    const { permissions } = await androidManifest({ background: true }, manifestWith(blocked))
+    expect(named(permissions, LOCATION)).toEqual([blocked[0]])
+    expect(named(permissions, 'android.permission.POST_NOTIFICATIONS')).toEqual([blocked[1]])
+  })
+
   it('lets scans tell the location with neverForLocation: false', async () => {
     const { permissions } = await androidManifest({ neverForLocation: false })
     expect(named(permissions, 'android.permission.BLUETOOTH_SCAN')).toEqual([{ 'android:name': 'android.permission.BLUETOOTH_SCAN' }])
@@ -130,7 +143,7 @@ describe('AndroidManifest.xml', () => {
       { 'android:name': 'com.devsilk.bonded.notification.title', 'android:value': 'Pulse' },
       { 'android:name': 'com.devsilk.bonded.notification.text', 'android:value': 'Keeping your sensor connected' },
       { 'android:name': 'com.devsilk.bonded.notification.channel', 'android:value': 'Sensor' },
-      { 'android:name': 'com.devsilk.bonded.notification.icon', 'android:resource': '@drawable/bonded_notification_icon' },
+      { 'android:name': 'com.devsilk.bonded.notification.icon', 'android:resource': '@drawable/bonded_app_notification_icon' },
     ])
   })
 
@@ -157,14 +170,14 @@ describe('the notification icon', () => {
 
   it('is copied into the Android project', async () => {
     await addIcon('./assets/sensor.png')
-    expect(readFileSync(drawable('drawable-xxxhdpi/bonded_notification_icon.png'), 'utf8')).toBe('png')
+    expect(readFileSync(drawable('drawable-xxxhdpi/bonded_app_notification_icon.png'), 'utf8')).toBe('png')
   })
 
   it('replaces the one from an earlier run', async () => {
     await addIcon('./assets/sensor.png')
     await addIcon('./assets/sensor.xml')
-    expect(existsSync(drawable('drawable/bonded_notification_icon.xml'))).toBe(true)
-    expect(existsSync(drawable('drawable-xxxhdpi/bonded_notification_icon.png'))).toBe(false)
+    expect(existsSync(drawable('drawable/bonded_app_notification_icon.xml'))).toBe(true)
+    expect(existsSync(drawable('drawable-xxxhdpi/bonded_app_notification_icon.png'))).toBe(false)
   })
 
   it('names the file it could not find', async () => {

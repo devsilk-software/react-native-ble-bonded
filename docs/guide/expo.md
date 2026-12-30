@@ -54,6 +54,10 @@ The icon is a white-on-transparent PNG of 96 × 96 pixels, or an Android vector 
 If your app derives location from scans, set `neverForLocation: false` and ask for location permission yourself on
 Android 12 and later: without it, scans return nothing there.
 
+If your app uses precise location for something else, list `ACCESS_FINE_LOCATION` in `app.json`'s
+`android.permissions`, unless a config plugin such as `expo-location`'s already adds it. Otherwise the plugin limits it
+to Android 11 and older, which is all Bonded needs, also for a library that asks for it in its own manifest.
+
 After changing the options, or if your `ios` folder was set up for CocoaPods, run `npx expo prebuild --clean`. It
 creates the `ios` and `android` folders anew, so changes made in them by hand are lost.
 

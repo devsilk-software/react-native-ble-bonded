@@ -35,13 +35,19 @@ public final class CompositionRoot: Sendable {
   public let createBond: CreateBond
 
   private let central: BluetoothCentral
+  private let activity: AppLifecycle
   private let subscriptionsRestored: Task<Void, Never>
   private let configure: ConfigureDiagnostics
   private let publishers: EventPublishers
   private let transitions = Transitions()
 
   private init() {
-    let central = BluetoothCentral(restoreIdentifier: BluetoothCentral.restoreIdentifier(infoDictionary: Bundle.main.infoDictionary))
+    let activity = AppLifecycle()
+    self.activity = activity
+    let central = BluetoothCentral(
+      restoreIdentifier: BluetoothCentral.restoreIdentifier(infoDictionary: Bundle.main.infoDictionary),
+      activity: activity
+    )
     self.central = central
     let bus = EventBus()
 
@@ -55,7 +61,6 @@ public final class CompositionRoot: Sendable {
     requestPermission = RequestPermission(source: permissionSource)
     observePermission = ObservePermission(source: permissionSource)
 
-    let activity = AppLifecycle()
     let recorder = DiagnosticsRecorder(
       bus: bus,
       store: FileDiagnosticsStore(),
@@ -121,10 +126,14 @@ public final class CompositionRoot: Sendable {
   /// Starts Bonded when the app loads it: creating the root restores what the app left connected and subscribed, and
   /// with background connections declared, Core Bluetooth starts once the subscriptions are back to hand back the
   /// connections iOS kept, as long as the user has allowed Bluetooth, so this never prompts. Calling it again does
-  /// nothing.
-  public func start() {
+  /// nothing. `isInBackground` says where the app is now: the package can't ask the system itself.
+  public func start(isInBackground: @escaping @Sendable () async -> Bool) {
     let central = self.central
     let subscriptionsRestored = self.subscriptionsRestored
+    let activity = self.activity
+    Task {
+      await activity.start(isInBackground: await isInBackground())
+    }
     Task {
       await subscriptionsRestored.value
       await central.activateForRestoring()

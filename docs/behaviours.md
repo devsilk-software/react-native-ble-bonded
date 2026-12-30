@@ -129,6 +129,8 @@ Name a behaviour for what the user of Bonded can rely on, in plain words, not fo
 - starts the service again when the app returns after Android stopped it — Android only
 - doesn't keep the app running when its manifest doesn't ask for it — Android only
 - names the notification from the app's manifest, or after the app — Android only
+- counts an app launched in the background as in the background — iOS only
+- keeps what the system said last when the state at launch arrives late — iOS only
 
 ## gatt
 

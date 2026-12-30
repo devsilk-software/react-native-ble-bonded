@@ -97,7 +97,9 @@ final class HybridConnection: HybridConnectionSpec {
   static func configureAndroid(options: NativeAndroidConnectionOptions) throws {}
 
   static func start() throws {
-    CompositionRoot.shared.start()
+    CompositionRoot.shared.start {
+      await MainActor.run { UIApplication.shared.applicationState == .background }
+    }
   }
 
   static func setHasBackgroundTask(hasTask: Bool) throws {}

@@ -64,9 +64,11 @@ public actor BluetoothCentral {
   /// Set when the app may stay connected in the background: the manager is then created with it, so iOS can
   /// relaunch the app and hand its connections back.
   private let restoreIdentifier: String?
+  private let activity: AppLifecycle
 
-  public init(restoreIdentifier: String? = nil) {
+  public init(restoreIdentifier: String? = nil, activity: AppLifecycle = AppLifecycle()) {
     self.restoreIdentifier = restoreIdentifier
+    self.activity = activity
   }
 
   /// The restore identifier to use when the app's `Info.plist` declares the `bluetooth-central` background mode;
@@ -758,19 +760,24 @@ public actor BluetoothCentral {
     failPiece(token, index: index, error: nil)
   }
 
-  /// How long a write without response waits for iOS to say it has room. When iOS says so, it does within
-  /// milliseconds.
+  /// How long a write without response waits, with the app in the background, for iOS to say it has room. When
+  /// iOS says so, it does within milliseconds.
   private static let roomLimit: Duration = .seconds(1)
 
-  /// Waits until iOS has room for a write without response, at most `roomLimit`. With the app in the background
-  /// iOS sometimes never says it has room again, and only the next write gets it going: without the limit that
-  /// write, and every operation behind it, would wait until the peripheral disconnects.
+  /// Waits until iOS has room for a write without response. With the app in the background iOS sometimes never
+  /// says it has room again, and only the next write gets it going: there the wait ends after `roomLimit`, or the
+  /// write and every operation behind it would wait until the peripheral disconnects. In the foreground iOS does
+  /// say so, and a write into a queue that is really full is dropped, so there the wait has no limit.
   private func waitForRoom(on peripheral: CBPeripheral, _ identifier: UUID) async throws {
     while !peripheral.canSendWriteWithoutResponse {
       let wait = UUID()
       let timer = Task {
-        try await Task.sleep(for: Self.roomLimit)
-        self.expireRoomWait(identifier, wait: wait)
+        while true {
+          try await Task.sleep(for: Self.roomLimit)
+          guard await self.activity.isInBackground() else { continue }
+          self.expireRoomWait(identifier, wait: wait)
+          return
+        }
       }
       defer { timer.cancel() }
       let hasRoom = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, any Error>) in

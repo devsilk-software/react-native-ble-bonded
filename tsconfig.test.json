@@ -5,6 +5,6 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
-    "types": ["jest"]
+    "types": ["jest", "node"]
   }
 }

@@ -1,0 +1,12 @@
+{
+  // The Expo config plugin runs in Node through app.plugin.js, so unlike the rest it compiles to CommonJS.
+  "extends": "./tsconfig.json",
+  "include": ["src/plugin"],
+  "exclude": ["src/**/__tests__"],
+  "compilerOptions": {
+    "composite": false,
+    "module": "commonjs",
+    "types": ["node"],
+    "verbatimModuleSyntax": false
+  }
+}

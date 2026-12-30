@@ -1,6 +1,6 @@
 # Expo
 
-Bonded 1.2.0 and later works in an Expo app on Expo SDK 59 and later, built with its own native code, locally or on
+Bonded works in an Expo app on Expo SDK 59 and later, built with its own native code, locally or on
 EAS Build. Expo Go can't load it: it only runs the native modules built into it.
 
 Bonded is built on Nitro v1, which builds on iOS only through Swift Package Manager, so the app's iOS project uses
@@ -8,61 +8,58 @@ Swift Package Manager instead of CocoaPods. Expo sets that up itself.
 
 ## Configure the app
 
-Install Bonded as in [Install](./install.md), then put the iOS settings in `app.json`, and the Android permissions
-through a config plugin in your app:
+Install Bonded as in [Install](./install.md), then add its config plugin to `app.json`:
 
 ```json
 {
   "expo": {
     "ios": {
-      "useCocoaPods": false,
-      "infoPlist": {
-        "NSBluetoothAlwaysUsageDescription": "Connects to your sensor.",
-        "UIBackgroundModes": ["bluetooth-central"]
-      }
+      "useCocoaPods": false
     },
-    "plugins": ["./plugins/bluetooth"]
+    "plugins": [
+      ["react-native-ble-bonded", { "bluetoothUsage": "Connects to your sensor." }]
+    ]
   }
 }
 ```
 
 `useCocoaPods: false` has `npx expo prebuild` set the iOS project up with Swift Package Manager; apps created with
-`create-expo-app` on SDK 59 already have it. If your app's `ios` folder was set up for CocoaPods, run
-`npx expo prebuild --clean` once after adding it. Leave out `UIBackgroundModes` if the app uses Bluetooth only on
-screen.
+`create-expo-app` on SDK 59 already have it.
 
-Android's permissions need a plugin, not `app.json`'s `android.permissions`: without the `neverForLocation` flag on
-`BLUETOOTH_SCAN`, Android 12 and later return no scan results to an app that has no location permission, and
-`app.json` can't set that flag, nor limit the older permissions to Android 11 and older. This plugin writes the
-manifest entries from [Install](./install.md):
+The plugin writes the `Info.plist` and `AndroidManifest.xml` entries from [Install](./install.md), so the native
+projects need no changes by hand. Its options, all optional:
 
-```js
-// plugins/bluetooth.js
-const { withAndroidManifest } = require('expo/config-plugins')
+| Option | Default | What it does |
+|---|---|---|
+| `bluetoothUsage` | a general sentence | Why your app uses Bluetooth, shown when iOS asks the user. Write your own: Apple reviews it. |
+| `background` | `false` | Keeps connections up [in the background](./background.md): the `bluetooth-central` mode on iOS, the foreground service's permissions on Android. |
+| `foregroundService` | Bonded's service, with the app's name as title | The Android service's notification: `title`, `text`, `channel` and `icon`. `false` turns Bonded's service off, for an app that runs its own. |
+| `neverForLocation` | `true` | Tells Android your app doesn't derive location from scans, so Android 12 and later scan without location permission. |
 
-const permissions = [
-  { 'android:name': 'android.permission.BLUETOOTH_SCAN', 'android:usesPermissionFlags': 'neverForLocation' },
-  { 'android:name': 'android.permission.BLUETOOTH_CONNECT' },
-  { 'android:name': 'android.permission.BLUETOOTH', 'android:maxSdkVersion': '30' },
-  { 'android:name': 'android.permission.BLUETOOTH_ADMIN', 'android:maxSdkVersion': '30' },
-  { 'android:name': 'android.permission.ACCESS_FINE_LOCATION', 'android:maxSdkVersion': '30' },
-]
+With the background and its notification:
 
-module.exports = (config) =>
-  withAndroidManifest(config, (config) => {
-    const manifest = config.modResults.manifest
-    const names = permissions.map((permission) => permission['android:name'])
-    manifest['uses-permission'] = [
-      ...(manifest['uses-permission'] ?? []).filter((entry) => !names.includes(entry.$['android:name'])),
-      ...permissions.map((permission) => ({ $: permission })),
-    ]
-    return config
-  })
+```json
+["react-native-ble-bonded", {
+  "bluetoothUsage": "Connects to your sensor.",
+  "background": true,
+  "foregroundService": {
+    "text": "Keeping your sensor connected",
+    "icon": "./assets/notification-icon.png"
+  }
+}]
 ```
 
-If your app derives location from scans, drop the flag and ask for location permission. For the background on
-Android, list the permissions [In the background](./background.md) names in `app.json`'s `android.permissions`;
-they need no flags.
+The icon is a white-on-transparent PNG of 96 × 96 pixels, or an Android vector drawable (`.xml`).
+
+If your app derives location from scans, set `neverForLocation: false` and ask for location permission yourself on
+Android 12 and later: without it, scans return nothing there.
+
+If your app uses precise location for something else, list `ACCESS_FINE_LOCATION` in `app.json`'s
+`android.permissions`, unless a config plugin such as `expo-location`'s already adds it. Otherwise the plugin limits it
+to Android 11 and older, which is all Bonded needs, also for a library that asks for it in its own manifest.
+
+After changing the options, or if your `ios` folder was set up for CocoaPods, run `npx expo prebuild --clean`. It
+creates the `ios` and `android` folders anew, so changes made in them by hand are lost.
 
 ## Build and run
 
